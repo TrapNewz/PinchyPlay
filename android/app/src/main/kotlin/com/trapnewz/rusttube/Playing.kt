@@ -19,13 +19,16 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.media3.common.AudioAttributes
 import androidx.media3.common.C
+import androidx.media3.common.Format
 import androidx.media3.common.ForwardingPlayer
 import androidx.media3.common.MediaItem
 import androidx.media3.common.MediaMetadata
 import androidx.media3.common.MimeTypes
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player as MediaPlayer
+import androidx.media3.common.TrackGroup
 import androidx.media3.common.VideoSize
+import androidx.media3.common.util.Clock
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.datasource.DataSource
 import androidx.media3.datasource.DataSpec
@@ -36,6 +39,9 @@ import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.hls.HlsMediaSource
 import androidx.media3.exoplayer.source.MediaSource
 import androidx.media3.exoplayer.source.ProgressiveMediaSource
+import androidx.media3.exoplayer.trackselection.AdaptiveTrackSelection
+import androidx.media3.exoplayer.trackselection.DefaultTrackSelector
+import androidx.media3.exoplayer.upstream.BandwidthMeter
 import androidx.media3.exoplayer.upstream.DefaultLoadErrorHandlingPolicy
 import androidx.media3.exoplayer.upstream.LoadErrorHandlingPolicy
 import androidx.media3.session.DefaultMediaNotificationProvider
@@ -47,6 +53,7 @@ import coil3.imageLoader
 import coil3.request.ImageRequest
 import coil3.request.allowHardware
 import coil3.toBitmap
+import com.google.common.collect.ImmutableList
 import com.google.common.util.concurrent.ListenableFuture
 import java.io.IOException
 import kotlin.math.abs
@@ -129,6 +136,16 @@ object Playing {
     private var lines by mutableStateOf<List<Line>>(emptyList())
     val line: Line? get() = lines.lastOrNull { it.start <= seconds }?.takeIf { seconds < it.end }
 
+    /** What is on the screen now, 0 while nobody knows. */
+    var shownHeight by mutableIntStateOf(0)
+        private set
+    /** Someone tapped twice to like it. Grows each time. */
+    var liked by mutableIntStateOf(0)
+        private set
+
+    /** The minutes someone chose for the sleep timer. */
+    var sleepsFor = 0
+        private set
     /** When it stops by itself, 0 for never and -1 for the end of the video. */
     var sleepsAt by mutableStateOf(0L)
         private set
@@ -165,6 +182,7 @@ object Playing {
     fun open(context: Context) {
         this.context = context.applicationContext
         player = ExoPlayer.Builder(this.context)
+            .setTrackSelector(DefaultTrackSelector(this.context, Fitting))
             .setAudioAttributes(AudioAttributes.Builder().setUsage(C.USAGE_MEDIA).setContentType(C.AUDIO_CONTENT_TYPE_MOVIE).build(), true)
             .setHandleAudioBecomingNoisy(true)
             .setWakeMode(C.WAKE_MODE_NETWORK)
@@ -212,11 +230,16 @@ object Playing {
         }
 
         override fun onPlayWhenReadyChanged(plays: Boolean, reason: Int) {
+            // The buttons of Android and of a headset are not behind the question.
+            if (plays && ShortsBreak.isInTheWay) return player.pause()
             wantsToPlay = plays
         }
 
         override fun onVideoSizeChanged(size: VideoSize) {
-            if (size.width > 0 && size.height > 0) ratio = size.width * size.pixelWidthHeightRatio / size.height
+            if (size.width <= 0 || size.height <= 0) return
+            ratio = size.width * size.pixelWidthHeightRatio / size.height
+            // A film with black strips cut off has fewer lines than its name says.
+            shownHeight = loaded?.player?.video?.firstOrNull { it.width == size.width && it.height == size.height }?.size ?: minOf(size.width, size.height)
         }
 
         override fun onRenderedFirstFrame() {
@@ -234,6 +257,9 @@ object Playing {
 
     /** `from` is the second a link names. */
     fun open(new: Item, then: List<Item> = emptyList(), isLarge: Boolean = true, from: Double? = null) {
+        // A link can come from outside during a break, or after one that ended while the app was closed.
+        ShortsBreak.look()
+        if (ShortsBreak.isInTheWay) return
         if (new.id == item?.id) {
             isOpen = isLarge || isOpen
             queue = then.ifEmpty { queue.filter { it.id != new.id } }
@@ -245,9 +271,11 @@ object Playing {
         item = new
         played += new.id
         opened = System.currentTimeMillis()
-        wantsToPlay = true
+        if (new.kind == Kind.SHORT) ShortsBreak.watched()
+        // Behind the question nothing plays.
+        wantsToPlay = !ShortsBreak.asks
         // Nothing plays before it is loaded. But whoever pauses meanwhile, from outside the app, too, is heard.
-        player.playWhenReady = true
+        player.playWhenReady = wantsToPlay
         queue = then.ifEmpty { queue.filter { it.id != new.id } }
         if (isLarge) isOpen = true
         startAt = from ?: Places.start(new)
@@ -340,6 +368,7 @@ object Playing {
             // A link can name a second that is not in the video. One that broke off goes on where it was.
             startAt = startAt?.takeIf { length <= 0 || it < length || recovery.isNeeded }
             heights = new.player.video.map { it.size }.distinct().sortedDescending()
+            fit()
             captions = new.player.captions
             ways = buildList {
                 if (!new.player.live && new.player.video.isNotEmpty() && new.player.audio != null) add(Source.STREAMS)
@@ -396,7 +425,8 @@ object Playing {
     }
 
     private fun source(way: Source, item: Item, loaded: Loaded): MediaSource {
-        val web = DefaultHttpDataSource.Factory().setUserAgent(YouTube.AGENT).setAllowCrossProtocolRedirects(true)
+        val web = Trial.breaking(DefaultHttpDataSource.Factory().setUserAgent(YouTube.AGENT).setAllowCrossProtocolRedirects(true))
+        Trial.note { "loads $way from ${startAt ?: 0.0}" }
         val about = MediaMetadata.Builder()
             .setTitle(item.title.ifEmpty { loaded.player.title.orEmpty() })
             .setArtist(item.channel?.name)
@@ -424,6 +454,7 @@ object Playing {
         // Where it really is: `seconds` can be a moment behind.
         if (startAt == null && !isLive) startAt = (player.currentPosition / 1000.0).takeIf { it > 1 }
         startAt?.let { seconds = it }
+        Trial.note { "broke off at $startAt: ${error.errorCodeName}" }
         val causes = generateSequence<Throwable>(error) { it.cause }
         // What the core's playlists need comes through `YouTube`, which says it in its own way.
         val isOffline = error.errorCode == PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_FAILED ||
@@ -506,6 +537,7 @@ object Playing {
         isWaiting = false
         hasEnded = false
         hasPicture = false
+        shownHeight = 0
         recovery = Recovery()
         wasReady = false
         hasJumped = false
@@ -667,6 +699,31 @@ object Playing {
         player.trackSelectionParameters = wish.build()
     }
 
+    /** Megabytes for a minute, with the sound, and pictures a second. */
+    fun cost(height: Int): Pair<Long, Int>? {
+        val player = loaded?.player ?: return null
+        val stream = player.video.firstOrNull { it.size == height && it.bitrate > 0 } ?: return null
+        return ((stream.bitrate + (player.audio?.bitrate ?: 0)) * 60 / 8_000_000).coerceAtLeast(1) to stream.fps
+    }
+
+    /** How many lines the place on the screen has, and whether anyone can see it. */
+    private var room = 0
+    private var isSeen = true
+
+    fun fit(room: Int = this.room, isSeen: Boolean = this.isSeen) {
+        this.room = room
+        this.isSeen = isSeen
+        Fitting.most = when {
+            !Settings.savesInternet -> Int.MAX_VALUE
+            // YouTube's own playlist doesn't say before which ones it has: up to the next one, which is half as large again.
+            heights.isEmpty() -> if (room == 0) Int.MAX_VALUE else if (isSeen) (room * 1.6).toInt() else 480
+            // Only the sound counts then. Not the very smallest, for the moment someone comes back.
+            !isSeen -> heights.firstOrNull { it <= 480 } ?: heights.last()
+            // A tenth less is still not to be seen.
+            else -> heights.lastOrNull { it >= room * 0.9 } ?: heights.first()
+        }
+    }
+
     fun choose(new: Caption?) {
         caption = new
         lines = emptyList()
@@ -675,6 +732,7 @@ object Playing {
     }
 
     fun sleep(minutes: Int) {
+        sleepsFor = minutes
         sleepsAt = if (minutes <= 0) minutes.toLong() else System.currentTimeMillis() + minutes * 60_000L
     }
 
@@ -712,13 +770,15 @@ object Playing {
 
     private fun askStanding() {
         val asked = item ?: return
-        if (!Account.isSignedIn || standing != null) return
+        if (!Account.isSignedIn || standing?.subscribed != null) return
         val round = Account.round
         scope.launch {
             val key = keyOrNull() ?: return@launch
             val found = YouTube.standing(if (Settings.keepsHistory) asked.id else null, asked.channel?.id, key)
             // No answer must not lock the buttons.
-            if (item?.id == asked.id && round == Account.round && standing == null) standing = found ?: Standing()
+            if (item?.id != asked.id || round != Account.round) return@launch
+            // Two taps can have liked it meanwhile.
+            standing = Standing(standing?.subscribed ?: found?.subscribed, standing?.opinion ?: found?.opinion)
         }
     }
 
@@ -745,6 +805,12 @@ object Playing {
         null
     }
 
+    /** Two taps like it, and never take that back. */
+    fun likeByTap() {
+        liked++
+        if (standing?.opinion != "like") think("like")
+    }
+
     fun think(opinion: String) = change(Standing(standing?.subscribed, opinion)) { item, key -> YouTube.like(item.id, opinion, key) }
 
     fun subscribe(isOn: Boolean) {
@@ -765,7 +831,12 @@ object Playing {
                 changes.withLock { work(item, Account.key()) }
             } catch (_: Problem) {
                 // Whoever tapped again meanwhile sees that, and not what was before.
-                if (this@Playing.item?.id == item.id && standing == new) standing = before
+                val now = standing
+                if (this@Playing.item?.id != item.id || now == null) return@launch
+                standing = Standing(
+                    if (new.subscribed != before?.subscribed && now.subscribed == new.subscribed) before?.subscribed else now.subscribed,
+                    if (new.opinion != before?.opinion && now.opinion == new.opinion) before?.opinion else now.opinion,
+                )
             }
         }
     }
@@ -818,6 +889,30 @@ private object Refusals : DefaultLoadErrorHandlingPolicy() {
         if (isRefusal(info)) null else super.getFallbackSelectionFor(options, info)
 
     override fun getRetryDelayMsFor(info: LoadErrorHandlingPolicy.LoadErrorInfo) = if (isRefusal(info)) C.TIME_UNSET else super.getRetryDelayMsFor(info)
+}
+
+/**
+ * Chooses the quality by the connection, as usual, and leaves out what nobody could see. Asked
+ * anew for each piece, so a larger picture gets sharp without a stop.
+ */
+@androidx.annotation.OptIn(UnstableApi::class)
+private object Fitting : AdaptiveTrackSelection.Factory() {
+    /** The most lines worth loading. The player asks from a thread of its own. */
+    @Volatile var most = Int.MAX_VALUE
+
+    override fun createAdaptiveTrackSelection(
+        group: TrackGroup, tracks: IntArray, type: Int, meter: BandwidthMeter, checkpoints: ImmutableList<AdaptiveTrackSelection.AdaptationCheckpoint>,
+    ): AdaptiveTrackSelection = object : AdaptiveTrackSelection(
+        group, tracks, type, meter, DEFAULT_MIN_DURATION_FOR_QUALITY_INCREASE_MS.toLong(), DEFAULT_MAX_DURATION_FOR_QUALITY_DECREASE_MS.toLong(),
+        // Full screen gets sharp after these seconds, and not only once everything small has played.
+        12_000L, DEFAULT_MAX_WIDTH_TO_DISCARD, DEFAULT_MAX_HEIGHT_TO_DISCARD, DEFAULT_BANDWIDTH_FRACTION,
+        DEFAULT_BUFFERED_FRACTION_TO_LIVE_EDGE_FOR_QUALITY_INCREASE, checkpoints, Clock.DEFAULT,
+    ) {
+        override fun canSelectFormat(format: Format, trackBitrate: Int, effectiveBitrate: Long): Boolean {
+            val lines = if (format.width > 0) minOf(format.width, format.height) else 0
+            return lines <= most && super.canSelectFormat(format, trackBitrate, effectiveBitrate)
+        }
+    }
 }
 
 /** Answers for the playlists the core makes, and gets everything else from the web. */

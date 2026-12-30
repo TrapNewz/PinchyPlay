@@ -50,10 +50,18 @@ jobs:
           mkdir -p build
           cp android/app/build/outputs/apk/release/app-release.apk build/RustTube.apk
           ls -lh build/RustTube.apk
+          # One that acts as if YouTube cut videos off, to see how they go on. Nobody gets it.
+          (cd android && ./gradlew --console=plain :app:assembleRelease -PtryBreaks=2)
+          cp android/app/build/outputs/apk/release/app-release.apk build/RustTube-breaks.apk
 
       - uses: actions/upload-artifact@v7
         with:
           path: build/RustTube.apk
+          archive: false
+
+      - uses: actions/upload-artifact@v7
+        with:
+          path: build/RustTube-breaks.apk
           archive: false
 
       - uses: actions/upload-artifact@v7

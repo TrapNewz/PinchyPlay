@@ -4,8 +4,16 @@ package com.trapnewz.rusttube
 
 import android.content.Context
 import android.content.Intent
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -42,8 +50,11 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.PlaylistAdd
+import androidx.compose.material.icons.automirrored.rounded.PlaylistPlay
 import androidx.compose.material.icons.automirrored.rounded.QueueMusic
 import androidx.compose.material.icons.rounded.AccountCircle
+import androidx.compose.material.icons.rounded.KeyboardArrowUp
+import androidx.compose.material.icons.rounded.Schedule
 import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material.icons.rounded.Verified
 import androidx.compose.material3.Button
@@ -53,15 +64,18 @@ import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.SmallFloatingActionButton
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
@@ -70,6 +84,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.layout.ContentScale
@@ -83,6 +98,8 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 
 // Buttons and words
 
@@ -273,6 +290,10 @@ private fun Touchable(item: Item, all: List<Item>, modifier: Modifier = Modifier
                 entry("Add to queue", Icons.AutoMirrored.Rounded.QueueMusic) { Playing.add(item, isFirst = false) }
             }
             item.channel?.takeIf { it.id != null }?.let { channel -> entry("Go to channel", Icons.Rounded.AccountCircle) { Router.show(Place.OfChannel(channel)) } }
+            if (item.isVideo && Saving.isPossible) {
+                entry("Save to Watch later", Icons.Rounded.Schedule) { Saving.later(item) }
+                entry("Save to playlist", Icons.AutoMirrored.Rounded.PlaylistPlay) { Saving.open(item) }
+            }
             entry("Share", Icons.Rounded.Share) {
                 // The address and nothing else: no code that tells who shared it.
                 val address = if (item.isVideo) "https://youtu.be/${item.id}" else "https://www.youtube.com/playlist?list=${item.id}"
@@ -351,6 +372,13 @@ fun FeedList(
     top: @Composable () -> Unit,
 ) {
     val feed = list.feed
+    // The open tab was tapped once more.
+    var seen by remember { mutableIntStateOf(Router.refreshed) }
+    LaunchedEffect(Router.refreshed) {
+        if (seen == Router.refreshed) return@LaunchedEffect
+        seen = Router.refreshed
+        if (!list.isLoading && !isEmpty) refresh()
+    }
     val hidesShorts = Settings.hidesShorts
     val blocks = remember(feed, hidesShorts) { if (hidesShorts) feed.only { it.kind != Kind.SHORT }.blocks else feed.blocks }
     val order = remember(blocks, isInOrder) { if (isInOrder) blocks.flatMap { it.items } else emptyList() }
@@ -401,7 +429,46 @@ fun FeedList(
                     }
                 }
             }
+            // Where the dock is, or where it was.
+            val below by animateDpAsState((room.calculateBottomPadding() - if (Router.isDockHidden) 72.dp else 8.dp).coerceAtLeast(12.dp), label = "below")
+            ToTop(scroll, Modifier.align(Alignment.BottomEnd).padding(end = 16.dp, bottom = below))
         }
+    }
+}
+
+/** Far down in a list a button leads back up. */
+@Composable
+private fun ToTop(scroll: LazyGridState, modifier: Modifier) {
+    val isFar by remember(scroll) { derivedStateOf { scroll.firstVisibleItemIndex > 8 } }
+    val scope = rememberCoroutineScope()
+    AnimatedVisibility(isFar && Settings.hasTopButton, modifier, enter = scaleIn(spring(0.6f, 500f)) + fadeIn(), exit = scaleOut() + fadeOut()) {
+        SmallFloatingActionButton({ scope.launch { scroll.toTop() } }, containerColor = MaterialTheme.colorScheme.primaryContainer) {
+            Icon(Icons.Rounded.KeyboardArrowUp, said("To the top"))
+        }
+    }
+}
+
+/** From far away the first part is a jump: the way through a hundred videos would take too long. */
+suspend fun LazyGridState.toTop() {
+    if (firstVisibleItemIndex > 6) scrollToItem(6)
+    animateScrollToItem(0)
+    Router.isDockHidden = false
+}
+
+val LazyGridState.isAtTop get() = firstVisibleItemIndex == 0 && firstVisibleItemScrollOffset < 10
+
+/** Comes up into its place, each a moment after the one before. */
+@Composable
+fun Modifier.rises(place: Int): Modifier {
+    if (isStill()) return this
+    val part = remember { Animatable(0f) }
+    LaunchedEffect(Unit) {
+        delay(place * 35L)
+        part.animateTo(1f, spring(0.8f, 380f))
+    }
+    return graphicsLayer {
+        alpha = part.value.coerceIn(0f, 1f)
+        translationY = (1 - part.value) * 24.dp.toPx()
     }
 }
 
@@ -412,7 +479,7 @@ private fun HidesDock(scroll: LazyGridState) {
     LaunchedEffect(scroll) {
         snapshotFlow { scroll.firstVisibleItemIndex * 10_000 + scroll.firstVisibleItemScrollOffset }.collect { now ->
             when {
-                now < 60 -> Router.isDockHidden = false
+                now < 60 || !Settings.hidesDock -> Router.isDockHidden = false
                 now - before > 24 -> Router.isDockHidden = true
                 before - now > 24 -> Router.isDockHidden = false
                 else -> return@collect

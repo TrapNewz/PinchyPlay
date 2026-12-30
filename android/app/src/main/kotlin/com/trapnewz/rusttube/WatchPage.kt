@@ -5,6 +5,7 @@ package com.trapnewz.rusttube
 import android.app.Activity
 import android.content.Context
 import android.media.AudioManager
+import android.os.SystemClock
 import android.provider.Settings.System as PhoneSettings
 import android.view.accessibility.AccessibilityManager
 import androidx.activity.compose.BackHandler
@@ -13,7 +14,9 @@ import androidx.annotation.OptIn
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
@@ -50,6 +53,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.PlaylistAdd
 import androidx.compose.material.icons.automirrored.rounded.Send
 import androidx.compose.material.icons.automirrored.rounded.VolumeUp
 import androidx.compose.material.icons.outlined.ThumbDown
@@ -86,6 +90,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -102,11 +107,15 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalAccessibilityManager
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.semantics.ProgressBarRangeInfo
 import androidx.compose.ui.semantics.Role
@@ -153,6 +162,7 @@ fun PlayerLayer(below: Dp) = BoxWithConstraints(Modifier.fillMaxSize()) {
     val top = lerp(maxHeight - below - small - 8.dp, 0.dp, open)
     val height = lerp(small, maxHeight, open)
     val screen = maxHeight
+    val whole = maxWidth to maxHeight
     val colors = MaterialTheme.colorScheme
 
     Box(
@@ -184,6 +194,17 @@ fun PlayerLayer(below: Dp) = BoxWithConstraints(Modifier.fillMaxSize()) {
             },
             contentAlignment = Alignment.Center,
         ) {
+            val density = LocalDensity.current
+            val shape = Playing.ratio
+            // The small bar counts as the video in the page: it can be opened at any moment, and must be sharp then.
+            val (wide, high) = if (fills) whole else large to large * 9f / 16f
+            LaunchedEffect(wide, high, shape, Settings.savesInternet) {
+                // A Short is drawn small in the page. In full screen it must be sharp at once, so its long side counts at least as much as the screen is wide.
+                val seen = minOf(wide, high * shape)
+                val long = maxOf(seen, seen / shape, minOf(whole.first, whole.second))
+                val lines = long * minOf(shape, 1 / shape)
+                Playing.fit(room = with(density) { lines.roundToPx() })
+            }
             VideoPicture()
             if (!Playing.hasPicture) AsyncImage(item.thumbnail, null, Modifier.fillMaxSize())
             // A video is dark in light mode, too, so its buttons always get the bright colors.
@@ -313,6 +334,22 @@ private fun Controls(fills: Boolean) = Box(Modifier.fillMaxSize()) {
             isShown = false
         }
     }
+    var asksAccount by remember { mutableStateOf(false) }
+    LaunchedEffect(asksAccount) {
+        if (asksAccount) {
+            delay(1800)
+            asksAccount = false
+        }
+    }
+    val feel = LocalHapticFeedback.current
+    fun like() {
+        if (!Account.isSignedIn) {
+            asksAccount = true
+            return
+        }
+        feel.performHapticFeedback(HapticFeedbackType.Confirm)
+        Playing.likeByTap()
+    }
     LaunchedEffect(jump) {
         if (jump != 0) {
             delay(700)
@@ -324,7 +361,10 @@ private fun Controls(fills: Boolean) = Box(Modifier.fillMaxSize()) {
             detectTapGestures(
                 onTap = { isShown = !isShown },
                 onDoubleTap = { place ->
-                    val way = if (place.x < size.width / 2) -10 else 10
+                    val side = place.x / size.width
+                    // Someone who jumps several times may slip towards the middle.
+                    if (Settings.likesByTap && side in 0.27f..0.73f && jump == 0) return@detectTapGestures like()
+                    val way = if (side < 0.5f) -10 else 10
                     // Several in a row come together.
                     jump = if (jump * way > 0) jump + way else way
                     Playing.seek(Playing.seconds + way)
@@ -358,7 +398,8 @@ private fun Controls(fills: Boolean) = Box(Modifier.fillMaxSize()) {
                 }
                 Text(if (fills) title() else "", Modifier.weight(1f), Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.titleMedium)
                 val activity = LocalActivity.current as? MainActivity
-                if (activity?.hasPip == true) Round(Icons.Rounded.PictureInPictureAlt, "PiP") { activity.enterPip() }
+                if (Settings.sharesOnVideo) Playing.item?.let { item -> Round(Icons.Rounded.Share, "Share") { activity?.share("https://youtu.be/${item.id}") } }
+                if (activity?.hasPip == true && Settings.hasPipButton) Round(Icons.Rounded.PictureInPictureAlt, "PiP") { activity.enterPip() }
                 Round(Icons.Rounded.SettingsIcon, "Playback settings") { hasSettings = true }
             }
             if (problem != null) {
@@ -375,10 +416,17 @@ private fun Controls(fills: Boolean) = Box(Modifier.fillMaxSize()) {
                         touched++
                         Playing.seek(Playing.seconds - 10)
                     }
+                    var tapped by remember { mutableLongStateOf(0L) }
+                    val round by animateDpAsState(if (Playing.wantsToPlay && !Playing.hasEnded) 22.dp else 34.dp, spring(0.6f, 500f), label = "play")
                     Box(
-                        Modifier.size(68.dp).clip(RoundedCornerShape(24.dp)).background(MaterialTheme.colorScheme.primary).clickable {
+                        Modifier.size(68.dp).clip(RoundedCornerShape(round)).background(MaterialTheme.colorScheme.primary).clickable {
                             touched++
+                            // It is in the middle of the video, too. The second tap also undoes the first.
+                            val now = SystemClock.uptimeMillis()
+                            val isSecond = now - tapped < 300
+                            tapped = if (isSecond || Playing.hasEnded) 0 else now
                             Playing.toggle()
+                            if (isSecond && Settings.likesByTap) like()
                         },
                         contentAlignment = Alignment.Center,
                     ) {
@@ -400,7 +448,9 @@ private fun Controls(fills: Boolean) = Box(Modifier.fillMaxSize()) {
         jump != 0 -> "${if (jump > 0) "+" else "−"}${abs(jump)} s"
         else -> null
     }
-    if (hint != null) Hint(hint, null, Modifier.align(Alignment.TopCenter).padding(top = 14.dp))
+    Liked(Modifier.align(Alignment.Center))
+    if (asksAccount) Hint(said("Sign in to like"), Icons.Rounded.ThumbUp, Modifier.align(Alignment.TopCenter).padding(top = 14.dp))
+    else if (hint != null) Hint(hint, null, Modifier.align(Alignment.TopCenter).padding(top = 14.dp))
     if (Level.isShown) Hint("${(Level.value * 100).toInt()} %", if (Level.isVolume) Icons.AutoMirrored.Rounded.VolumeUp else Icons.Rounded.LightMode, Modifier.align(Alignment.Center))
     Sponsor.offer?.let { offer ->
         val name = Sponsor.name(offer.part.kind)
@@ -408,11 +458,37 @@ private fun Controls(fills: Boolean) = Box(Modifier.fillMaxSize()) {
             Pill(said(if (offer.isSkipped) "Skipped: %@" else "Skip: %@", name), if (offer.isSkipped) Icons.Rounded.Replay else Icons.Rounded.SkipNext) { Sponsor.answer() }
         }
     }
-    if (hasSettings) PlayerSettings { hasSettings = false }
+    if (hasSettings) if (fills) PlaybackSide { hasSettings = false } else Themed(LocalContext.current) { PlaybackSheet { hasSettings = false } }
 }
 
 @Composable
 private fun Round(icon: ImageVector, words: String, action: () -> Unit) = IconButton(action) { Icon(icon, said(words), Modifier.size(28.dp), Color.White) }
+
+/** A thumb jumps up where the video was tapped twice. */
+@Composable
+private fun Liked(modifier: Modifier) {
+    val before = remember { Playing.liked }
+    val part = remember { Animatable(0f) }
+    LaunchedEffect(Playing.liked) {
+        if (Playing.liked == before) return@LaunchedEffect
+        part.snapTo(0f)
+        part.animateTo(1f, spring(0.45f, 320f))
+        part.animateTo(2f, tween(260))
+    }
+    if (part.value in 0.01f..1.99f) {
+        Icon(
+            Icons.Rounded.ThumbUp, null,
+            modifier.size(84.dp).graphicsLayer {
+                val size = part.value.let { if (it <= 1.4f) it else 1.4f }.coerceAtLeast(0f)
+                scaleX = size
+                scaleY = size
+                rotationZ = -18f * (1f - part.value).coerceIn(-0.3f, 1f)
+                alpha = (2f - part.value).coerceIn(0f, 1f)
+            },
+            MaterialTheme.colorScheme.primary,
+        )
+    }
+}
 
 @Composable
 private fun Hint(words: String, icon: ImageVector?, modifier: Modifier) = Row(
@@ -486,28 +562,6 @@ private fun Timeline(modifier: Modifier, fills: Boolean, touched: () -> Unit) = 
     )
 }
 
-@kotlin.OptIn(ExperimentalMaterial3Api::class)
-@Composable
-private fun PlayerSettings(close: () -> Unit) = ModalBottomSheet(close) {
-    Column(Modifier.padding(horizontal = 16.dp).padding(bottom = 32.dp)) {
-        Rows("Playback settings") {
-            if (Playing.heights.isNotEmpty()) ChoiceRow("Quality", null, listOf(0) + Playing.heights, Playing.limit, title = ::heightName) { Playing.choose(it) }
-            ChoiceRow("Speed", null, Settings.speeds, Playing.speed, title = Settings::speedName) { Playing.choose(it) }
-            if (Playing.captions.isNotEmpty()) ChoiceRow<Caption?>("Captions", null, listOf(null) + Playing.captions, Playing.caption, title = { it?.name ?: said("Off") }) { Playing.choose(it) }
-            SwitchRow("Loop", null, Playing.loops) { Playing.loops = it }
-            val sleep = Playing.sleepsAt
-            ChoiceRow("Sleep timer", null, listOf(0, 15, 30, 45, 60, -1), if (sleep <= 0) sleep.toInt() else 1, title = {
-                when (it) {
-                    0 -> said("Off")
-                    -1 -> said("End of the video")
-                    1 -> said("%lld minutes", ((sleep - System.currentTimeMillis()) / 60_000 + 1).coerceAtLeast(1))
-                    else -> said("%lld minutes", it)
-                }
-            }) { Playing.sleep(it) }
-        }
-    }
-}
-
 // Below the video
 
 @Composable
@@ -534,6 +588,7 @@ private fun AboutVideo(item: Item, hasNext: Boolean) {
                             Playing.think(if (opinion == "dislike") "none" else "dislike")
                         }
                     }
+                    if (Saving.isPossible) item { Pill(said("Save"), Icons.AutoMirrored.Rounded.PlaylistAdd) { Saving.open(item) } }
                     item {
                         Pill(said("Share"), Icons.Rounded.Share) {
                             // The address of the video and nothing else: no code that tells who shared it.
