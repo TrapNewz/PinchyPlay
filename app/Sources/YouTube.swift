@@ -35,11 +35,12 @@ struct Place: Encodable, Sendable {
     var country: String
 
     static var here: Place {
-        let locale = Locale.current
+        // The person's own language: `current` only has the ones this app is translated into.
+        let locale = Locale.preferredLanguages.first.map(Locale.init(identifier:)) ?? .current
         var language = locale.language.languageCode?.identifier ?? "en"
         // There are two of them for YouTube, and it refuses the bare "zh".
         if language == "zh" { language = locale.language.script == .hanTraditional ? "zh-TW" : "zh-CN" }
-        return Place(language: language, country: locale.region?.identifier ?? "US")
+        return Place(language: language, country: Locale.current.region?.identifier ?? "US")
     }
 }
 

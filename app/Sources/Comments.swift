@@ -20,7 +20,7 @@ final class CommentsModel {
     private(set) var replies: [String: Replies] = [:]
     private(set) var isSending = false
     private(set) var sendingProblem: String?
-    @ObservationIgnored private var token: String?
+    private(set) var token: String?
     @ObservationIgnored private var isLoading = false
     private(set) var hasMore = true
 
@@ -115,6 +115,8 @@ struct CommentsCard: View {
         }
         .buttonStyle(Soft(scale: 0.985))
         .commentsSheet($isOpen, video: video, token: token, room: room)
+        // Full screen
+        .onChange(of: room) { if room < 0 { isOpen = false } }
         // The video can be made small while they are open.
         .onChange(of: PlayerModel.shared.isOpen) { _, isBig in if !isBig { isOpen = false } }
     }
@@ -132,6 +134,9 @@ extension View {
     }
 }
 
+/// What was written and not sent, until the app ends.
+@MainActor private enum Drafts { static var all: [String: String] = [:] }
+
 private struct CommentsSheet: View {
     @State private var model: CommentsModel
     @State private var account = Account.shared
@@ -142,7 +147,10 @@ private struct CommentsSheet: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(\.openURL) private var openURL
 
-    init(video: String, token: String) { _model = State(initialValue: CommentsModel(video: video, token: token)) }
+    init(video: String, token: String) {
+        _model = State(initialValue: CommentsModel(video: video, token: token))
+        _text = State(initialValue: Drafts.all[video] ?? "")
+    }
 
     var body: some View {
         VStack(spacing: 0) {
@@ -160,6 +168,8 @@ private struct CommentsSheet: View {
                         Waiting(problem: problem) { model.more() }
                     } else if model.hasMore {
                         Loader(size: 36).frame(maxWidth: .infinity).padding(.vertical, model.items.isEmpty ? 60 : 8)
+                            // Asks by itself, too: a part can have nothing new in it.
+                            .id(model.token).onAppear { model.more() }
                     } else if model.items.isEmpty {
                         Text("No comments yet.").font(.words).foregroundStyle(palette[.onSurfaceVariant]).frame(maxWidth: .infinity).padding(40)
                     }
@@ -171,6 +181,9 @@ private struct CommentsSheet: View {
         }
         .sheetPaper(palette[.surfaceContainer])
         .task { if model.items.isEmpty { model.more() } }
+        .onChange(of: text) { Drafts.all[model.video] = text.isEmpty ? nil : text }
+        // Whoever is writing doesn't want the next video yet.
+        .onChange(of: PlayerModel.shared.upNext?.id) { if !text.isEmpty { PlayerModel.shared.stayHere() } }
     }
 
     private var head: some View {

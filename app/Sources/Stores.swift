@@ -158,6 +158,8 @@ final class Subscribed {
     static let shared = Subscribed()
 
     private(set) var channels: [Channel] = []
+    /// What someone changed since the app started, by the channel's id.
+    private(set) var told: [String: Bool] = [:]
     private(set) var isLoading = false
     @ObservationIgnored private var asked = Date.distantPast
     /// The account it was asked for, see `Account.round`.
@@ -178,12 +180,19 @@ final class Subscribed {
                 // The first ones can be shown while the others come.
                 if mine == round, channels.isEmpty { take(feed) }
                 // The rest comes in parts. Nobody needs more than a few hundred in a row.
+                var isWhole = true
                 for _ in 0..<6 {
-                    guard let more = feed.more, let next = try? await YouTube.shared.more(more, kind: "minemore", key: account.key()) else { break }
+                    guard let more = feed.more else { break }
+                    guard let next = try? await YouTube.shared.more(more, kind: "minemore", key: account.key()) else {
+                        isWhole = false
+                        break
+                    }
                     feed.add(next)
                     if feed.more == more { break }
                 }
-                if mine == round, account.isSignedIn { take(feed) }
+                guard mine == round, account.isSignedIn else { return }
+                // Half a list must not replace a whole one.
+                if isWhole || channels.isEmpty { take(feed) } else { asked = .distantPast }
             } catch {
                 // Asked again the next time.
                 if mine == round { asked = .distantPast }
@@ -198,6 +207,7 @@ final class Subscribed {
 
     /// Someone subscribed to a channel or left it. YouTube's own list takes a while to know.
     func changed(_ channel: Channel, isSubscribed: Bool) {
+        if let id = channel.id { told[id] = isSubscribed }
         guard round == Account.shared.round else { return }
         withAnimation(Motion.effect) {
             channels.removeAll { $0.isSame(as: channel) }
@@ -205,7 +215,7 @@ final class Subscribed {
         }
     }
 
-    func clear() { (channels, asked, round, isLoading) = ([], .distantPast, -1, false) }
+    func clear() { (channels, told, asked, round, isLoading) = ([], [:], .distantPast, -1, false) }
 
     #if DEBUG
     /// Channels anyone can see, as if someone was subscribed to them.

@@ -136,6 +136,8 @@ private struct SignInSheet: View {
                 .foregroundStyle(palette[.onSurfaceVariant])
                 .multilineTextAlignment(.center)
         }
+        // A new code was not copied yet.
+        .onChange(of: code.user) { wasCopied = false }
     }
 }
 

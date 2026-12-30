@@ -47,10 +47,7 @@ final class ShortsModel {
         surface.playerLayer.videoGravity = .resizeAspect
         surface.playerLayer.publisher(for: \.isReadyForDisplay).receive(on: RunLoop.main).sink { [weak self] isReady in
             guard let self, isReady != hasPicture else { return }
-            if isReady, let size = player.currentItem?.presentationSize, size.height > 0 {
-                // A tall one fills the screen, a wide one is shown whole.
-                surface.playerLayer.videoGravity = size.width / size.height < 0.65 ? .resizeAspectFill : .resizeAspect
-            }
+            if isReady { fit() }
             withAnimation(Motion.effect) { self.hasPicture = isReady }
         }.store(in: &watching)
         NotificationCenter.default.publisher(for: AVPlayerItem.didPlayToEndTimeNotification).receive(on: RunLoop.main).sink { [weak self] message in
@@ -65,6 +62,15 @@ final class ShortsModel {
                 self.share = min(time.seconds / length, 1)
             }
         }
+    }
+
+    /// A tall one fills a tall screen. Where too much would be cut off it is shown whole.
+    func fit() {
+        guard let size = player.currentItem?.presentationSize, size.height > 0 else { return }
+        let room = surface.bounds.size
+        let ratio = size.width / size.height
+        let fills = ratio < 0.65 && room.height > 0 && ratio / (room.width / room.height) > 0.8
+        surface.playerLayer.videoGravity = fills ? .resizeAspectFill : .resizeAspect
     }
 
     // MARK: The list
@@ -198,7 +204,21 @@ final class ShortsModel {
         owner = active ? screen : nil
         guard active != isActive else { return }
         isActive = active
-        if active { go() } else { player.pause() }
+        guard !active else { return go() }
+        player.pause()
+        // The music of another app may go on.
+        Task {
+            try? await Task.sleep(for: .milliseconds(600))
+            guard !isActive, PlayerModel.shared.item == nil else { return }
+            Task.detached(priority: .utility) { try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation) }
+        }
+    }
+
+    /// Somebody else wants to be heard.
+    func giveWay() {
+        guard !isPaused else { return }
+        withAnimation(Motion.spatialFast) { isPaused = true }
+        player.pause()
     }
 
     func toggle() {
@@ -250,6 +270,9 @@ final class ShortsModel {
         Task {
             do {
                 try await YouTube.shared.subscribe(to: channel, on, key: Account.shared.key())
+                if let whole = pages[id]?.channel { Subscribed.shared.changed(whole, isSubscribed: on) }
+                PlayerModel.shared.heard(channel, isSubscribed: on)
+                for (other, page) in pages where page.channel?.id == channel { standings[other]?.subscribed = on }
             } catch {
                 standings[id] = before
             }
@@ -308,7 +331,7 @@ struct ShortsScreen: View {
                 if model.items.isEmpty {
                     Waiting(problem: model.problem) { model.more() }.frame(width: area.size.width, height: area.size.height)
                 } else {
-                    Pager(items: model.items, current: $current, height: area.size.height, isShown: isShown) { item in
+                    Pager(items: model.items, current: $current, height: area.size.height, isShown: isShown, atEnd: { model.more() }) { item in
                         ShortPage(item: item, isShown: isShown, width: area.size.width, room: room)
                             .frame(width: area.size.width, height: area.size.height)
                             .clipped()
@@ -353,7 +376,7 @@ struct ShortsScreen: View {
         }
         .onChange(of: account.isSignedIn) { model.startAnew() }
         // Whoever starts a video in the small player wants to hear that one.
-        .onChange(of: main.isPlaying) { if main.isPlaying, isActive, !model.isPaused { model.toggle() } }
+        .onChange(of: main.isPlaying) { if main.isPlaying, isActive { model.giveWay() } }
     }
 }
 
@@ -364,6 +387,8 @@ private struct Pager<Page: View>: View {
     @Binding var current: String?
     var height: CGFloat
     var isShown: Bool
+    /// The next ones didn't come yet.
+    var atEnd: () -> Void
     @ViewBuilder var page: (Item) -> Page
     @State private var drag: CGFloat = 0
     /// Goes back by itself, also when iOS takes the finger away.
@@ -412,6 +437,7 @@ private struct Pager<Page: View>: View {
 
     private func go(_ by: Int) {
         Smooth.shared.keep()
+        if by > 0, place >= items.count - 1 { atEnd() }
         let next = min(max(place + by, 0), max(items.count - 1, 0))
         withAnimation(Motion.isOff ? .linear(duration: 0) : .spring(Spring(mass: 1, stiffness: 300, damping: 34))) {
             drag = 0
@@ -486,6 +512,7 @@ private struct ShortPage: View {
             .frame(maxHeight: .infinity, alignment: .bottom)
         }
         .foregroundStyle(.white)
+        .onChange(of: width) { if isCurrent { model.fit() } }
     }
 
     private var words: some View {
@@ -499,6 +526,8 @@ private struct ShortPage: View {
                         }
                     }
                     .buttonStyle(Soft())
+                    // Known once its page is there
+                    .disabled(channel.id == nil)
                     if let subscribed = model.standings[item.id]?.subscribed {
                         Button { model.subscribe(!subscribed) } label: {
                             Text(subscribed ? "Subscribed" : "Subscribe")

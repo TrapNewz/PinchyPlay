@@ -80,26 +80,38 @@ struct Picture: View {
     var address: String?
     var width: CGFloat
     @State private var image: UIImage?
+    @State private var shown: String?
     @Environment(\.displayScale) private var scale
     @Environment(\.palette) private var palette
 
     var body: some View {
         // A picture that is there already must not fade in again while scrolling back.
-        let shown = image ?? Pictures.atHand(address, width: width * scale)
+        let picture = image ?? Pictures.atHand(address, width: width * scale)
         palette[.surfaceHigh]
             .overlay {
-                if let shown {
-                    Image(uiImage: shown).resizable().scaledToFill().transition(.opacity)
+                if let picture {
+                    Image(uiImage: picture).resizable().scaledToFill().transition(.opacity)
                 }
             }
             .clipped()
-            .task(id: address) {
+            .task(id: "\(Int(width * scale)) \(address ?? "")") {
                 // Held here as well: iOS empties the common store when it likes.
-                let ready = Pictures.atHand(address, width: width * scale)
-                if image !== ready { image = ready }
-                guard let address, image == nil else { return }
-                let loaded = await Pictures.shared.picture(address, width: width * scale)
-                if !Task.isCancelled { withAnimation(.easeOut(duration: 0.18)) { image = loaded } }
+                if let ready = Pictures.atHand(address, width: width * scale) {
+                    (image, shown) = (ready, address)
+                    return
+                }
+                // The same in another size stays until the sharp one is there.
+                if shown != address { image = nil }
+                shown = address
+                guard let address else { return }
+                // The internet can be gone for a moment.
+                for wait in [0.0, 2, 6, 15] {
+                    if wait > 0 { try? await Task.sleep(for: .seconds(wait)) }
+                    guard !Task.isCancelled else { return }
+                    guard let loaded = await Pictures.shared.picture(address, width: width * scale) else { continue }
+                    if !Task.isCancelled { withAnimation(.easeOut(duration: 0.18)) { image = loaded } }
+                    return
+                }
             }
             .accessibilityHidden(true)
     }

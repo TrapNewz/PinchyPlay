@@ -15,6 +15,19 @@ Bug fixes only.
 - The clock on the lock screen waits when the video waits
 - Pulling the player down from the progress bar no longer jumps in the video
 - SponsorBlock stays off until you turn it on, also with the tweak in the app
+- Every list was empty in countries YouTube doesn't have, like Haiti, Cameroon or Ivory Coast. Now they get everything
+- Search: suggestions stay when the keyboard goes away, and the results keep their place
+- Turning to full screen and back keeps your place below the video
+- A comment you didn't finish is still there later, and the next video waits while you write
+- Home and subscriptions renew themselves when you come back after an hour
+- Pictures that didn't load come by themselves, and are sharp after unfolding
+- On iPad and an unfolded iPhone Duo, Shorts are shown whole
+- Subscribing in one place is shown everywhere
+- Shorts don't get stuck at the end, stop when another video plays, and give music back to other apps
+- Mixes, which YouTube doesn't let anyone open, no longer lead to an empty page
+- "From the video" as color works at once
+- YouTube is asked in your own language
+- And more small ones: lists that said nothing without internet, comments that loaded forever, two quick taps
 - Under About you can copy what the player did, for when a video doesn't play well
 
 ## 0.3.5

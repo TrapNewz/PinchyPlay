@@ -59,6 +59,8 @@ struct TalkCard: View {
                 .themed()
                 .belowVideo(room)
         }
+        // Full screen
+        .onChange(of: room) { if room < 0 { isOpen = false } }
         // The video can be made small while it is open.
         .onChange(of: PlayerModel.shared.isOpen) { _, isBig in if !isBig { isOpen = false } }
     }

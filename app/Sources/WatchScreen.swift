@@ -39,11 +39,15 @@ struct WatchScreen: View {
             if !isGlass { palette[.surfaceHigh].opacity(1 - openness) }
 
             // Gone when small: even invisible, it would take the touches of what is below.
-            if !isWide, openness > 0 {
+            if openness > 0 {
+                // In full screen it stays, out of sight and as if upright, so that it keeps its place.
+                let isTurned = isWide && !isLarge
+                let wide = isTurned ? size.height : videoWidth
+                let high = isTurned ? size.width : size.height
                 ZStack(alignment: .topLeading) {
                     WatchPage(part: isBeside ? .about : .all)
-                        .frame(width: videoWidth, height: max(size.height - insets.top - videoWidth * 9 / 16, 0))
-                        .offset(y: insets.top + videoWidth * 9 / 16)
+                        .frame(width: wide, height: max(high - insets.top - wide * 9 / 16, 0))
+                        .offset(y: insets.top + wide * 9 / 16)
                     if isBeside {
                         WatchPage(part: .next)
                             .frame(width: max(size.width - videoWidth - insets.trailing, 0), height: max(size.height - insets.top, 0))
@@ -53,9 +57,9 @@ struct WatchScreen: View {
                 .frame(width: size.width, height: size.height, alignment: .topLeading)
                 // A large screen shows sheets in its middle, whatever they ask for.
                 .environment(\.roomBelow, isLarge ? 0 : size.height - insets.top - insets.bottom - videoWidth * 9 / 16)
-                .opacity(openness * openness)
-                .allowsHitTesting(openness == 1)
-                .accessibilityHidden(openness < 1)
+                .opacity(isWide ? 0 : openness * openness)
+                .allowsHitTesting(openness == 1 && !isWide)
+                .accessibilityHidden(openness < 1 || isWide)
             }
 
             SmallControls()
