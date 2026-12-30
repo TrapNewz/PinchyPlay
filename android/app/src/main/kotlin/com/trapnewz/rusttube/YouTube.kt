@@ -23,6 +23,7 @@ import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
@@ -80,6 +81,9 @@ object YouTube {
     private val visitorLock = Mutex()
 
     @Volatile private var visitor: String? = null
+
+    /** The code that YouTube's video servers were asked about, see [isWelcome]. */
+    @Volatile private var welcome: String? = null
     @Volatile private var stamp: Int? = null
 
     // Sending
@@ -239,9 +243,43 @@ object YouTube {
 
     suspend fun player(video: String): Loaded = playerTask(video).await()
 
-    /** Addresses of streams run out, so a second try has to ask again. */
-    fun forget(video: String) {
-        players.remove(video)
+    /**
+     * The video servers refuse this visitor. The same one would only be refused again, and what
+     * was asked for already belongs to it, too.
+     */
+    fun changeVisitor() {
+        visitor = null
+        welcome = null
+        players.clear()
+    }
+
+    /**
+     * Some visitors only get about a megabyte of a video, and then "403" in the middle of it.
+     * None of them may ask for more than that at once, so one question without an answer to load
+     * shows it before anyone notices. Nothing means that this video can't tell. Learned from Opaline.
+     */
+    private suspend fun isWelcome(player: Player): Boolean? {
+        val much = 2_100_000
+        val stream = (listOfNotNull(player.audio) + player.video).firstOrNull { it.index.size == 2 && it.index[1] + 1 + much < it.bytes } ?: return null
+        val from = stream.index[1] + 1
+        val question = Request.Builder().url(stream.url).head().header("User-Agent", AGENT).header("Range", "bytes=$from-${from + much}").build()
+        return try {
+            withTimeoutOrNull(5000) {
+                load(question)
+                true
+            }
+        } catch (problem: Problem) {
+            // A bad connection says nothing about the visitor.
+            if (problem is Problem.Refused) problem.status != 403 else null
+        }
+    }
+
+    private suspend fun ask(video: String, visitor: String?): Loaded {
+        val reply = send("player", "video" to video, "visitor" to visitor)
+        val voice = Settings.wantedVoice
+        val player = Core.value<Player>("player", Core.joined(phone(voice), reply)) ?: throw Problem.Unreadable()
+        player.problem?.let { throw Problem.FromYouTube(it) }
+        return Loaded(player, reply, voice)
     }
 
     /** Another language is wanted from now on. */
@@ -269,16 +307,28 @@ object YouTube {
         players.values.removeAll { !it.isFresh }
         val task = scope.async {
             try {
-                val reply = send("player", "video" to video, "visitor" to visitorCode())
-                val voice = Settings.wantedVoice
-                val player = Core.value<Player>("player", Core.joined(phone(voice), reply)) ?: throw Problem.Unreadable()
-                player.problem?.let { throw Problem.FromYouTube(it) }
+                var code = visitorCode()
+                var loaded = ask(video, code)
+                // Only about a third of the visitors are welcome everywhere.
+                for (turn in 0..<5) {
+                    if (loaded.player.live || code != null && code == welcome) break
+                    val isWelcome = isWelcome(loaded.player) ?: break
+                    if (isWelcome) {
+                        welcome = code
+                        break
+                    }
+                    // Another video may have changed it already.
+                    if (visitor == code) visitor = null
+                    code = visitorCode()
+                    loaded = ask(video, code)
+                }
+                val player = loaded.player
                 if (!player.live) {
                     // The one the player starts with, see `START` in core/src/hls.rs.
                     (player.video.firstOrNull { it.size <= 480 } ?: player.video.lastOrNull())?.let(::indexTask)
                     player.audio?.let(::indexTask)
                 }
-                Loaded(player, reply, voice)
+                loaded
             } catch (problem: Exception) {
                 players.remove(video)
                 throw problem

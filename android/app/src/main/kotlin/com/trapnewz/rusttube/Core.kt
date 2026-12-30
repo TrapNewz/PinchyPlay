@@ -225,6 +225,8 @@ data class Stream(
     val fps: Int = 0,
     val label: String? = null,
     val index: List<Long> = emptyList(),
+    /** How much the whole file is. */
+    @SerialName("size") val bytes: Long = 0,
 ) {
     /** The number in "1080p". For a tall video that is its width. */
     val size get() = if (width > 0) minOf(width, height) else height

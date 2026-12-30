@@ -10,6 +10,7 @@ import android.content.Intent
 import android.graphics.Bitmap
 import android.net.Uri
 import android.os.PowerManager
+import android.os.SystemClock
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableDoubleStateOf
 import androidx.compose.runtime.mutableFloatStateOf
@@ -136,8 +137,7 @@ object Playing {
     private var lineLoading: Job? = null
     private var startAt: Double? = null
     /** Where the server refused the addresses last, and how often in a row new ones did not help. */
-    private var renewedAt = -100.0
-    private var renewals = 0
+    private var recovery = Recovery()
     /** Someone paused it, so it must not start by itself after loading. */
     private var staysPaused = false
     private var prepared: String? = null
@@ -304,6 +304,7 @@ object Playing {
                 if (!new.player.live && new.player.video.isNotEmpty() && new.player.audio != null) add(Source.STREAMS)
                 if (new.player.hls != null) add(Source.HLS)
                 if (new.player.simple != null) add(Source.SIMPLE)
+                if (recovery.avoidsStreams && size > 1 && remove(Source.STREAMS)) add(Source.STREAMS)
             }
             applyLimit()
             tryNextWay()
@@ -371,13 +372,12 @@ object Playing {
             it is HttpDataSource.InvalidResponseCodeException && it.responseCode in 400..499 || it is Problem.Refused && it.status in 400..499
         }
         if (!isOffline && !isRefused) return tryNextWay()
-        renewals = if (abs(seconds - renewedAt) > 3) 1 else renewals + 1
-        renewedAt = seconds
         when {
-            renewals > 3 -> if (isOffline) fail(said("No connection to YouTube. Check your internet and try again.")) else tryNextWay()
-            // For some videos the addresses only work for a few seconds, for the others some hours.
+            !recovery.again(isOffline, SystemClock.elapsedRealtime()) ->
+                fail(said(if (isOffline) "No connection to YouTube. Check your internet and try again." else "This video can't be played right now."))
+            // The same visitor would only be refused again.
             isRefused -> {
-                YouTube.forget(item.id)
+                YouTube.changeVisitor()
                 load(item)
             }
             // Often it is back a moment later. No other way would help, and the good one must not be used up.
@@ -385,7 +385,7 @@ object Playing {
                 isWaiting = true
                 loading?.cancel()
                 loading = scope.launch {
-                    delay(2000L * renewals)
+                    delay(2000L * recovery.lost)
                     // Someone can have jumped meanwhile.
                     startAt?.let { player.seekTo((it * 1000).toLong()) }
                     startAt = null
@@ -401,8 +401,8 @@ object Playing {
         if (seconds > 0 && !isLive) startAt = seconds
         staysPaused = false
         wantsToPlay = true
-        renewals = 0
-        YouTube.forget(item.id)
+        recovery = Recovery()
+        YouTube.changeVisitor()
         load(item)
     }
 
@@ -442,8 +442,7 @@ object Playing {
         isWaiting = false
         hasEnded = false
         hasPicture = false
-        renewedAt = -100.0
-        renewals = 0
+        recovery = Recovery()
         staysPaused = false
         hasComments = false
         draft = ""
