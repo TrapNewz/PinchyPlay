@@ -1,20 +1,47 @@
 #!/bin/bash
-# Takes pictures of the app in a simulator: tools/pictures.sh <RustTube.app> <folder>
+# Takes pictures of the app in a simulator: tools/pictures.sh <RustTube.app> <folder> <phone|pad|duo>
 set -euo pipefail
 app=$1
 out=$2
+kind=$3
 id=com.trapnewz.rusttube
 mkdir -p "$out"
 
+case $kind in
+  phone) name=iPhone best="Pro Max" ;;
+  pad) name=iPad best=11-inch ;;
+  duo) name=Duo best=Duo ;;
+esac
 phone=$(xcrun simctl list devices available -j | python3 -c '
 import json, sys
-phones = [d for r, all in json.load(sys.stdin)["devices"].items() if "iOS" in r for d in all if "iPhone" in d["name"]]
-best = [d for d in phones if "Pro Max" in d["name"]] or phones
-print(best[-1]["udid"])')
+name, best = sys.argv[1:]
+all = [d for r, devices in json.load(sys.stdin)["devices"].items() if "iOS" in r for d in devices if name in d["name"]]
+print(([d for d in all if best in d["name"]] or all)[-1]["udid"])' "$name" "$best")
 xcrun simctl boot "$phone" || true
 xcrun simctl bootstatus "$phone" -b > /dev/null
 xcrun simctl status_bar "$phone" override --time 9:41 --batteryLevel 100 --cellularBars 4 || true
 xcrun simctl install "$phone" "$app"
+
+# An iPhone Duo has two screens, and simctl wants to know which. Their names change with every start.
+screens=""
+if [ "$kind" = duo ]; then
+  xcrun simctl io "$phone" enumerate > "$out/duo-screens.txt" 2>&1 || true
+  screens=$(python3 -c '
+import re, sys
+for port in open(sys.argv[1]).read().split("Port:\n"):
+    if "Display class: 0" in port:
+        print(re.search(r"UUID: (\S+)", port)[1] + "=" + re.search(r"Default width: (\d+)", port)[1])' "$out/duo-screens.txt")
+fi
+
+shoot() {
+  if [ -z "$screens" ]; then
+    xcrun simctl io "$phone" screenshot "$out/$1.png" 2> /dev/null
+    return
+  fi
+  for screen in $screens; do
+    xcrun simctl io "$phone" screenshot --display="${screen%=*}" "$out/$1-${screen#*=}.png" || echo "no picture of $1 on $screen"
+  done
+}
 
 picture() {
   local name=$1 wait=$2
@@ -22,9 +49,10 @@ picture() {
   xcrun simctl terminate "$phone" $id 2> /dev/null || true
   xcrun simctl launch "$phone" $id "$@" > /dev/null
   sleep "$wait"
-  xcrun simctl io "$phone" screenshot "$out/$name.png" 2> /dev/null
+  shoot "$name"
 }
 
+if [ "$kind" = phone ]; then
 # The very first start takes long on a new simulator
 picture home-dark 30 -mode dark
 picture home-light 8 -mode light -color green
@@ -39,7 +67,6 @@ picture about 4 -mode dark -tab you -page about
 picture lists 4 -mode dark -tab you -page lists
 picture shorts-rules 4 -mode dark -tab you -page shorts -breakAfter 20
 picture break-asks 7 -mode dark -breakAfter 20 -asks YES
-picture break 7 -mode dark -rest YES
 picture updates 4 -mode dark -tab you -page updates
 picture privacy 4 -mode light -tab you -page privacy
 picture glass-home 6 -mode dark -style glass
@@ -54,47 +81,29 @@ picture you-account 5 -mode dark -tab you -account YES
 picture black 6 -mode dark -black YES
 picture french 6 -mode dark -tab you -page watching -AppleLanguages "(fr)"
 picture chinese 6 -mode light -tab you -AppleLanguages "(zh-Hans)"
-
-xcrun simctl shutdown "$phone" || true
-
-# An iPad for what a large screen shows
-phone=$(xcrun simctl list devices available -j | python3 -c '
-import json, sys
-pads = [d for r, all in json.load(sys.stdin)["devices"].items() if "iOS" in r for d in all if "iPad" in d["name"]]
-best = [d for d in pads if "11-inch" in d["name"]] or pads
-print(best[-1]["udid"] if best else "")')
-if [ -n "$phone" ]; then
-  xcrun simctl boot "$phone" || true
-  xcrun simctl bootstatus "$phone" -b > /dev/null
-  xcrun simctl install "$phone" "$app"
-  picture pad-home 25 -mode dark
-  picture pad-channels 14 -mode dark -tab subscriptions -account YES
-  picture pad-player 10 -mode dark -demo YES
-  picture pad-turned 8 -mode dark -landscape YES
-  picture pad-player-turned 10 -mode dark -demo YES -landscape YES
-  picture pad-player-full 10 -mode dark -demo YES -landscape YES -full YES
-  picture pad-look 5 -mode light -tab you -page look
+# Last: the break goes on, whatever is started
+picture break 7 -mode dark -rest YES
 fi
 
-# An iPhone Duo, on both of its screens
-phone=$(xcrun simctl list devices available -j | python3 -c '
-import json, sys
-all = [d for r, devices in json.load(sys.stdin)["devices"].items() if "iOS" in r for d in devices if "Duo" in d["name"]]
-print(all[-1]["udid"] if all else "")')
-if [ -n "$phone" ]; then
-  xcrun simctl boot "$phone" || true
-  xcrun simctl bootstatus "$phone" -b > /dev/null
-  xcrun simctl install "$phone" "$app"
-  xcrun simctl io "$phone" enumerate > "$out/duo-screens.txt" 2>&1 || true
-  picture duo-home 30 -mode dark
-  xcrun simctl io "$phone" screenshot --display=external "$out/duo-home-other.png" 2> /dev/null || true
-  picture duo-player 12 -mode dark -demo YES
-  xcrun simctl io "$phone" screenshot --display=external "$out/duo-player-other.png" 2> /dev/null || true
-  picture duo-player-full 10 -mode dark -demo YES -full YES
-  picture duo-small 10 -mode light -demo YES -small YES
-  picture duo-shorts 12 -mode dark -shortsTab YES -tab shorts
-  picture duo-you 5 -mode light -tab you
-  xcrun simctl shutdown "$phone" || true
+if [ "$kind" = pad ]; then
+picture pad-home 25 -mode dark
+picture pad-channels 14 -mode dark -tab subscriptions -account YES
+picture pad-player 10 -mode dark -demo YES
+picture pad-turned 8 -mode dark -landscape YES
+picture pad-player-turned 10 -mode dark -demo YES -landscape YES
+picture pad-player-full 10 -mode dark -demo YES -landscape YES -full YES
+picture pad-look 5 -mode light -tab you -page look
+fi
+
+if [ "$kind" = duo ]; then
+picture duo-home 30 -mode dark
+picture duo-player 12 -mode dark -demo YES
+picture duo-player-full 10 -mode dark -demo YES -full YES
+picture duo-small 10 -mode light -demo YES -small YES
+picture duo-shorts 12 -mode dark -shortsTab YES -tab shorts
+picture duo-you 5 -mode light -tab you
+picture duo-look 5 -mode dark -tab you -page look
+picture duo-break 7 -mode dark -rest YES
 fi
 
 # A crash leaves a report behind

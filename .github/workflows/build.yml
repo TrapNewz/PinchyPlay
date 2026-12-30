@@ -110,13 +110,40 @@ jobs:
           path: build/RustTube.ipa
           archive: false
 
+  # Each on a Mac of its own, or they would take half an hour one after the other.
+  pictures:
+    name: Pictures (${{ matrix.device }})
+    needs: app
+    runs-on: xcode-27
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        device: [phone, pad, duo]
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Take the newest finished Xcode
+        run: |
+          newest=$(for app in /Applications/Xcode_*.app; do realpath "$app"; done | sort -u | grep -viE 'beta|candidate' | sort -V | tail -1)
+          sudo xcode-select -s "$newest"
+          xcodebuild -version
+
+      - uses: actions/download-artifact@v8
+        with:
+          name: RustTube-simulator.tar.gz
+          path: build/app
+
       - name: Take pictures
-        run: ./tools/pictures.sh build/sim/Build/Products/Debug-iphonesimulator/RustTube.app build/pictures
+        run: |
+          file=$(find build/app -name RustTube-simulator.tar.gz -type f | head -1)
+          if [ -n "$file" ]; then tar -xzf "$file" -C build/app; fi
+          ./tools/pictures.sh "$(find build/app -name RustTube.app -type d | head -1)" build/pictures ${{ matrix.device }}
 
       - uses: actions/upload-artifact@v7
         if: always()
         with:
-          name: pictures
+          name: pictures-${{ matrix.device }}
           path: build/pictures
           if-no-files-found: ignore
 
@@ -124,10 +151,10 @@ jobs:
   # repository see. A real release is made by hand from it.
   handout:
     name: Test files
-    needs: app
+    needs: [app, pictures]
     # Also when the pictures failed, but not when someone stopped the build or there was no
     # free Mac for it.
-    if: ${{ !cancelled() && needs.app.result != 'cancelled' && github.event.pull_request.head.repo.fork != true }}
+    if: ${{ !cancelled() && needs.app.result == 'success' && github.event.pull_request.head.repo.fork != true }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
@@ -140,4 +167,4 @@ jobs:
       - uses: actions/download-artifact@v8
         with:
           path: files
-      - run: ./tools/handout.sh files RustTube.ipa RustTube-simulator.tar.gz RustTube-with-extra-simulator.tar.gz pictures
+      - run: ./tools/handout.sh files RustTube.ipa RustTube-simulator.tar.gz RustTube-with-extra-simulator.tar.gz pictures-phone pictures-pad pictures-duo
