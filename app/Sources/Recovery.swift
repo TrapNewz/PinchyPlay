@@ -26,10 +26,10 @@ struct Recovery {
     /// The server refused a part of it. Apple's player doesn't always call that a failure: it can
     /// go back some seconds, run into the same part and go back again, for as long as someone
     /// watches. So whoever plays something looks here when it stalls.
-    static func isRefused(_ item: AVPlayerItem) -> Bool { item.errorLog()?.events.last?.errorComment?.contains("HTTP 40") == true }
+    @MainActor static func isRefused(_ item: AVPlayerItem) -> Bool { item.errorLog()?.events.last?.errorComment?.contains("HTTP 40") == true }
 
     /// Everything that iOS tells about loading. The one about errors alone doesn't always come.
-    static let signs = [AVPlayerItem.newErrorLogEntryNotification, AVPlayerItem.newAccessLogEntryNotification, AVPlayerItem.playbackStalledNotification]
+    @MainActor static let signs = [AVPlayerItem.newErrorLogEntryNotification, AVPlayerItem.newAccessLogEntryNotification, AVPlayerItem.playbackStalledNotification]
 
     /// How long new addresses that were asked for early may wait, in seconds. A refused part
     /// can be a minute ahead.
