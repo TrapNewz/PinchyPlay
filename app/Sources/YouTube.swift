@@ -249,10 +249,10 @@ actor YouTube {
     /// `kind` is `searchmore`, `browsemore`, `watchmore` or `minemore`.
     func more(_ token: String, kind: String, key: String? = nil) async throws -> Feed {
         let ask = Ask(ask: kind, token: token, key: key)
-        guard let before = held[token] else { return try await feed(ask) }
-        let feed = try await newest(ask, after: before)
+        guard let before = held.first(where: { $0.token == token }) else { return try await feed(ask) }
+        let feed = try await newest(ask, after: before.items)
         // Not earlier: without internet the same part is asked for again.
-        held[token] = nil
+        held.removeAll { $0.token == token }
         return feed
     }
 
@@ -264,8 +264,12 @@ actor YouTube {
     /// The subscriptions by age. Turned off, they stay the way YouTube sorts them.
     static var isNewestFirst: Bool { UserDefaults.standard.object(forKey: "newestFirst") as? Bool ?? true }
 
-    /// Videos older than the part they came with, by the token of the next one.
-    private var held: [String: [Item]] = [:]
+    /// Videos older than the part they came with, and the token of the next one. Also when
+    /// there are none: that is how the next one knows that it has to be sorted.
+    private var held: [(token: String, items: [Item])] = []
+
+    /// What of a list still waits for its place.
+    func waiting(for token: String?) -> [Item] { held.first { $0.token == token }?.items ?? [] }
 
     private func newest(_ ask: Ask, after before: [Item]) async throws -> Feed {
         struct Newest: Decodable {
@@ -274,9 +278,12 @@ actor YouTube {
         }
         let reply = try await send(ask)
         guard let new: Newest = Core.value(rt_newest, Core.joined(["held": before], reply)) else { throw Problem.unreadable }
-        // What nobody read to the end
-        if held.count > 20 { held = [:] }
-        if let more = new.feed.more, !new.held.isEmpty { held[more] = new.held }
+        if let more = new.feed.more {
+            held.removeAll { $0.token == more }
+            held.append((more, new.held))
+        }
+        // Lists that nobody read to the end
+        if held.count > 30 { held.removeFirst() }
         await Places.shared.hear(new.feed)
         return new.feed
     }

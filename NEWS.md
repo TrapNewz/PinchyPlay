@@ -4,7 +4,7 @@ The button "Publish" on GitHub shows the part of the current version.
 
 ## 0.3.8
 
-- Subscriptions show the newest videos first. YouTube mixes in what it finds "most relevant", so the app sorts them by itself, in every language. If you like YouTube's order more: Home and search, Newest first
+- Subscriptions show the newest videos first. YouTube mixes in what it finds "most relevant", so the app sorts them by itself. If you like YouTube's order more: Home and search, Newest first
 
 ## 0.3.7
 

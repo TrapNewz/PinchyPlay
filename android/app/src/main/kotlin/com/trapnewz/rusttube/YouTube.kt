@@ -6,6 +6,7 @@ import android.media.MediaCodecList
 import android.os.Build
 import java.io.IOException
 import java.nio.ByteBuffer
+import java.util.Collections
 import java.util.Locale
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.TimeUnit
@@ -213,14 +214,17 @@ object YouTube {
     @Serializable
     private data class Newest(val feed: Feed, val held: List<Item> = emptyList())
 
-    /** Videos older than the part they came with, by the token of the next one. */
-    private val held = ConcurrentHashMap<String, List<Item>>()
+    /**
+     * Videos older than the part they came with, by the token of the next one. Also when there are none: that is how
+     * the next one knows that it has to be sorted. Lists that nobody read to the end go after a while.
+     */
+    private val held: MutableMap<String, List<Item>> = Collections.synchronizedMap(object : LinkedHashMap<String, List<Item>>() {
+        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, List<Item>>) = size > 30
+    })
 
     private suspend fun newest(before: List<Item>, reply: ByteArray): Feed = withContext(Dispatchers.Default) {
         val new = Core.value<Newest>("newest", Core.joined(fields("held" to json.encodeToJsonElement(before)), reply)) ?: throw Problem.Unreadable()
-        // What nobody read to the end
-        if (held.size > 20) held.clear()
-        if (new.feed.more != null && new.held.isNotEmpty()) held[new.feed.more] = new.held
+        new.feed.more?.let { held[it] = new.held }
         new.feed
     }
 

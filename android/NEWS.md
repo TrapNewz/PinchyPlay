@@ -1,7 +1,7 @@
 What is new in each Android version. The Publish button and the popup in the app show it.
 
 ## 0.3.8
-- Subscriptions show the newest videos first. YouTube mixes in what it finds "most relevant", so the app sorts them by itself, in every language. If you like YouTube's order more: Home and search, Newest first
+- Subscriptions show the newest videos first. YouTube mixes in what it finds "most relevant", so the app sorts them by itself. If you like YouTube's order more: Home and search, Newest first
 
 ## 0.3.7
 - The Android app now has the same number as the iPhone app, and most of what is new there
