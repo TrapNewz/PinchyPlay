@@ -37,7 +37,7 @@ Bug fixes only.
 - Shorts and a video that is still loading no longer play over each other
 - The clock on the lock screen waits when the video waits
 - Pulling the player down from the progress bar no longer jumps in the video
-- SponsorBlock stays off until you turn it on, also with the tweak in the app
+- SponsorBlock stays off until you turn it on
 - Every list was empty in countries YouTube doesn't have, like Haiti, Cameroon or Ivory Coast. Now they get everything
 - Search: suggestions stay when the keyboard goes away, and the results keep their place
 - Turning to full screen and back keeps your place below the video
@@ -68,7 +68,7 @@ Bug fixes only.
 
 ## 0.3.4
 
-- SponsorBlock is built in: turn it on under You > Watching. RustTube no longer needs the tweak
+- SponsorBlock is built in: turn it on under You > Watching.
 - Your channels with their pictures above the subscriptions: tap one to see only its videos
 - Playlists, "Watch later" and liked videos under You
 - Read the comments and watch at the same time: they stay below the video
@@ -84,7 +84,7 @@ Bug fixes only.
 ## 0.3.3
 
 - "I have 20 minutes": the clock on Home makes a mix that fits your time
-- PiP is part of the app now, no tweak needed
+- PiP is part of the app now
 - Folders for subscriptions
 - Second captions in another language, tap them to hear a sentence again
 - Search inside a video for a word
@@ -120,4 +120,3 @@ Bug fixes only.
 - Videos go on where you stopped in YouTube's own app
 - Pictures of subscribed channels are back
 - Should fix videos that froze or looped after a few seconds
-- Works with the tweak RustTube Extra
