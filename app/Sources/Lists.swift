@@ -395,7 +395,8 @@ private struct MovesDock: ViewModifier {
             let isFar = new.now > Self.far
             if isFar != self.isFar { withAnimation(Motion.spatial) { self.isFar = isFar } }
             // Scrolled on, or another list is there now.
-            if let left, going == nil, isFar || new.end < left { self.left = nil }
+            // An empty one is short. The height of a full one is only a guess up here.
+            if left != nil, going == nil, isFar || new.end < 200 { left = nil }
             // A list that grows is no scrolling, but another one can start at the top again.
             if new.now < 40 { router.showDock() } else if old.end == new.end { Router.shared.scrolled(from: old.now, to: new.now, end: new.end) }
         }
@@ -476,7 +477,19 @@ private struct MovesDock: ViewModifier {
         guard let place = left else { return }
         Smooth.shared.keep()
         withAnimation(Motion.spatial) { left = nil }
-        position.scrollTo(y: place)
+        going = Task {
+            // The cards on the way are built while it gets there, and the list grows with them.
+            for _ in 0..<12 where !Task.isCancelled && spot.now < place - 20 {
+                let before = spot.now
+                position.scrollTo(y: place)
+                try? await Task.sleep(for: .milliseconds(40))
+                // As far as it goes
+                if abs(spot.now - before) < 1 { position.scrollTo(edge: .bottom); try? await Task.sleep(for: .milliseconds(40)) }
+            }
+            guard !Task.isCancelled else { return }
+            if spot.now > place + 20 { position.scrollTo(y: place) }
+            going = nil
+        }
     }
 
     private func stop() {

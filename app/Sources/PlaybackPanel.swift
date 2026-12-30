@@ -9,7 +9,7 @@ struct PlaybackSheet: View {
     var close: () -> Void
     @Environment(\.palette) private var palette
 
-    var body: some View { PlaybackPanel(close: close).padding(.top, 10).sheetPaper(palette[.surfaceContainer]) }
+    var body: some View { PlaybackPanel(close: close).padding(.top, 10).sheetPaper(palette[.surface]) }
 }
 
 struct PlaybackPanel: View {
@@ -201,7 +201,7 @@ struct PlaybackPanel: View {
     private func choices(_ topic: Topic) -> [Choice] {
         switch topic {
         case .quality:
-            let now = model.shownHeight.map { String(localized: "Fits your internet, \($0)p right now") } ?? said("Fits your internet")
+            let now = model.shownHeight.map { String(localized: "Fits your internet, \(String($0))p right now") } ?? said("Fits your internet")
             return [Choice(id: "0", name: said("Automatic"), words: now, isOn: model.limit == nil) { model.choose(Int?.none) }]
                 + model.heights.map { height in
                     let cost = model.cost(of: height)

@@ -293,10 +293,12 @@ struct ShortsPage: View {
                     ChoiceRow(name: "How long a break is", value: $rest.minutes, all: [1, 5, 10, 15, 30, 60], words: BreakCover.name)
                 }
             }
-            Text("After that many swipes RustTube asks if you want to go on. If you take the break, the app is covered until it is over.")
-                .font(.small)
-                .foregroundStyle(palette[.onSurfaceVariant])
-                .padding(.horizontal, 16)
+            if rest.isOn {
+                Text("After that many swipes RustTube asks if you want to go on. If you take the break, the app is covered until it is over.")
+                    .font(.small)
+                    .foregroundStyle(palette[.onSurfaceVariant])
+                    .padding(.horizontal, 16)
+            }
         }
     }
 

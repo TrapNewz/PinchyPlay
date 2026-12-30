@@ -9316,29 +9316,6 @@
         }
       }
     },
-    "Fits your internet, %lldp right now": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Fits your internet, %lldp right now"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "S'adapte à ta connexion, %lldp en ce moment"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "随网络自动调整，当前 %lldp"
-          }
-        }
-      }
-    },
     "Fits your internet": {
       "extractionState": "manual",
       "localizations": {
@@ -9933,6 +9910,29 @@
           "stringUnit": {
             "state": "translated",
             "value": "关闭不需要的标签页。“我的”始终保留，因为设置在其中。"
+          }
+        }
+      }
+    },
+    "Fits your internet, %@p right now": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Fits your internet, %@p right now"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "S'adapte à ta connexion, %@p en ce moment"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "随网络自动调整，当前 %@p"
           }
         }
       }

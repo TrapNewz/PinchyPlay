@@ -532,7 +532,7 @@ private struct Controls: View {
                 .accessibilityHidden(true)
             PlaybackPanel { withAnimation(Motion.spatial) { model.hasPanel = false } }
                 .frame(width: min(380, width * 0.5))
-                .paper(palette[.surfaceContainer].opacity(0.96), in: RoundedRectangle(cornerRadius: 28, style: .continuous))
+                .paper(palette[.surface].opacity(0.96), in: RoundedRectangle(cornerRadius: 28, style: .continuous))
                 .padding(.vertical, 12)
                 .padding(.trailing, max(insets.trailing, 12))
                 .transition(.move(edge: .trailing).combined(with: .opacity))
