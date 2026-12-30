@@ -5,6 +5,7 @@ What is new in each Android version. The Publish button and the popup in the app
 - A new icon in Google's Material style. Under Customization you can choose between three. They have a dark version, for home screens that support it
 - Pinchy got a new shell, also when it dances
 - Subscriptions show the newest videos first. YouTube mixes in what it finds "most relevant", so the app sorts them by itself. If you like YouTube's order more: Home and search, Newest first
+- Chapters: the name of the chapter stands beside the time, and changes while you drag. Tap it to see all of them with their times and jump to one, also in full screen. A switch is under Watching
 
 ## 0.3.7
 - The Android app now has the same number as the iPhone app, and most of what is new there

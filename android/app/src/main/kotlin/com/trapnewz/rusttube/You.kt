@@ -257,6 +257,7 @@ fun WatchingPage(page: Page, room: PaddingValues) = SettingsPage("Watching", pag
         }
         SwitchRow("Swipe for brightness and volume", "In full screen, at the left and the right side. Turned off, a swipe down makes the video small.", Settings.slides) { Settings.slides = it }
         SwitchRow("Double tap to like", "In the middle of a video. Needs your account.", Settings.likesByTap) { Settings.likesByTap = it }
+        SwitchRow("Chapters on the video", "The name beside the time. Tap it to see all chapters and jump to one.", Settings.showsChapters) { Settings.showsChapters = it }
     }
     Rows("Share and save") {
         SwitchRow("Share button on the video", "Also in full screen. The one below the video stays.", Settings.sharesOnVideo) { Settings.sharesOnVideo = it }

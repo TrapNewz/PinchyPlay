@@ -652,6 +652,8 @@ object Playing {
         }
     }
 
+    fun chapterAt(seconds: Double): Chapter? = page?.chapters?.lastOrNull { it.start <= seconds + 0.5 }
+
     fun seek(to: Double) {
         hasJumped = true
         jump(to)

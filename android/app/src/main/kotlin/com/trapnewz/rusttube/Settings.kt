@@ -56,6 +56,8 @@ object Settings {
     var hasPipButton by Saved("hasPipButton", true)
     var likesByTap by Saved("likesByTap", true)
     var sharesOnVideo by Saved("sharesOnVideo", true)
+    /** The name of the chapter beside the time. It opens all of them. */
+    var showsChapters by Saved("showsChapters", true)
     /** Watch later and the playlists of the account */
     var saves by Saved("saves", true)
     /** With automatic quality nothing is loaded that the screen can't show. */

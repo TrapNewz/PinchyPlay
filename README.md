@@ -29,7 +29,7 @@ This is about the iPhone app. The Android app is a bit smaller: no Shorts tab, f
 - **Quality and speed:** up to 4K where the phone can decode it, double tap to jump, faster while you hold the video
 - **Comments:** read, sort and write them while the video goes on
 - **SponsorBlock:** jumps over paid parts and more, off until you turn it on
-- **Finding things:** search inside a video for a word, a mix that fits the time you have, folders for subscriptions
+- **Finding things:** all chapters of a video in one list, search inside a video for a word, a mix that fits the time you have, folders for subscriptions
 - **Captions** in two languages at once
 - **Your look:** Material or Liquid Glass, eight colors, light, dark and black, three app icons for light and dark, and movement you can calm down
 - **Less tracking:** no usage reports, no ads and no ad tracking, no cookies. [What YouTube still sees](docs/DESIGN.md#privacy)

@@ -33,6 +33,8 @@ final class PlayerModel: NSObject {
     var isOpen = false
     /// Quality, speed and the rest are on the screen.
     var hasPanel = false
+    /// The panel opens with the chapters and not with everything.
+    var opensChapters = false
     /// On a large screen the video only fills it when someone wants that.
     var fillsScreen = false
 

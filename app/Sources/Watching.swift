@@ -43,6 +43,8 @@ final class Watching {
     var likesShortsByTap: Bool { didSet { save(likesShortsByTap, "likesShortsByTap") } }
     /// The buttons and menus that put a video into a playlist.
     var saves: Bool { didSet { save(saves, "saves") } }
+    /// The name of the chapter beside the time. It opens all of them.
+    var showsChapters: Bool { didSet { save(showsChapters, "showsChapters") } }
     /// On the video itself. The one below it is always there.
     var sharesOnVideo: Bool { didSet { save(sharesOnVideo, "sharesOnVideo") } }
     /// "Automatic" loads no more than the screen can show, and less while nobody looks.
@@ -61,7 +63,7 @@ final class Watching {
 
     private init() {
         let saved = UserDefaults.standard
-        saved.register(defaults: ["showsDislikes": true, "autoplays": true, "goesOn": true, "turnsAlong": true, "usualSpeed": 1.0, "holdSpeed": 2.0, "slides": true, "likesByTap": true, "likesShortsByTap": true, "saves": true, "sharesOnVideo": true, "fitsScreen": true])
+        saved.register(defaults: ["showsDislikes": true, "autoplays": true, "goesOn": true, "turnsAlong": true, "usualSpeed": 1.0, "holdSpeed": 2.0, "slides": true, "likesByTap": true, "likesShortsByTap": true, "saves": true, "sharesOnVideo": true, "showsChapters": true, "fitsScreen": true])
         showsDislikes = saved.bool(forKey: "showsDislikes")
         autoplays = saved.bool(forKey: "autoplays")
         goesOn = saved.bool(forKey: "goesOn")
@@ -74,6 +76,7 @@ final class Watching {
         likesShortsByTap = saved.bool(forKey: "likesShortsByTap")
         saves = saved.bool(forKey: "saves")
         sharesOnVideo = saved.bool(forKey: "sharesOnVideo")
+        showsChapters = saved.bool(forKey: "showsChapters")
         fitsScreen = saved.bool(forKey: "fitsScreen")
         wifiHeight = saved.integer(forKey: "wifiHeight")
         mobileHeight = saved.integer(forKey: "mobileHeight")
@@ -124,6 +127,7 @@ struct WatchingPage: View {
                 toggle("Full screen when you turn the phone", "Also with the iPhone's rotation lock on.", $watching.turnsAlong)
                 toggle("Swipe for brightness and volume", "In full screen, at the left and the right side. Turned off, a swipe down makes the video small.", $watching.slides)
                 toggle("Double tap to like", "In the middle of a video. Needs your account.", $watching.likesByTap)
+                toggle("Chapters on the video", "The name beside the time. Tap it to see all chapters and jump to one.", $watching.showsChapters)
                 toggle("Skip silence", "Plays faster while nobody talks. Works with videos that have captions.", $features.skipsSilence)
             }
             Rows(title: "Share and save") {

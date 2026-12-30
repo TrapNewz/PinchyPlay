@@ -53,6 +53,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import androidx.compose.material.icons.automirrored.rounded.PlaylistAdd
 import androidx.compose.material.icons.automirrored.rounded.Send
 import androidx.compose.material.icons.automirrored.rounded.VolumeUp
@@ -322,6 +323,8 @@ private fun Controls(fills: Boolean) = Box(Modifier.fillMaxSize()) {
     /** Grows with every touch, so that they stay a while longer. */
     var touched by remember { mutableIntStateOf(0) }
     var hasSettings by remember { mutableStateOf(false) }
+    /** The panel opens with the chapters and not with everything. */
+    var hasChapters by remember { mutableStateOf(false) }
     var jump by remember { mutableIntStateOf(0) }
     val problem = Playing.problem
     // With TalkBack nobody could bring them back, so then they stay.
@@ -400,7 +403,10 @@ private fun Controls(fills: Boolean) = Box(Modifier.fillMaxSize()) {
                 val activity = LocalActivity.current as? AppWindow
                 if (Settings.sharesOnVideo) Playing.item?.let { item -> Round(Icons.Rounded.Share, "Share") { activity?.share("https://youtu.be/${item.id}") } }
                 if (activity?.hasPip == true && Settings.hasPipButton) Round(Icons.Rounded.PictureInPictureAlt, "PiP") { activity.enterPip() }
-                Round(Icons.Rounded.SettingsIcon, "Playback settings") { hasSettings = true }
+                Round(Icons.Rounded.SettingsIcon, "Playback settings") {
+                    hasChapters = false
+                    hasSettings = true
+                }
             }
             if (problem != null) {
                 Column(Modifier.align(Alignment.Center).padding(horizontal = 40.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -438,7 +444,10 @@ private fun Controls(fills: Boolean) = Box(Modifier.fillMaxSize()) {
                         Playing.seek(Playing.seconds + 10)
                     }
                 }
-                Timeline(Modifier.align(Alignment.BottomStart), fills) { touched++ }
+                Timeline(Modifier.align(Alignment.BottomStart), fills, openChapters = {
+                    hasChapters = true
+                    hasSettings = true
+                }) { touched++ }
             }
         }
     }
@@ -458,7 +467,7 @@ private fun Controls(fills: Boolean) = Box(Modifier.fillMaxSize()) {
             Pill(said(if (offer.isSkipped) "Skipped: %@" else "Skip: %@", name), if (offer.isSkipped) Icons.Rounded.Replay else Icons.Rounded.SkipNext) { Sponsor.answer() }
         }
     }
-    if (hasSettings) if (fills) PlaybackSide { hasSettings = false } else Themed(LocalContext.current) { PlaybackSheet { hasSettings = false } }
+    if (hasSettings) if (fills) PlaybackSide(hasChapters) { hasSettings = false } else Themed(LocalContext.current) { PlaybackSheet(hasChapters) { hasSettings = false } }
 }
 
 @Composable
@@ -500,14 +509,32 @@ private fun Hint(words: String, icon: ImageVector?, modifier: Modifier) = Row(
 }
 
 @Composable
-private fun Timeline(modifier: Modifier, fills: Boolean, touched: () -> Unit) = Column(modifier.fillMaxWidth()) {
+private fun Timeline(modifier: Modifier, fills: Boolean, openChapters: () -> Unit, touched: () -> Unit) = Column(modifier.fillMaxWidth()) {
     var dragged by remember { mutableStateOf<Float?>(null) }
     val length = Playing.length
     val seconds = dragged?.let { it * length } ?: Playing.seconds
     Row(Modifier.padding(start = 16.dp), verticalAlignment = Alignment.CenterVertically) {
-        val chapter = Playing.page?.chapters?.lastOrNull { it.start <= seconds + 0.5 }
+        // Where the finger is, so that someone who looks for a chapter finds it before letting go.
+        val chapter = if (Settings.showsChapters) Playing.chapterAt(seconds) else null
+        val feel = LocalHapticFeedback.current
+        LaunchedEffect(chapter) { if (dragged != null && chapter != null) feel.performHapticFeedback(HapticFeedbackType.SegmentTick) }
         val time = if (Playing.isLive) said("Live") else "${clock(seconds)} / ${clock(length)}"
-        Text(time + chapter?.let { " · ${it.title}" }.orEmpty(), Modifier.weight(1f), Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.labelMedium)
+        Text(time, color = Color.White, maxLines = 1, style = MaterialTheme.typography.labelMedium)
+        Box(Modifier.weight(1f)) {
+            if (chapter != null) {
+                val all = said("Shows all chapters")
+                Row(
+                    Modifier.height(48.dp).clickable(remember { MutableInteractionSource() }, indication = null, onClickLabel = all, role = Role.Button) {
+                        touched()
+                        openChapters()
+                    },
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(" · ${chapter.title}", Modifier.weight(1f, fill = false), Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.labelMedium)
+                    Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, null, Modifier.size(18.dp), Color.White)
+                }
+            }
+        }
         Round(if (fills) Icons.Rounded.FullscreenExit else Icons.Rounded.Fullscreen, "Full screen") { Playing.isFull = !Playing.isFull }
     }
     if (Playing.isLive || length <= 0) return@Column

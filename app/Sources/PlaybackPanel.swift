@@ -16,11 +16,11 @@ struct PlaybackPanel: View {
     var close: () -> Void
     @State private var model = PlayerModel.shared
     @State private var features = Features.shared
-    @State private var page: Topic?
+    @State private var page: Topic? = PlayerModel.shared.opensChapters ? .chapters : nil
     @Namespace private var chosen
     @Environment(\.palette) private var palette
 
-    enum Topic: String { case quality = "Quality", speed = "Speed", language = "Language", captions = "Captions", second = "Second captions", sleep = "Sleep timer" }
+    enum Topic: String { case quality = "Quality", speed = "Speed", language = "Language", captions = "Captions", chapters = "Chapters", second = "Second captions", sleep = "Sleep timer" }
 
     /// One line in a list to choose from.
     private struct Choice: Identifiable {
@@ -35,21 +35,29 @@ struct PlaybackPanel: View {
     var body: some View {
         VStack(spacing: 0) {
             head
-            ScrollView {
-                // What is on the screen and the time left change by themselves.
-                TimelineView(.periodic(from: .now, by: 2)) { _ in
-                    ZStack(alignment: .top) {
-                        if let page {
-                            list(page).transition(.move(edge: .trailing).combined(with: .opacity))
-                        } else {
-                            overview.transition(.move(edge: .leading).combined(with: .opacity))
+            ScrollViewReader { reader in
+                ScrollView {
+                    // What is on the screen and the time left change by themselves.
+                    TimelineView(.periodic(from: .now, by: 2)) { _ in
+                        ZStack(alignment: .top) {
+                            if let page {
+                                list(page).transition(.move(edge: .trailing).combined(with: .opacity))
+                            } else {
+                                overview.transition(.move(edge: .leading).combined(with: .opacity))
+                            }
                         }
                     }
+                    .padding(.horizontal, 14)
+                    .padding(.bottom, 18)
                 }
-                .padding(.horizontal, 14)
-                .padding(.bottom, 18)
+                .scrollBounceBehavior(.basedOnSize)
+                // A long video can have fifty.
+                .task(id: page) {
+                    guard page == .chapters, let now = model.chapter else { return }
+                    try? await Task.sleep(for: .seconds(0.05))
+                    reader.scrollTo("\(now.start)", anchor: .center)
+                }
             }
-            .scrollBounceBehavior(.basedOnSize)
         }
         .clipped()
     }
@@ -88,6 +96,7 @@ struct PlaybackPanel: View {
                 row(.speed, "speedometer", Speeds.name(model.speed))
                 if model.voices.count > 1 { row(.language, "waveform", model.voice.map(name) ?? said("Original")) }
                 if !model.captions.isEmpty { row(.captions, "captions.bubble", model.caption?.name ?? said("Off")) }
+                if !chapters.isEmpty { row(.chapters, "list.bullet", model.chapter?.title ?? "") }
                 row(.sleep, "moon.zzz", sleep)
             }
             Rows(title: nil) {
@@ -128,6 +137,8 @@ struct PlaybackPanel: View {
         return model.shownHeight.map { said("Automatic") + " · \($0)p" } ?? said("Automatic")
     }
 
+    private var chapters: [Chapter] { features.isSecret(model.item) ? [] : model.page?.chapters ?? [] }
+
     private var sleep: String {
         guard let end = model.sleepsAt else { return said(model.sleep.name) }
         return String(localized: "\(max(Int((end.timeIntervalSinceNow / 60).rounded(.up)), 1)) min left")
@@ -158,13 +169,15 @@ struct PlaybackPanel: View {
             // Back to where the new value can be seen.
             Task {
                 try? await Task.sleep(for: .seconds(0.32))
+                // Whoever jumped wants to watch.
+                if page == .chapters { return close() }
                 go(page == .second ? .captions : nil)
             }
         } label: {
             HStack(spacing: 14) {
                 VStack(alignment: .leading, spacing: 3) {
                     HStack(spacing: 8) {
-                        Text(choice.name).font(.title2).foregroundStyle(palette[choice.isOn ? .primary : .onSurface]).lineLimit(1)
+                        Text(choice.name).font(.title2).foregroundStyle(palette[choice.isOn ? .primary : .onSurface]).lineLimit(page == .chapters ? 3 : 1).multilineTextAlignment(.leading)
                         if let tag = choice.tag {
                             Text(tag)
                                 .font(.google(11, .bold, like: .caption2))
@@ -227,6 +240,10 @@ struct PlaybackPanel: View {
                         isOn: model.caption == caption
                     ) { model.choose(caption) }
                 }
+        case .chapters:
+            return chapters.map { chapter in
+                Choice(id: "\(chapter.start)", name: chapter.title, words: clock(chapter.start), isOn: chapter == model.chapter) { model.seek(to: chapter.start) }
+            }
         case .second:
             return [Choice(id: "off", name: said("Off"), isOn: features.second.isEmpty) { features.second = "" }]
                 + Watching.languages.map { code in
