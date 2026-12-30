@@ -53,9 +53,31 @@ object Settings {
     var voice by Saved("voice", "original")
     /** Goes on above other apps when someone leaves the app. */
     var opensPip by Saved("opensPip", true)
+    var hasPipButton by Saved("hasPipButton", true)
+    var likesByTap by Saved("likesByTap", true)
+    var sharesOnVideo by Saved("sharesOnVideo", true)
+    /** Watch later and the playlists of the account */
+    var saves by Saved("saves", true)
+    /** With automatic quality nothing is loaded that the screen can't show. */
+    var savesInternet by Saved("savesInternet", true)
 
     // Lists
     var hidesShorts by Saved("hidesShorts", false)
+
+    /** After how many Shorts the app asks for a break, 0 for never, and how many minutes one takes. */
+    var breakAfter by Saved("breakAfter", 0)
+    var breakLast by Saved("breakLast", 20)
+    var breakMinutes by Saved("breakMinutes", 5)
+    var suggests by Saved("suggests", true)
+    var keepsSearches by Saved("keepsSearches", true)
+
+    // Getting around
+    /** The names of the tabs that aren't in the dock, with commas. */
+    var hiddenTabs by Saved("hiddenTabs", "")
+    var hidesDock by Saved("hidesDock", true)
+    var tapsRefresh by Saved("tapsRefresh", true)
+    var hasTopButton by Saved("hasTopButton", true)
+    var crabDances by Saved("crabDances", true)
 
     // Look
     var color by Saved("color", "blue")
@@ -79,8 +101,7 @@ object Settings {
         }
 
     val languages = listOf("en", "fr", "es", "de", "pt", "it", "nl", "pl", "ru", "uk", "tr", "ar", "hi", "id", "ja", "ko", "zh")
-    /** An iPhone can't go beyond twice as fast with streams like YouTube's. Android's player can. */
-    val speeds = listOf(0.5f, 0.75f, 1f, 1.25f, 1.5f, 1.75f, 2f, 2.5f, 3f)
+    val speeds = listOf(0.25f, 0.5f, 0.75f, 1f, 1.25f, 1.5f, 1.75f, 2f, 2.5f, 3f, 4f, 5f)
 
     fun speedName(speed: Float) = if (speed == 1f) said("Normal") else "${speed.toString().removeSuffix(".0")}×"
 }

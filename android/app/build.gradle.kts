@@ -14,8 +14,10 @@ android {
         applicationId = "com.trapnewz.rusttube"
         minSdk = 26
         targetSdk = 36
-        versionCode = 2
-        versionName = "0.1.1"
+        versionCode = 3
+        versionName = "0.3.7"
+        // For trying out how a video goes on, see Trial.kt.
+        buildConfigField("int", "TRY_BREAKS", (findProperty("tryBreaks") ?: "0").toString())
     }
 
     // The key is only on GitHub. Without it the app gets the usual one for trying things out.
@@ -37,6 +39,8 @@ android {
             signingConfig = signingConfigs.getByName(if (key != null) "release" else "debug")
         }
     }
+
+    buildFeatures.buildConfig = true
 
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17

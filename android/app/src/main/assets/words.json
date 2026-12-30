@@ -6,7 +6,16 @@
     "Like this phone": "Comme ce téléphone",
     "Remember on this phone": "Mémoriser sur ce téléphone",
     "The places are kept on this phone.": "Les endroits restent sur ce téléphone.",
-    "Is asked once a day whether there is a new version. It sees your internet address, as every website does. You can turn it off under About RustTube.": "Interrogé une fois par jour pour savoir s'il y a une nouvelle version. Il voit ton adresse internet, comme tout site web. Tu peux le désactiver sous À propos de RustTube."
+    "Is asked once a day whether there is a new version. It sees your internet address, as every website does. You can turn it off under About RustTube.": "Interrogé une fois par jour pour savoir s'il y a une nouvelle version. Il voit ton adresse internet, comme tout site web. Tu peux le désactiver sous À propos de RustTube.",
+    "Colors, dark mode, tabs, crab": "Couleurs, mode sombre, onglets, crabe",
+    "Hiding and breaks": "Masquer et pauses",
+    "Suggestions, searches, lists": "Suggestions, recherches, listes",
+    "The last 12, on this phone only. Turning it off forgets them.": "Les 12 dernières, sur ce téléphone seulement. Désactiver les oublie.",
+    "Asks after some Shorts if you want to go on. Turned off, you can watch as many as you like.": "Demande après quelques Shorts si tu veux continuer. Désactivé, tu peux en regarder autant que tu veux.",
+    "After that many Shorts RustTube asks if you want to go on. If you take the break, the app is covered until it is over.": "Après ce nombre de Shorts, RustTube demande si tu veux continuer. Si tu prends la pause, l'app est couverte jusqu'à la fin.",
+    "The sound stays whole at every speed. Very fast, a phone may leave out some pictures.": "Le son reste entier à toutes les vitesses. Très vite, un téléphone peut sauter des images.",
+    "YouTube didn't save that.": "YouTube ne l'a pas enregistré.",
+    "Lists": "Listes"
   },
   "zh-Hans": {
     "Back": "返回",
@@ -15,6 +24,15 @@
     "Like this phone": "跟随手机",
     "Remember on this phone": "保存在此手机上",
     "The places are kept on this phone.": "进度只保存在此手机上。",
-    "Is asked once a day whether there is a new version. It sees your internet address, as every website does. You can turn it off under About RustTube.": "每天询问一次是否有新版本。和所有网站一样，它能看到你的网络地址。可在“关于 RustTube”中关闭。"
+    "Is asked once a day whether there is a new version. It sees your internet address, as every website does. You can turn it off under About RustTube.": "每天询问一次是否有新版本。和所有网站一样，它能看到你的网络地址。可在“关于 RustTube”中关闭。",
+    "Colors, dark mode, tabs, crab": "颜色、深色模式、标签页、螃蟹",
+    "Hiding and breaks": "隐藏与休息",
+    "Suggestions, searches, lists": "建议、搜索、列表",
+    "The last 12, on this phone only. Turning it off forgets them.": "最近 12 条，只保存在此手机上。关闭后会清除。",
+    "Asks after some Shorts if you want to go on. Turned off, you can watch as many as you like.": "看了一些 Shorts 后询问是否继续。关闭后想看多少都可以。",
+    "After that many Shorts RustTube asks if you want to go on. If you take the break, the app is covered until it is over.": "看完这么多 Shorts 后，RustTube 会询问是否继续。如果选择休息，应用会被遮住直到休息结束。",
+    "The sound stays whole at every speed. Very fast, a phone may leave out some pictures.": "任何速度下声音都保持完整。速度很快时，手机可能会跳过一些画面。",
+    "YouTube didn't save that.": "YouTube 没有保存。",
+    "Lists": "列表"
   }
 }

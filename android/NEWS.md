@@ -1,5 +1,20 @@
 What is new in each Android version. The Publish button and the popup in the app show it.
 
+## 0.3.7
+- The Android app now has the same number as the iPhone app, and most of what is new there
+- Double tap in the middle of a video to like it. The sides still jump 10 seconds
+- Save a video to Watch later or to your playlists: hold a video in a list, or press Save below it. Needs your account
+- A share button on the video, also in full screen
+- New playback settings: every row shows what is chosen, a quality says how much data it takes, a speed how long the rest takes, and the sleep timer when it stops
+- Speeds from 0.25× up to 5×
+- Uses less internet: with automatic quality a video is as sharp as its place on the screen can show and not more, and less with the screen off. Choose 4K yourself and you always get it
+- A break from Shorts, if you want one: after as many as you choose the app asks whether to go on, and a break covers the app for some minutes
+- The settings are sorted into folders, with new switches for search suggestions and remembered searches
+- Tap the open tab to go to the top, and once more for new videos. A button to the top shows up far down in a list
+- Hide the tabs you don't need, under Customization
+- The crab next to the search dances. Tap it! If you want it calm: Customization, Dancing crab
+- Every new button and gesture has a switch in the settings
+
 ## 0.1.1
 - Bug fixes only
 - "Sign in to confirm you're not a bot" and videos that break off: that is about a visitor code YouTube doesn't like, so the app now takes a new one by itself

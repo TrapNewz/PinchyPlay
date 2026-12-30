@@ -65,15 +65,18 @@ fun Show(page: Page, tab: Router.Tab, room: PaddingValues) {
             Router.Tab.HOME -> HomePage(page, room)
             Router.Tab.SEARCH -> SearchPage(page, room)
             Router.Tab.SUBSCRIPTIONS -> MinePage(page, "subscriptions", "Subscriptions", isStart = true, room)
-            Router.Tab.YOU -> YouPage(room)
+            Router.Tab.YOU -> YouPage(page, room)
         }
         is Place.OfChannel -> ChannelPage(page, place.channel, room)
         is Place.OfPlaylist -> PlaylistPage(page, place.item, room)
         is Place.Mine -> MinePage(page, place.page, place.title, isStart = false, room)
-        Place.Watching -> WatchingPage(room)
-        Place.Look -> LookPage(room)
-        Place.Privacy -> PrivacyPage(room)
-        Place.About -> AboutPage(room)
+        Place.Watching -> WatchingPage(page, room)
+        Place.Look -> LookPage(page, room)
+        Place.SponsorBlock -> SponsorPage(page, room)
+        Place.Shorts -> ShortsPage(page, room)
+        Place.Lists -> ListsPage(page, room)
+        Place.Privacy -> PrivacyPage(page, room)
+        Place.About -> AboutPage(page, room)
     }
 }
 
@@ -86,7 +89,7 @@ private fun HomePage(page: Page, room: PaddingValues) {
     FeedList(HomeStore.list, page.scroll, room, retry = { HomeStore.load() }, refresh = { HomeStore.load(keeps = true) }, more = { HomeStore.more() }) {
         Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
             Row(Modifier.padding(start = 16.dp, end = 16.dp, top = 8.dp), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
-                Crab(40.dp)
+                DancingCrab(40.dp, isSeen = !Playing.isOpen && !ShortsBreak.isInTheWay)
                 Row(
                     Modifier.weight(1f).height(50.dp).clip(CircleShape).background(MaterialTheme.colorScheme.surfaceContainerHigh)
                         .clickable { Router.open(Router.Tab.SEARCH) {} }.padding(horizontal = 18.dp),
@@ -116,6 +119,10 @@ private var searches: List<String>
     get() = Settings.store.getString("searches", null)?.split("\n")?.filter { it.isNotEmpty() }.orEmpty()
     set(all) = Settings.store.edit { putString("searches", all.joinToString("\n")) }
 
+fun forgetSearches() {
+    searches = emptyList()
+}
+
 @Composable
 private fun SearchPage(page: Page, room: PaddingValues) {
     var words by page::words
@@ -137,14 +144,19 @@ private fun SearchPage(page: Page, room: PaddingValues) {
         focus.clearFocus()
         keyboard?.hide()
         // On this phone only.
-        recent = (listOf(wanted) + recent.filter { it != wanted }).take(20)
-        searches = recent
+        if (Settings.keepsSearches) {
+            recent = (listOf(wanted) + recent.filter { it != wanted }).take(12)
+            searches = recent
+        }
         page.list.load { YouTube.search(wanted) }
     }
 
     LaunchedEffect(Unit) { if (asked.isEmpty()) runCatching { field.requestFocus() } }
     LaunchedEffect(words, isTyping) {
-        if (!isTyping || words.isBlank()) return@LaunchedEffect
+        if (!isTyping || words.isBlank() || !Settings.suggests) {
+            suggestions = emptyList()
+            return@LaunchedEffect
+        }
         // Wait for a short pause between two letters.
         delay(200)
         suggestions = YouTube.suggestions(words)

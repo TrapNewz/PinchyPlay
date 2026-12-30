@@ -92,6 +92,12 @@ object YouTube {
 
     @Volatile private var visitor: String? = null
 
+    /**
+     * A code can be had alone, which is quick, or with the whole start page, as a browser gets
+     * it. Once a quick one was refused, only the other way is used.
+     */
+    @Volatile private var isQuick = true
+
     /** The code that YouTube's video servers were asked about, see [isWelcome]. */
     @Volatile private var welcome: String? = null
     @Volatile private var stamp: Int? = null
@@ -260,6 +266,7 @@ object YouTube {
     fun changeVisitor() {
         visitor = null
         welcome = null
+        isQuick = false
         players.clear()
     }
 
@@ -321,6 +328,7 @@ object YouTube {
                 delay(400)
             }
             refusals++
+            isQuick = false
             // Another video may have changed it already.
             if (visitor == code) visitor = null
         }
@@ -384,11 +392,13 @@ object YouTube {
 
     /** YouTube hands every visitor a code. RustTube asks for a new one each time it starts and never with the account. */
     private suspend fun visitorCode(): String? = visitor ?: visitorLock.withLock {
-        visitor ?: try {
-            Core.text("visitor", send("browse", "id" to "FEwhat_to_watch")).also { visitor = it }
-        } catch (_: Problem) {
-            null
-        }
+        visitor ?: ((if (isQuick) codeFrom("visitor") else null) ?: codeFrom("browse", "id" to "FEwhat_to_watch")).also { visitor = it }
+    }
+
+    private suspend fun codeFrom(ask: String, vararg fields: Pair<String, Any?>): String? = try {
+        Core.text("visitor", send(ask, *fields))
+    } catch (_: Problem) {
+        null
     }
 
     // Around a video
@@ -420,6 +430,14 @@ object YouTube {
 
     suspend fun subscribe(channel: String, on: Boolean, key: String) {
         send("subscribe", "channel" to channel, "on" to on, key = key)
+    }
+
+    /** The playlists of the account, and which of them have the video. */
+    suspend fun saves(video: String, key: String): List<Save> = Core.value("saves", send("saves", "video" to video, key = key)) ?: throw Problem.Unreadable()
+
+    suspend fun save(video: String, list: String, on: Boolean, key: String) {
+        val reply = send("save", "video" to video, "id" to list, "on" to on, key = key)
+        if (Core.value<Boolean>("saved", reply) != true) throw Problem.FromYouTube("YouTube didn't save that.")
     }
 
     /** Public, with the name of the account. */

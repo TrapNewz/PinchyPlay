@@ -210,6 +210,10 @@ data class Standing(val subscribed: Boolean? = null, val opinion: String? = null
 @Serializable
 data class Votes(val likes: String, val dislikes: String)
 
+/** A playlist to save a video in, and whether it is in there already. */
+@Serializable
+data class Save(val id: String, val title: String, val has: Boolean = false)
+
 @Serializable
 data class Caption(val url: String, val language: String, val name: String, val automatic: Boolean = false)
 
@@ -225,6 +229,8 @@ data class Stream(
     val fps: Int = 0,
     val label: String? = null,
     val index: List<Long> = emptyList(),
+    /** In bits a second */
+    val bitrate: Long = 0,
     /** How much the whole file is. */
     @SerialName("size") val bytes: Long = 0,
 ) {

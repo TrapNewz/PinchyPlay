@@ -7,16 +7,26 @@ import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -28,15 +38,34 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import androidx.compose.material.icons.automirrored.rounded.OpenInNew
 import androidx.compose.material.icons.automirrored.rounded.PlaylistPlay
+import androidx.compose.material.icons.rounded.AutoAwesome
+import androidx.compose.material.icons.rounded.Bolt
+import androidx.compose.material.icons.rounded.Campaign
 import androidx.compose.material.icons.rounded.Check
+import androidx.compose.material.icons.rounded.DarkMode
+import androidx.compose.material.icons.rounded.Dashboard
 import androidx.compose.material.icons.rounded.Group
 import androidx.compose.material.icons.rounded.History
+import androidx.compose.material.icons.rounded.Home
+import androidx.compose.material.icons.rounded.HourglassBottom
 import androidx.compose.material.icons.rounded.Info
+import androidx.compose.material.icons.rounded.KeyboardArrowUp
+import androidx.compose.material.icons.rounded.LocalCafe
+import androidx.compose.material.icons.rounded.Lock
+import androidx.compose.material.icons.rounded.MusicNote
+import androidx.compose.material.icons.rounded.Notifications
 import androidx.compose.material.icons.rounded.Palette
-import androidx.compose.material.icons.rounded.PlayCircle
+import androidx.compose.material.icons.rounded.Person
+import androidx.compose.material.icons.rounded.PictureInPictureAlt
+import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Schedule
+import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.Security
+import androidx.compose.material.icons.rounded.SkipNext
+import androidx.compose.material.icons.rounded.Speed
 import androidx.compose.material.icons.rounded.ThumbUp
+import androidx.compose.material.icons.rounded.TouchApp
+import androidx.compose.material.icons.rounded.VisibilityOff
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -55,8 +84,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.launch
@@ -66,9 +98,9 @@ fun Context.browse(address: String) {
 }
 
 @Composable
-private fun SettingsPage(title: String, room: PaddingValues, hasBack: Boolean = true, content: @Composable ColumnScope.() -> Unit) {
+private fun SettingsPage(title: String, page: Page, room: PaddingValues, hasBack: Boolean = true, content: @Composable ColumnScope.() -> Unit) {
     Column(
-        Modifier.verticalScroll(rememberScrollState()).padding(room).padding(bottom = 16.dp),
+        Modifier.verticalScroll(page.rows).padding(room).padding(bottom = 16.dp),
         verticalArrangement = Arrangement.spacedBy(20.dp),
     ) {
         Column {
@@ -80,7 +112,7 @@ private fun SettingsPage(title: String, room: PaddingValues, hasBack: Boolean = 
 }
 
 @Composable
-fun YouPage(room: PaddingValues) = SettingsPage("You", room, hasBack = false) {
+fun YouPage(page: Page, room: PaddingValues) = SettingsPage("You", page, room, hasBack = false) {
     @Composable
     fun row(name: String, icon: ImageVector, place: Place, words: String? = null) =
         SettingRow(said(name), words?.let(::said), icon, { Router.show(place) }) { Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, null, tint = MaterialTheme.colorScheme.outline) }
@@ -96,13 +128,63 @@ fun YouPage(room: PaddingValues) = SettingsPage("You", room, hasBack = false) {
     } else {
         Box(Modifier.fillMaxWidth()) { SignInCard(hasRoom = false) }
     }
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Text(said("Settings"), Modifier.padding(start = 16.dp).semantics { heading() }, MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.labelLarge)
+        BoxWithConstraints {
+            val columns = (maxWidth / 170.dp).toInt().coerceIn(2, folders.size)
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                for ((line, some) in folders.chunked(columns).withIndex()) {
+                    Row(Modifier.height(IntrinsicSize.Max), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                        for ((place, folder) in some.withIndex()) FolderTile(folder, Modifier.weight(1f).fillMaxHeight().rises(line * columns + place))
+                        repeat(columns - some.size) { Spacer(Modifier.weight(1f)) }
+                    }
+                }
+            }
+        }
+    }
     Rows("App") {
-        row("Watching", Icons.Rounded.PlayCircle, Place.Watching, "PiP, SponsorBlock, captions, quality")
-        row("Look", Icons.Rounded.Palette, Place.Look)
-        row("Privacy", Icons.Rounded.Security, Place.Privacy, "History, and who gets to know what")
         row("About RustTube", Icons.Rounded.Info, Place.About, "Code and thanks")
     }
     if (Account.isSignedIn) Pill(said("Sign out")) { Account.signOut() }
+}
+
+/** A part of the settings, with some of what is in it. */
+private class Folder(val name: String, val words: String, val place: Place, vararg val icons: ImageVector)
+
+private val folders = listOf(
+    Folder("Customization", "Colors, dark mode, tabs, crab", Place.Look, Icons.Rounded.Palette, Icons.Rounded.DarkMode, Icons.Rounded.Dashboard, Icons.Rounded.AutoAwesome),
+    Folder("Watching", "Gestures, PiP, speed, quality", Place.Watching, Icons.Rounded.PlayArrow, Icons.Rounded.PictureInPictureAlt, Icons.Rounded.TouchApp, Icons.Rounded.Speed),
+    Folder("SponsorBlock", "Skips paid parts and more", Place.SponsorBlock, Icons.Rounded.SkipNext, Icons.Rounded.Campaign, Icons.Rounded.Notifications, Icons.Rounded.MusicNote),
+    Folder("Shorts", "Hiding and breaks", Place.Shorts, Icons.Rounded.Bolt, Icons.Rounded.VisibilityOff, Icons.Rounded.HourglassBottom, Icons.Rounded.LocalCafe),
+    Folder("Home and search", "Suggestions, searches, lists", Place.Lists, Icons.Rounded.Home, Icons.Rounded.Search, Icons.Rounded.KeyboardArrowUp, Icons.Rounded.Schedule),
+    Folder("Privacy", "History, and who gets to know what", Place.Privacy, Icons.Rounded.Security, Icons.Rounded.Lock, Icons.Rounded.History, Icons.Rounded.Person),
+)
+
+/** Looks like a folder on a home screen: small icons in a frame, and the name. */
+@Composable
+private fun FolderTile(folder: Folder, modifier: Modifier) {
+    val colors = MaterialTheme.colorScheme
+    Column(
+        modifier.soft { Router.show(folder.place) }.clip(RoundedCornerShape(28.dp)).background(colors.surfaceContainer).padding(16.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        Column(Modifier.clip(RoundedCornerShape(20.dp)).background(colors.surfaceContainerHighest).padding(9.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            for ((line, two) in folder.icons.toList().chunked(2).withIndex()) {
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    for ((place, icon) in two.withIndex()) {
+                        val isFirst = line == 0 && place == 0
+                        Box(Modifier.size(28.dp).clip(RoundedCornerShape(9.dp)).background(if (isFirst) colors.primary else colors.primaryContainer), contentAlignment = Alignment.Center) {
+                            Icon(icon, null, Modifier.size(17.dp), if (isFirst) colors.onPrimary else colors.onPrimaryContainer)
+                        }
+                    }
+                }
+            }
+        }
+        Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+            Text(said(folder.name), maxLines = 2, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.titleMedium)
+            Text(said(folder.words), color = colors.onSurfaceVariant, maxLines = 2, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodySmall)
+        }
+    }
 }
 
 // Signing in
@@ -166,7 +248,7 @@ private fun SignIn() {
 // Settings
 
 @Composable
-fun WatchingPage(room: PaddingValues) = SettingsPage("Watching", room) {
+fun WatchingPage(page: Page, room: PaddingValues) = SettingsPage("Watching", page, room) {
     Rows("Playing") {
         SwitchRow("Autoplay", "The next video starts by itself.", Settings.autoplays) { Settings.autoplays = it }
         SwitchRow("Go on where you stopped", "The places are kept on this phone.", Settings.goesOn) {
@@ -174,21 +256,24 @@ fun WatchingPage(room: PaddingValues) = SettingsPage("Watching", room) {
             if (!it) Places.clear()
         }
         SwitchRow("Swipe for brightness and volume", "In full screen, at the left and the right side. Turned off, a swipe down makes the video small.", Settings.slides) { Settings.slides = it }
+        SwitchRow("Double tap to like", "In the middle of a video. Needs your account.", Settings.likesByTap) { Settings.likesByTap = it }
+    }
+    Rows("Share and save") {
+        SwitchRow("Share button on the video", "Also in full screen. The one below the video stays.", Settings.sharesOnVideo) { Settings.sharesOnVideo = it }
+        SwitchRow("Save to playlists", "A button at the video, and in the menu when you hold one in a list. Needs your account.", Settings.saves) { Settings.saves = it }
+    }
+    Rows("PiP") {
+        SwitchRow("PiP button", "A button over the video. The video then plays above your other apps.", Settings.hasPipButton) { Settings.hasPipButton = it }
         SwitchRow("Open PiP by itself", "When you leave the app while a video plays.", Settings.opensPip) { Settings.opensPip = it }
     }
-    Rows("SponsorBlock") {
-        SwitchRow("SponsorBlock", "Jumps over parts that other viewers have marked.", Sponsor.isOn) { Sponsor.isOn = it }
-        if (Sponsor.isOn) {
-            for (kind in Sponsor.kinds) {
-                ChoiceRow(kind.name, kind.words, Sponsor.Way.entries, Sponsor.way(kind.id), kind.color, { said(it.title) }) { Sponsor.set(it, kind.id) }
-            }
-        }
-    }
-    if (Sponsor.isOn) Note("SponsorBlock only gets four letters of a scrambled video id, so it can't tell what you watch.")
     Rows("Speed and quality") {
         ChoiceRow("Speed", null, Settings.speeds, Settings.usualSpeed, title = Settings::speedName) { Settings.usualSpeed = it }
-        ChoiceRow("Speed while you hold the video", null, listOf(1.5f, 2f, 2.5f, 3f), Settings.holdSpeed, title = Settings::speedName) { Settings.holdSpeed = it }
+        ChoiceRow("Speed while you hold the video", null, listOf(1.25f, 1.5f, 1.75f, 2f, 2.5f, 3f, 4f, 5f), Settings.holdSpeed, title = Settings::speedName) { Settings.holdSpeed = it }
         ChoiceRow("Quality", null, listOf(0, 2160, 1440, 1080, 720, 480, 360), Settings.height, title = ::heightName) { Settings.height = it }
+        SwitchRow("Save internet", "With automatic quality: as sharp as the screen can show and not more, and less with the screen off. A quality you choose yourself is always loaded.", Settings.savesInternet) {
+            Settings.savesInternet = it
+            Playing.fit()
+        }
     }
     Rows("Language") {
         ChoiceRow("Sound", null, listOf("original", "phone") + Settings.languages, Settings.voice, title = {
@@ -202,9 +287,55 @@ fun WatchingPage(room: PaddingValues) = SettingsPage("Watching", room) {
             YouTube.forgetPlayers()
         }
     }
-    Rows("Lists and Shorts") {
-        SwitchRow("Hide Shorts", "Leaves them out of every list.", Settings.hidesShorts) { Settings.hidesShorts = it }
+    Rows("Below the video") {
         SwitchRow("Dislikes", "From Return YouTube Dislike, which gets to know the video.", Settings.showsDislikes) { Settings.showsDislikes = it }
+    }
+}
+
+@Composable
+fun SponsorPage(page: Page, room: PaddingValues) = SettingsPage("SponsorBlock", page, room) {
+    Rows(null) {
+        SwitchRow("SponsorBlock", "Jumps over parts that other viewers have marked.", Sponsor.isOn) { Sponsor.isOn = it }
+        Unfolding(Sponsor.isOn) {
+            for (kind in Sponsor.kinds) {
+                ChoiceRow(kind.name, kind.words, Sponsor.Way.entries, Sponsor.way(kind.id), kind.color, { said(it.title) }) { Sponsor.set(it, kind.id) }
+            }
+        }
+    }
+    if (Sponsor.isOn) Note("SponsorBlock only gets four letters of a scrambled video id, so it can't tell what you watch.")
+}
+
+/** Rows that belong to the switch above them. */
+@Composable
+private fun Unfolding(isOpen: Boolean, content: @Composable ColumnScope.() -> Unit) =
+    AnimatedVisibility(isOpen, enter = expandVertically() + fadeIn(), exit = shrinkVertically() + fadeOut()) { Column(verticalArrangement = Arrangement.spacedBy(2.dp), content = content) }
+
+@Composable
+fun ShortsPage(page: Page, room: PaddingValues) = SettingsPage("Shorts", page, room) {
+    Rows(null) { SwitchRow("Hide Shorts", "Leaves them out of every list.", Settings.hidesShorts) { Settings.hidesShorts = it } }
+    Rows("Break from Shorts") {
+        SwitchRow("Remind me to take a break", "Asks after some Shorts if you want to go on. Turned off, you can watch as many as you like.", ShortsBreak.isOn) { ShortsBreak.isOn = it }
+        Unfolding(ShortsBreak.isOn) {
+            // While it folds away the number is gone already.
+            ChoiceRow("Ask me after", null, listOf(10, 20, 30, 50, 100), if (Settings.breakAfter > 0) Settings.breakAfter else Settings.breakLast, title = { said("%lld Shorts", it) }) { Settings.breakAfter = it }
+            ChoiceRow("How long a break is", null, listOf(1, 5, 10, 15, 30, 60), Settings.breakMinutes, title = ShortsBreak::name) { Settings.breakMinutes = it }
+        }
+    }
+    if (ShortsBreak.isOn) Note("After that many Shorts RustTube asks if you want to go on. If you take the break, the app is covered until it is over.")
+}
+
+@Composable
+fun ListsPage(page: Page, room: PaddingValues) = SettingsPage("Home and search", page, room) {
+    Rows("Search") {
+        SwitchRow("Suggestions while you search", "YouTube gets the letters while you type, without your name, and says what fits.", Settings.suggests) { Settings.suggests = it }
+        SwitchRow("Remember searches", "The last 12, on this phone only. Turning it off forgets them.", Settings.keepsSearches) {
+            Settings.keepsSearches = it
+            if (!it) forgetSearches()
+        }
+    }
+    Rows("Lists") {
+        SwitchRow("Tap again for new videos", "A tap on the open tab goes to the top. At the top already, it loads new videos.", Settings.tapsRefresh) { Settings.tapsRefresh = it }
+        SwitchRow("Button to the top", "Shows up far down in a list.", Settings.hasTopButton) { Settings.hasTopButton = it }
     }
 }
 
@@ -215,7 +346,7 @@ private fun Note(words: String) = Text(said(words), Modifier.padding(horizontal 
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun LookPage(room: PaddingValues) = SettingsPage("Look", room) {
+fun LookPage(page: Page, room: PaddingValues) = SettingsPage("Customization", page, room) {
     val isDark = isDark()
     val choices = remember(Colors.video) { Colors.choices(false, Colors.video) }
     Rows("Color") {
@@ -248,10 +379,23 @@ fun LookPage(room: PaddingValues) = SettingsPage("Look", room) {
             SwitchRow("Black", "Real black instead of dark grey. Saves battery on screens that turn black pixels off.", Settings.isBlack) { Settings.isBlack = it }
         }
     }
+    Rows("Tabs") {
+        for ((tab, name) in listOf(Router.Tab.HOME to "Home", Router.Tab.SEARCH to "Search", Router.Tab.SUBSCRIPTIONS to "Subscriptions")) {
+            SwitchRow(name, null, Router.has(tab)) { Router.set(tab, it) }
+        }
+    }
+    Note("Turn off the tabs you don't need. You always stays, because the settings are in there.")
+    Rows("Dock") {
+        SwitchRow("Hide it while scrolling", "It goes away on the way down and comes back on the way up.", Settings.hidesDock) {
+            Settings.hidesDock = it
+            Router.isDockHidden = false
+        }
+    }
+    Rows("Animation") { SwitchRow("Dancing crab", "Next to the search on Home. Tap it and it jumps.", Settings.crabDances) { Settings.crabDances = it } }
 }
 
 @Composable
-fun PrivacyPage(room: PaddingValues) = SettingsPage("Privacy", room) {
+fun PrivacyPage(page: Page, room: PaddingValues) = SettingsPage("Privacy", page, room) {
     @Composable
     fun fact(name: String, words: String) = SettingRow(said(name), said(words))
     Rows("History") {
@@ -286,7 +430,7 @@ fun PrivacyPage(room: PaddingValues) = SettingsPage("Privacy", room) {
 }
 
 @Composable
-fun AboutPage(room: PaddingValues) = SettingsPage("About RustTube", room) {
+fun AboutPage(page: Page, room: PaddingValues) = SettingsPage("About RustTube", page, room) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
 

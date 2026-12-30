@@ -8,21 +8,22 @@ import android.content.Intent
 import android.content.pm.ActivityInfo
 import android.content.pm.PackageManager
 import android.content.res.Configuration
-import android.net.Uri
 import android.graphics.Color as AndroidColor
+import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.util.Rational
 import android.view.OrientationEventListener
 import android.view.WindowManager
 import androidx.activity.ComponentActivity
+import androidx.activity.SystemBarStyle
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
-import androidx.activity.SystemBarStyle
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -30,6 +31,7 @@ import androidx.compose.animation.scaleIn
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -46,8 +48,8 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -71,12 +73,14 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
@@ -229,6 +233,17 @@ class MainActivity : ComponentActivity() {
         if (Build.VERSION.SDK_INT < 31 && Settings.opensPip && Playing.isPlaying && Playing.isOpen) enterPip()
     }
 
+    /** With the screen off, or behind another app, only the sound counts. */
+    override fun onStart() {
+        super.onStart()
+        Playing.fit(isSeen = true)
+    }
+
+    override fun onStop() {
+        super.onStop()
+        Playing.fit(isSeen = false)
+    }
+
     override fun onPictureInPictureModeChanged(isInPictureInPictureMode: Boolean, newConfig: Configuration) {
         super.onPictureInPictureModeChanged(isInPictureInPictureMode, newConfig)
         Playing.isInPip = isInPictureInPictureMode
@@ -300,15 +315,29 @@ private fun Main() {
     }
 
     Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
-        AnimatedContent(Router.tab to Router.page(Router.tab), transitionSpec = { (fadeIn() + scaleIn(initialScale = 0.985f)) togetherWith fadeOut() }, label = "page") { (tab, page) ->
-            Show(page, tab, room)
+        // Under the break nothing can be reached, not with TalkBack or a keyboard either.
+        val reach = if (ShortsBreak.isInTheWay) Modifier.clearAndSetSemantics {}.focusProperties { onEnter = { cancelFocusChange() } }.focusGroup() else Modifier
+        Box(Modifier.fillMaxSize().then(reach)) {
+            AnimatedContent(Router.tab to Router.page(Router.tab), transitionSpec = { (fadeIn() + scaleIn(initialScale = 0.985f)) togetherWith fadeOut() }, label = "page") { (tab, page) ->
+                Show(page, tab, room)
+            }
+            val slide by animateDpAsState(if (isHidden || Playing.isOpen) dock + 24.dp else 0.dp, label = "dock")
+            Dock(Modifier.align(Alignment.BottomCenter).padding(start = 16.dp, end = 16.dp, bottom = 12.dp + floor).offset(y = slide)) { tab ->
+                Router.open(tab) { page ->
+                    scope.launch {
+                        if (tab == Router.Tab.YOU) page.rows.animateScrollTo(0)
+                        // At the top already, new videos come.
+                        else if (page.scroll.isAtTop && Settings.tapsRefresh) Router.refresh()
+                        else page.scroll.toTop()
+                    }
+                }
+            }
+            PlayerLayer(below)
+            SaveNotice(Modifier.align(Alignment.BottomCenter).padding(bottom = below + if (Playing.item != null && !Playing.isOpen) 84.dp else 12.dp))
         }
-        val slide by animateDpAsState(if (isHidden || Playing.isOpen) dock + 24.dp else 0.dp, label = "dock")
-        Dock(Modifier.align(Alignment.BottomCenter).padding(start = 16.dp, end = 16.dp, bottom = 12.dp + floor).offset(y = slide)) { tab ->
-            Router.open(tab) { page -> scope.launch { page.scroll.animateScrollToItem(0) } }
-        }
-        PlayerLayer(below)
+        BreakCover()
     }
+    SaveSheet()
     Updates.offer?.let { offer ->
         // Never over a video: it waits until that is closed.
         if (Playing.isOpen) return@let
@@ -347,10 +376,10 @@ private val dockTabs = listOf(
 
 @Composable
 private fun Dock(modifier: Modifier, open: (Router.Tab) -> Unit) = Row(
-    modifier.widthIn(max = 420.dp).height(64.dp).shadow(12.dp, RoundedCornerShape(32.dp)).background(MaterialTheme.colorScheme.surfaceContainer, RoundedCornerShape(32.dp)).padding(6.dp),
+    modifier.widthIn(max = (105 * Router.tabs.size).dp).height(64.dp).shadow(12.dp, RoundedCornerShape(32.dp)).background(MaterialTheme.colorScheme.surfaceContainer, RoundedCornerShape(32.dp)).animateContentSize().padding(6.dp),
     horizontalArrangement = Arrangement.SpaceBetween,
 ) {
-    for (one in dockTabs) {
+    for (one in dockTabs.filter { Router.has(it.tab) }) {
         val isOn = Router.tab == one.tab
         val back by animateColorAsState(if (isOn) MaterialTheme.colorScheme.secondaryContainer else Color.Transparent, label = "tab")
         val front = if (isOn) MaterialTheme.colorScheme.onSecondaryContainer else MaterialTheme.colorScheme.onSurfaceVariant
