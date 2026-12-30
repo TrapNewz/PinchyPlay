@@ -9890,6 +9890,29 @@
           }
         }
       }
+    },
+    "Next to the name on Home.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Next to the name on Home."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "À côté du nom sur l'accueil."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "在首页名称旁边。"
+          }
+        }
+      }
     }
   },
   "version": "1.0"
