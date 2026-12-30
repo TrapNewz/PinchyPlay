@@ -199,7 +199,10 @@ fun PlayerLayer(below: Dp) = BoxWithConstraints(Modifier.fillMaxSize()) {
             // The small bar counts as the video in the page: it can be opened at any moment, and must be sharp then.
             val (wide, high) = if (fills) whole else large to large * 9f / 16f
             LaunchedEffect(wide, high, shape, Settings.savesInternet) {
-                val lines = minOf(high, wide / shape).let { minOf(it, it * shape) }
+                // A Short is drawn small in the page. In full screen it must be sharp at once, so its long side counts at least as much as the screen is wide.
+                val seen = minOf(wide, high * shape)
+                val long = maxOf(seen, seen / shape, minOf(whole.first, whole.second))
+                val lines = long * minOf(shape, 1 / shape)
                 Playing.fit(room = with(density) { lines.roundToPx() })
             }
             VideoPicture()
