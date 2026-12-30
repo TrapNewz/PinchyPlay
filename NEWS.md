@@ -8,6 +8,8 @@ The button "Publish" on GitHub shows the part of the current version.
 - Double tap in the middle of a video, or anywhere on a Short, to like it. The sides of a video still jump 10 seconds, a bit further out than before. A switch for it is under Watching
 - Save a video to Watch later or to your playlists: hold a video in a list, or press Save below it. Needs your account
 - A share button on the video, also in full screen
+- New playback settings: every row shows what is chosen, a quality says how much data it takes, a speed how long the rest takes, and the sleep timer when it stops
+- Speeds up to 5×. Above 2× only a few pictures a second are shown, the sound stays whole
 - A break from Shorts, if you want one: after as many as you choose the app asks whether to go on, and a break covers the app for some minutes. Under Shorts
 - The settings are sorted into folders that open out of their tile, with new switches for search suggestions and remembered searches
 - Built with the newest Xcode

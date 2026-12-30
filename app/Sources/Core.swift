@@ -237,9 +237,11 @@ struct Stream: Codable, Hashable, Sendable {
     var index: [Int]
     /// How much the whole file is.
     var bytes: Int
+    /// In a second, in bits.
+    var bitrate: Int
 
     private enum CodingKeys: String, CodingKey {
-        case itag, url, width, height, fps, label, index
+        case itag, url, width, height, fps, label, index, bitrate
         case bytes = "size"
     }
 

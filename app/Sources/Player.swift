@@ -72,6 +72,8 @@ final class PlayerModel: NSObject {
     var queue: [Item] = []
     var loops = false
     private(set) var sleep = Sleep.never
+    /// When the sleep timer stops the video.
+    private(set) var sleepsAt: Date?
     /// The next video and when it starts.
     private(set) var upNext: Item?
     private(set) var isHeld = false
@@ -971,7 +973,9 @@ final class PlayerModel: NSObject {
     func set(_ sleep: Sleep) {
         self.sleep = sleep
         sleeping?.cancel()
+        sleepsAt = nil
         guard case .minutes(let minutes) = sleep else { return }
+        sleepsAt = Date().addingTimeInterval(Double(minutes) * 60)
         sleeping = Task {
             try? await Task.sleep(for: .seconds(minutes * 60))
             // Gets quieter first, so that the silence doesn't wake anyone.
@@ -982,6 +986,7 @@ final class PlayerModel: NSObject {
             if !Task.isCancelled {
                 pause()
                 self.sleep = .never
+                sleepsAt = nil
             }
             player.volume = 1
         }
@@ -1037,6 +1042,18 @@ final class PlayerModel: NSObject {
     var captionChoices: [Caption] {
         let near = Set((Locale.preferredLanguages + [language, Features.shared.second]).map(main).filter { !$0.isEmpty })
         return captions.filter { near.contains(main($0.language)) } + captions.filter { !near.contains(main($0.language)) }
+    }
+
+    /// What is on the screen right now, like 1080. With "Automatic" that changes with the internet.
+    var shownHeight: Int? {
+        guard let size = player.currentItem?.presentationSize, size.height > 0 else { return nil }
+        return heights.min { abs($0 - Int(min(size.width, size.height))) < abs($1 - Int(min(size.width, size.height))) }
+    }
+
+    /// How much data a minute takes in megabytes, with the sound, and how many pictures a second has.
+    func cost(of height: Int) -> (megabytes: Int, fps: Int)? {
+        guard let video = loadedVideo?.player, let stream = video.video.first(where: { $0.size == height }) else { return nil }
+        return (max((stream.bitrate + (video.audio?.bitrate ?? 0)) * 60 / 8_000_000, 1), stream.fps)
     }
 
     /// Everything that is said, for searching and the recap.
