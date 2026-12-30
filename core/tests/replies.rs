@@ -469,3 +469,67 @@ fn a_video_speaks_its_own_language() {
     assert_eq!(speaks(both(), Some("en-US.10")), "en-US.10");
     assert_eq!(speaks(both(), Some("de")), "fr.4");
 }
+
+/// A television's page with what is "most relevant" on top, in French, and then the rest of
+/// it. Android leaves out what is false, so the videos that wait come back shorter.
+#[test]
+fn subscriptions_come_with_the_newest_first() {
+    let tile = |id: &str, age: &str| {
+        serde_json::json!({ "tileRenderer": {
+            "contentId": id, "contentType": "TILE_CONTENT_TYPE_VIDEO",
+            "metadata": { "tileMetadataRenderer": {
+                "title": { "simpleText": id },
+                "lines": [
+                    { "lineRenderer": { "items": [{ "lineItemRenderer": { "text": { "simpleText": "Channel" } } }] } },
+                    { "lineRenderer": { "items": [
+                        { "lineItemRenderer": { "text": { "simpleText": "12 k vues" } } },
+                        { "lineItemRenderer": { "text": { "simpleText": "•" } } },
+                        { "lineItemRenderer": { "text": { "simpleText": age } } },
+                    ] } },
+                ],
+            } },
+        } })
+    };
+    let ask = |held: serde_json::Value, reply: serde_json::Value| -> serde_json::Value {
+        let input = format!("{}\n{reply}", serde_json::json!({ "held": held }));
+        // SAFETY: `input` lives until the call is over, and the answer is given back once.
+        unsafe {
+            let bytes = rusttube_core::rt_newest(input.as_ptr(), input.len());
+            let answer = serde_json::from_slice(std::slice::from_raw_parts(bytes.data, bytes.len));
+            rusttube_core::rt_free(bytes);
+            answer.unwrap()
+        }
+    };
+    let ids = |feed: &serde_json::Value| -> Vec<String> {
+        let blocks = feed["blocks"].as_array().unwrap().iter();
+        blocks
+            .flat_map(|b| b["items"].as_array().unwrap())
+            .map(|i| i["id"].as_str().unwrap().to_owned())
+            .collect()
+    };
+    let first = serde_json::json!({ "contents": [
+        { "shelfRenderer": { "content": [tile("relevant_01", "il y a 3 semaines"), tile("relevant_02", "il y a 1 jour")] } },
+        { "shelfRenderer": { "content": [tile("hour_two_02", "il y a 2 heures"), tile("hour_one_01", "il y a 1 heure"), tile("hour_ten_10", "il y a 10 heures")] } },
+        { "nextContinuationData": { "continuation": "next" } },
+    ] });
+    let one = ask(serde_json::json!([]), first);
+    assert_eq!(
+        ids(&one["feed"]),
+        ["hour_one_01", "hour_two_02", "hour_ten_10"]
+    );
+    assert_eq!(one["feed"]["more"], "next");
+    let mut held = one["held"].clone();
+    for item in held.as_array_mut().unwrap() {
+        let item = item.as_object_mut().unwrap();
+        item.retain(|_, value| !value.is_null() && value != false);
+    }
+    let two = ask(
+        held,
+        serde_json::json!({ "contents": [tile("two_days_02", "il y a 2 jours")] }),
+    );
+    assert_eq!(
+        ids(&two["feed"]),
+        ["relevant_02", "two_days_02", "relevant_01"]
+    );
+    assert_eq!(two["held"].as_array().unwrap().len(), 0);
+}

@@ -389,6 +389,7 @@ struct MineScreen: View {
     @State private var single = ListModel()
     /// When YouTube was asked last.
     @State private var asked = Date.distantPast
+    @AppStorage("newestFirst") private var newestFirst = true
     @Environment(\.scenePhase) private var phase
     @Environment(\.palette) private var palette
 
@@ -470,6 +471,7 @@ struct MineScreen: View {
         .onChange(of: list.feed.more) { lookFurther() }
         .onChange(of: channel) { if let channel { open(channel) } else { single.clear() } }
         .onChange(of: account.isSignedIn) { channel = nil }
+        .onChange(of: newestFirst) { if page == "subscriptions", account.isSignedIn { load() } }
         .onChange(of: phase) {
             guard phase == .active, account.isSignedIn, channel == nil, asked != .distantPast else { return }
             if list.problem != nil || -asked.timeIntervalSinceNow > 3600 { load(keeps: true) }

@@ -148,6 +148,7 @@ final class Features {
 struct ListsPage: View {
     @State private var features = Features.shared
     @State private var word = ""
+    @AppStorage("newestFirst") private var newestFirst = true
     @AppStorage("suggests") private var suggests = true
     @AppStorage("keepsSearches") private var keepsSearches = true
     @AppStorage("searches") private var searches = ""
@@ -159,6 +160,10 @@ struct ListsPage: View {
             Rows(title: "Find something to watch") {
                 toggle("I have 20 minutes", "The clock on Home makes a mix that fits your time, and then stops.", features.toggle(.time))
                 toggle("Folders for subscriptions", "Sort channels under Subscriptions. Each folder has its own new videos.", features.toggle(.folders))
+            }
+            Rows(title: "Subscriptions") {
+                Toggle(isOn: $newestFirst) { Explained(name: "Newest first", words: "Sorted by when a video came out. Turned off, YouTube decides the order.") }
+                    .toggleStyle(MaterialSwitch()).row(palette)
             }
             Rows(title: "Search") {
                 Toggle(isOn: $suggests) { Explained(name: "Suggestions while you search", words: "YouTube gets the letters while you type, without your name, and says what fits.") }

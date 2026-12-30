@@ -5,10 +5,10 @@
 //! no ads: they are not on the list of things to pick.
 
 use crate::json::Json;
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 use std::collections::HashSet;
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum Kind {
     Video,
@@ -17,15 +17,16 @@ pub enum Kind {
     Channel,
 }
 
-#[derive(Debug, Clone, PartialEq, Serialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct Channel {
     pub name: String,
     pub id: Option<String>,
     pub avatar: Option<String>,
+    #[serde(default)]
     pub verified: bool,
 }
 
-#[derive(Debug, Clone, PartialEq, Serialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct Item {
     pub kind: Kind,
     pub id: String,
@@ -36,6 +37,7 @@ pub struct Item {
     pub age: Option<String>,
     /// "13:59:10" for a video, "9 lessons" for a playlist.
     pub length: Option<String>,
+    #[serde(default)]
     pub live: bool,
     /// How much of it the account has watched, in percent.
     pub watched: Option<u64>,
@@ -65,6 +67,22 @@ pub struct Feed {
     /// What the page says about itself: "@TED", "28.1M subscribers", "5.9K videos".
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub about: Vec<String>,
+}
+
+impl Feed {
+    /// One list, one below the other.
+    pub fn of(items: Vec<Item>, more: Option<String>) -> Self {
+        let block = Block {
+            title: None,
+            layout: Layout::List,
+            items,
+        };
+        Self {
+            blocks: vec![block],
+            more,
+            about: Vec::new(),
+        }
+    }
 }
 
 pub fn feed(reply: &Json) -> Feed {

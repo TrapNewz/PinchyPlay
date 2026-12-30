@@ -326,6 +326,9 @@ fun ShortsPage(page: Page, room: PaddingValues) = SettingsPage("Shorts", page, r
 
 @Composable
 fun ListsPage(page: Page, room: PaddingValues) = SettingsPage("Home and search", page, room) {
+    Rows("Subscriptions") {
+        SwitchRow("Newest first", "Sorted by when a video came out. Turned off, YouTube decides the order.", Settings.newestFirst) { Settings.newestFirst = it }
+    }
     Rows("Search") {
         SwitchRow("Suggestions while you search", "YouTube gets the letters while you type, without your name, and says what fits.", Settings.suggests) { Settings.suggests = it }
         SwitchRow("Remember searches", "The last 12, on this phone only. Turning it off forgets them.", Settings.keepsSearches) {

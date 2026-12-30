@@ -236,7 +236,11 @@ private fun MinePage(page: Page, name: String, title: String, isStart: Boolean, 
 
     fun loadSingle(of: Channel, keeps: Boolean = false) = single.load(keeps) { YouTube.channel(of.id ?: throw Problem.Unreadable()).named(of) }
 
-    LaunchedEffect(isSignedIn, Account.round) {
+    // Kept with the page: the switch is on another one.
+    LaunchedEffect(isSignedIn, Account.round, Settings.newestFirst) {
+        val isOtherOrder = page.newestFirst != Settings.newestFirst
+        page.newestFirst = Settings.newestFirst
+        if (isOtherOrder && name == "subscriptions" && isSignedIn && !page.list.feed.isEmpty) return@LaunchedEffect load()
         if (!isSignedIn) {
             channel = null
             page.list.clear()

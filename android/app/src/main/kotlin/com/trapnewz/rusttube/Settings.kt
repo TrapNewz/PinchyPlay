@@ -68,6 +68,8 @@ object Settings {
     var breakAfter by Saved("breakAfter", 0)
     var breakLast by Saved("breakLast", 20)
     var breakMinutes by Saved("breakMinutes", 5)
+    /** The subscriptions by age. Turned off, they stay the way YouTube sorts them. */
+    var newestFirst by Saved("newestFirst", true)
     var suggests by Saved("suggests", true)
     var keepsSearches by Saved("keepsSearches", true)
 

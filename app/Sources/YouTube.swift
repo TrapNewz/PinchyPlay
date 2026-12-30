@@ -248,10 +248,38 @@ actor YouTube {
 
     /// `kind` is `searchmore`, `browsemore`, `watchmore` or `minemore`.
     func more(_ token: String, kind: String, key: String? = nil) async throws -> Feed {
-        try await feed(Ask(ask: kind, token: token, key: key))
+        let ask = Ask(ask: kind, token: token, key: key)
+        guard let before = held[token] else { return try await feed(ask) }
+        let feed = try await newest(ask, after: before)
+        // Not earlier: without internet the same part is asked for again.
+        held[token] = nil
+        return feed
     }
 
-    func mine(_ page: String, key: String) async throws -> Feed { try await feed(Ask(ask: "mine", page: page, key: key)) }
+    func mine(_ page: String, key: String) async throws -> Feed {
+        let ask = Ask(ask: "mine", page: page, key: key)
+        return page == "subscriptions" && Self.isNewestFirst ? try await newest(ask, after: []) : try await feed(ask)
+    }
+
+    /// The subscriptions by age. Turned off, they stay the way YouTube sorts them.
+    static var isNewestFirst: Bool { UserDefaults.standard.object(forKey: "newestFirst") as? Bool ?? true }
+
+    /// Videos older than the part they came with, by the token of the next one.
+    private var held: [String: [Item]] = [:]
+
+    private func newest(_ ask: Ask, after before: [Item]) async throws -> Feed {
+        struct Newest: Decodable {
+            var feed: Feed
+            var held: [Item]
+        }
+        let reply = try await send(ask)
+        guard let new: Newest = Core.value(rt_newest, Core.joined(["held": before], reply)) else { throw Problem.unreadable }
+        // What nobody read to the end
+        if held.count > 20 { held = [:] }
+        if let more = new.feed.more, !new.held.isEmpty { held[more] = new.held }
+        await Places.shared.hear(new.feed)
+        return new.feed
+    }
 
     /// The person's own playlists and the ones they saved.
     func playlists(key: String) async throws -> Feed {

@@ -11,6 +11,7 @@ pub mod comments;
 pub mod feed;
 pub mod hls;
 pub mod json;
+pub mod newest;
 pub mod plan;
 pub mod player;
 pub mod request;
@@ -129,6 +130,18 @@ functions! {
 
     /// The same for the pages of an account, as one list for a phone.
     rt_mine(input) { to(&feed::flat(feed::feed(&json::read(input)?))) }
+
+    /// `{"held":[…]}`, a line break and a part of the subscriptions in, [`newest::Newest`]
+    /// out: the same as [`rt_mine`], with the newest videos first.
+    rt_newest(input) {
+        #[derive(Deserialize)]
+        struct Before {
+            #[serde(default)]
+            held: Vec<feed::Item>,
+        }
+        let (before, reply): (Before, _) = two(input)?;
+        to(&newest::newest(before.held, feed::feed(&json::read(reply)?)))
+    }
 
     /// The reply to [`request::Ask::Shorts`] in, [`feed::Feed`] out.
     rt_shorts(input) { to(&feed::sequence(&json::read(input)?)) }

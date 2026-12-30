@@ -34,6 +34,9 @@ class Page(val place: Place?) {
     var words by mutableStateOf("")
     var asked by mutableStateOf("")
 
+    /** The order the subscriptions were loaded in. */
+    var newestFirst = Settings.newestFirst
+
     /** Someone wants to see only this channel of their subscriptions. */
     var channel by mutableStateOf<Channel?>(null)
     val single = ListModel()

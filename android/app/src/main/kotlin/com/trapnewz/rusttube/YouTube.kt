@@ -31,6 +31,7 @@ import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.encodeToJsonElement
 import okhttp3.Call
 import okhttp3.Callback
 import okhttp3.CookieJar
@@ -199,9 +200,29 @@ object YouTube {
     suspend fun playlist(id: String) = feed("browse", "id" to "VL$id")
 
     /** `kind` is `searchmore`, `browsemore`, `watchmore` or `minemore`. */
-    suspend fun more(token: String, kind: String, key: String? = null) = feed(kind, "token" to token, key = key)
+    suspend fun more(token: String, kind: String, key: String? = null): Feed {
+        val before = held[token]
+        if (before == null || key == null) return feed(kind, "token" to token, key = key)
+        // Not forgotten earlier: without internet the same part is asked for again.
+        return newest(before, send(kind, "token" to token, key = key)).also { held.remove(token) }
+    }
 
-    suspend fun mine(page: String, key: String) = feed("mine", "page" to page, key = key)
+    suspend fun mine(page: String, key: String): Feed =
+        if (page == "subscriptions" && Settings.newestFirst) newest(emptyList(), send("mine", "page" to page, key = key)) else feed("mine", "page" to page, key = key)
+
+    @Serializable
+    private data class Newest(val feed: Feed, val held: List<Item> = emptyList())
+
+    /** Videos older than the part they came with, by the token of the next one. */
+    private val held = ConcurrentHashMap<String, List<Item>>()
+
+    private suspend fun newest(before: List<Item>, reply: ByteArray): Feed = withContext(Dispatchers.Default) {
+        val new = Core.value<Newest>("newest", Core.joined(fields("held" to json.encodeToJsonElement(before)), reply)) ?: throw Problem.Unreadable()
+        // What nobody read to the end
+        if (held.size > 20) held.clear()
+        if (new.feed.more != null && new.held.isNotEmpty()) held[new.feed.more] = new.held
+        new.feed
+    }
 
     /** A playlist only the person can see, like "Watch later". */
     suspend fun ownPlaylist(id: String, key: String) = feed("minelist", "id" to id, key = key)

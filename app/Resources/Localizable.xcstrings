@@ -9913,6 +9913,74 @@
           }
         }
       }
+    },
+    "Newest first": {
+      "extractionState": "manual",
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Les plus récentes d'abord"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "最新的在前"
+          }
+        }
+      }
+    },
+    "Sorted by when a video came out. Turned off, YouTube decides the order.": {
+      "extractionState": "manual",
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Triées par date de sortie. Désactivé, YouTube décide de l'ordre."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "按视频发布时间排序。关闭后由 YouTube 决定顺序。"
+          }
+        }
+      }
+    },
+    "Newest subscriptions first": {
+      "extractionState": "manual",
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Abonnements : les plus récentes d'abord"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "订阅内容：最新的在前"
+          }
+        }
+      }
+    },
+    "Turned off, YouTube decides the order.": {
+      "extractionState": "manual",
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Désactivé, YouTube décide de l'ordre."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "关闭后由 YouTube 决定顺序。"
+          }
+        }
+      }
     }
   },
   "version": "1.0"
