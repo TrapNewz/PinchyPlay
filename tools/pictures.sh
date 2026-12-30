@@ -73,6 +73,27 @@ if [ -n "$phone" ]; then
   picture pad-look 5 -mode light -tab you -page look
 fi
 
+# An iPhone Duo, on both of its screens
+phone=$(xcrun simctl list devices available -j | python3 -c '
+import json, sys
+all = [d for r, devices in json.load(sys.stdin)["devices"].items() if "iOS" in r for d in devices if "Duo" in d["name"]]
+print(all[-1]["udid"] if all else "")')
+if [ -n "$phone" ]; then
+  xcrun simctl boot "$phone" || true
+  xcrun simctl bootstatus "$phone" -b > /dev/null
+  xcrun simctl install "$phone" "$app"
+  xcrun simctl io "$phone" enumerate > "$out/duo-screens.txt" 2>&1 || true
+  picture duo-home 30 -mode dark
+  xcrun simctl io "$phone" screenshot --display=external "$out/duo-home-other.png" 2> /dev/null || true
+  picture duo-player 12 -mode dark -demo YES
+  xcrun simctl io "$phone" screenshot --display=external "$out/duo-player-other.png" 2> /dev/null || true
+  picture duo-player-full 10 -mode dark -demo YES -full YES
+  picture duo-small 10 -mode light -demo YES -small YES
+  picture duo-shorts 12 -mode dark -shortsTab YES -tab shorts
+  picture duo-you 5 -mode light -tab you
+  xcrun simctl shutdown "$phone" || true
+fi
+
 # A crash leaves a report behind
 reports=$(find ~/Library/Logs/DiagnosticReports -name 'RustTube*' 2> /dev/null || true)
 if [ -n "$reports" ]; then

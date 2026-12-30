@@ -28,10 +28,12 @@ struct WatchScreen: View {
     private var isWide: Bool { isLarge ? model.fillsScreen : size.width > size.height }
     /// What comes next stands beside the video.
     private var isBeside: Bool { isLarge && !isWide && size.width > size.height * 1.05 }
-    private var videoWidth: CGFloat { isBeside ? (size.width * 0.62).rounded() : size.width }
+    /// On an iPhone Duo the clock and the camera are at a side, and nothing may lie below them.
+    private var room: CGFloat { size.width - insets.leading - insets.trailing }
+    private var videoWidth: CGFloat { isBeside ? (room * 0.62).rounded() : room }
 
     var body: some View {
-        let width = between(size.width - 24, size.width)
+        let width = between(room - 24, size.width)
         let height = between(small, size.height)
         let video = videoSize
         ZStack(alignment: .topLeading) {
@@ -44,16 +46,16 @@ struct WatchScreen: View {
                 let isTurned = isWide && !isLarge
                 // Also in full screen, or the list beside the video would start anew.
                 let hasTwo = isLarge && size.width > size.height * 1.05
-                let wide = isTurned ? size.height : hasTwo ? (size.width * 0.62).rounded() : size.width
+                let wide = isTurned ? size.height : hasTwo ? (room * 0.62).rounded() : room
                 let high = isTurned ? size.width : size.height
                 ZStack(alignment: .topLeading) {
                     WatchPage(part: hasTwo ? .about : .all)
                         .frame(width: wide, height: max(high - insets.top - wide * 9 / 16, 0))
-                        .offset(y: insets.top + wide * 9 / 16)
+                        .offset(x: isTurned ? 0 : insets.leading, y: insets.top + wide * 9 / 16)
                     if hasTwo {
                         WatchPage(part: .next)
-                            .frame(width: max(size.width - wide - insets.trailing, 0), height: max(size.height - insets.top, 0))
-                            .offset(x: wide, y: insets.top)
+                            .frame(width: max(room - wide, 0), height: max(size.height - insets.top, 0))
+                            .offset(x: insets.leading + wide, y: insets.top)
                     }
                 }
                 .frame(width: size.width, height: size.height, alignment: .topLeading)
@@ -92,10 +94,18 @@ struct WatchScreen: View {
             .contentShape(Rectangle())
             .onTapGesture { if openness < 1 { set(true) } }
             .gesture(pull)
-            .offset(y: isWide ? 0 : between(0, insets.top))
+            .offset(x: isWide ? 0 : between(0, insets.leading), y: isWide ? 0 : between(0, insets.top))
 
             // Behind the clock the page stays black, like the video.
             Color.black.frame(width: size.width, height: insets.top).opacity(isWide ? 0 : openness)
+            HStack(spacing: 0) {
+                Color.black.frame(width: insets.leading)
+                Spacer(minLength: 0)
+                Color.black.frame(width: insets.trailing)
+            }
+            .frame(width: size.width, height: size.height)
+            .opacity(isWide ? 0 : openness)
+            .allowsHitTesting(false)
         }
         .frame(width: width, height: height, alignment: .topLeading)
         .clipShape(RoundedRectangle(cornerRadius: between(20, 0), style: .continuous))
@@ -113,7 +123,7 @@ struct WatchScreen: View {
                 .shadow(color: .black.opacity(0.25 * (1 - openness)), radius: 12, y: 4)
             }
         }
-        .offset(x: between(12, 0), y: between(size.height - below - small - 8, 0))
+        .offset(x: between(insets.leading + 12, 0), y: between(size.height - below - small - 8, 0))
         .offset(y: isThere ? 0 : 160)
         .onAppear {
             withAnimation(Motion.spatial) {
@@ -197,6 +207,9 @@ struct WatchScreen: View {
 @MainActor
 enum Turning {
     private static var scene: UIWindowScene? { UIApplication.shared.connectedScenes.first as? UIWindowScene }
+
+    /// The one the app is on. An iPhone Duo has two.
+    static var screen: UIScreen { scene?.screen ?? .main }
 
     private static let motion = CMMotionManager()
     /// There is room for the video and the page around it, so nothing has to turn.
@@ -559,9 +572,9 @@ private struct Controls: View {
             .updating($isSliding) { _, isSliding, _ in isSliding = true }
             .onChanged { touch in
                 guard abs(touch.translation.height) > abs(touch.translation.width), !model.isHeld else { return }
-                if level == nil { levelBefore = isVolume ? Volume.now : UIScreen.main.brightness }
+                if level == nil { levelBefore = isVolume ? Volume.now : Turning.screen.brightness }
                 let value = min(max(levelBefore - touch.translation.height / 220, 0), 1)
-                if isVolume { Volume.set(value) } else { UIScreen.main.brightness = value }
+                if isVolume { Volume.set(value) } else { Turning.screen.brightness = value }
                 withAnimation(Motion.spatialFast) { level = Level(icon: isVolume ? "speaker.wave.2.fill" : "sun.max.fill", value: value) }
             }
             .onEnded { _ in withAnimation(Motion.effect) { level = nil } }

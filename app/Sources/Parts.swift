@@ -16,7 +16,7 @@ final class Smooth: NSObject {
 
     func keep(for seconds: Double = 0.9) {
         until = CACurrentMediaTime() + seconds
-        guard link == nil, UIScreen.main.maximumFramesPerSecond > 60 else { return }
+        guard link == nil, Turning.screen.maximumFramesPerSecond > 60 else { return }
         let new = CADisplayLink(target: self, selector: #selector(check))
         new.preferredFrameRateRange = CAFrameRateRange(minimum: 80, maximum: 120, preferred: 120)
         new.add(to: .main, forMode: .common)

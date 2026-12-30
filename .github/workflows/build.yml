@@ -31,10 +31,17 @@ jobs:
 
   app:
     name: iPhone app
-    runs-on: macos-latest
+    # Only apps made with Xcode 27.1 or newer fill the screen of an open iPhone Duo.
+    runs-on: xcode-27
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@v5
+
+      - name: Take the newest finished Xcode
+        run: |
+          newest=$(for app in /Applications/Xcode_*.app; do realpath "$app"; done | sort -u | grep -viE 'beta|candidate' | sort -V | tail -1)
+          sudo xcode-select -s "$newest"
+          xcodebuild -version
 
       - name: Build the core for iPhone and simulator
         run: |

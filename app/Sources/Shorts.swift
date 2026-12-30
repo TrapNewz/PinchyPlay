@@ -338,7 +338,7 @@ struct ShortsScreen: View {
                     Waiting(problem: model.problem) { model.more() }.frame(width: area.size.width, height: area.size.height)
                 } else {
                     Pager(items: model.items, current: $current, height: area.size.height, isShown: isShown, atEnd: { model.more() }) { item in
-                        ShortPage(item: item, isShown: isShown, width: area.size.width, room: room)
+                        ShortPage(item: item, isShown: isShown, width: area.size.width, room: room, sides: safe.safeAreaInsets)
                             .frame(width: area.size.width, height: area.size.height)
                             .clipped()
                     }
@@ -458,6 +458,8 @@ private struct ShortPage: View {
     var width: CGFloat
     /// What the dock covers.
     var room: CGFloat
+    /// The clock and the camera of an iPhone Duo are at a side.
+    var sides: EdgeInsets
     @State private var model = ShortsModel.shared
     @State private var account = Account.shared
     @State private var showsComments = false
@@ -513,7 +515,8 @@ private struct ShortPage: View {
                         GeometryReader { area in Capsule().fill(palette[.primary]).frame(width: area.size.width * (isCurrent ? model.share : 0)) }
                     }
             }
-            .padding(.horizontal, 16)
+            .padding(.leading, sides.leading + 16)
+            .padding(.trailing, sides.trailing + 16)
             .padding(.bottom, room + 8)
             .frame(maxHeight: .infinity, alignment: .bottom)
         }

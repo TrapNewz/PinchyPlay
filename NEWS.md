@@ -2,6 +2,11 @@
 
 The button "Publish" on GitHub shows the part of the current version.
 
+## 0.3.7
+
+- iPhone Duo: the app fills the whole screen when it is open, and leaves room for the clock and the camera at the side
+- Built with the newest Xcode
+
 ## 0.3.6
 
 Bug fixes only.
