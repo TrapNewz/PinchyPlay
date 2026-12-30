@@ -18,12 +18,12 @@
       "screenshotURLs": [],
       "versions": [
         {
-          "version": "0.3.5",
-          "buildVersion": "9",
-          "date": "2026-12-30T02:32:31Z",
-          "localizedDescription": "- Suggestions are back while you type a search\n- Goes on by itself after a call or an alarm\n- The next video also starts when the phone is locked\n- Autoplay no longer jumps back and forth between two videos\n- Tall videos and Shorts are as sharp as the quality you chose\n- \"Try again\" and Play work after the internet was gone, also for Shorts and the page below a video\n- A live video can run all night, and goes on live after a pause\n- SponsorBlock: a part at the very start can be brought back\n- And more",
+          "version": "0.3.6",
+          "buildVersion": "10",
+          "date": "2026-12-30T07:13:55Z",
+          "localizedDescription": "- Videos no longer play the same part again and again: YouTube sometimes cut a video off after a moment, and the app came back too early, twice, and with the same visitor code. Now it goes on at the exact second and with a new code\n- \"Sign in to confirm you're not a bot\" on every video: that is about the same visitor code, so the app now takes a new one by itself\n- A bad visitor code is noticed before the video starts\n- When the internet is gone for a moment, the video waits and goes on, also with the phone locked\n- \"Search inside this video\" no longer shows the words of the video before\n- A Short that breaks off comes back by itself\n- \"Try again\" really tries something new\n- Shorts and a video that is still loading no longer play over each other\n- And more",
           "downloadURL": "https://github.com/TrapNewz/RustTube-Mobile/releases/download/feather/RustTube.ipa",
-          "size": 3052484,
+          "size": 3117986,
           "minOSVersion": "18.0"
         }
       ],
@@ -31,11 +31,11 @@
         "entitlements": [],
         "privacy": {}
       },
-      "version": "0.3.5",
-      "versionDate": "2026-12-30T02:32:31Z",
-      "versionDescription": "- Suggestions are back while you type a search\n- Goes on by itself after a call or an alarm\n- The next video also starts when the phone is locked\n- Autoplay no longer jumps back and forth between two videos\n- Tall videos and Shorts are as sharp as the quality you chose\n- \"Try again\" and Play work after the internet was gone, also for Shorts and the page below a video\n- A live video can run all night, and goes on live after a pause\n- SponsorBlock: a part at the very start can be brought back\n- And more",
+      "version": "0.3.6",
+      "versionDate": "2026-12-30T07:13:55Z",
+      "versionDescription": "- Videos no longer play the same part again and again: YouTube sometimes cut a video off after a moment, and the app came back too early, twice, and with the same visitor code. Now it goes on at the exact second and with a new code\n- \"Sign in to confirm you're not a bot\" on every video: that is about the same visitor code, so the app now takes a new one by itself\n- A bad visitor code is noticed before the video starts\n- When the internet is gone for a moment, the video waits and goes on, also with the phone locked\n- \"Search inside this video\" no longer shows the words of the video before\n- A Short that breaks off comes back by itself\n- \"Try again\" really tries something new\n- Shorts and a video that is still loading no longer play over each other\n- And more",
       "downloadURL": "https://github.com/TrapNewz/RustTube-Mobile/releases/download/feather/RustTube.ipa",
-      "size": 3052484
+      "size": 3117986
     }
   ],
   "news": []
