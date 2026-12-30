@@ -323,29 +323,6 @@
         }
       }
     },
-    "A tweak for YouTube's own app. RustTube doesn't need it.": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "A tweak for YouTube's own app. RustTube doesn't need it."
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Un tweak pour l'app YouTube. RustTube n'en a pas besoin."
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "用于 YouTube 官方应用的插件，RustTube 不需要它。"
-          }
-        }
-      }
-    },
     "A word, like \"reaction\"": {
       "extractionState": "manual",
       "localizations": {

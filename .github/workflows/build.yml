@@ -70,26 +70,20 @@ jobs:
           path: build/RustTube-simulator.tar.gz
           archive: false
 
-      # The same app with the tweak RustTube Extra in it, for trying both together
-      - uses: actions/checkout@v5
-        with:
-          repository: TrapNewz/RustTube-Extra
-          path: build/extra
-
-      - name: Pack the simulator app with the tweak
+      # The same app for trying what can go wrong
+      - name: Pack the simulator app that breaks
         run: |
-          mkdir -p build/with-extra
-          cp -R build/sim/Build/Products/Debug-iphonesimulator/RustTube.app build/with-extra/
-          build/extra/Scripts/build-for-simulator.sh build/with-extra/RustTube.app/RustTubeExtra.dylib
+          mkdir -p build/breaks
+          cp -R build/sim/Build/Products/Debug-iphonesimulator/RustTube.app build/breaks/
           # Calls itself older than what is public, so that the popup for updates can be tried
-          plutil -replace CFBundleShortVersionString -string 0.3.0 build/with-extra/RustTube.app/Info.plist
+          plutil -replace CFBundleShortVersionString -string 0.3.0 build/breaks/RustTube.app/Info.plist
           # The server refuses the first two loads in the middle, see `spoiled` in Opened.swift
-          plutil -insert TryBreaks -integer 2 build/with-extra/RustTube.app/Info.plist
-          tar -czf build/RustTube-with-extra-simulator.tar.gz -C build/with-extra RustTube.app
+          plutil -insert TryBreaks -integer 2 build/breaks/RustTube.app/Info.plist
+          tar -czf build/RustTube-breaks-simulator.tar.gz -C build/breaks RustTube.app
 
       - uses: actions/upload-artifact@v7
         with:
-          path: build/RustTube-with-extra-simulator.tar.gz
+          path: build/RustTube-breaks-simulator.tar.gz
           archive: false
 
       - name: Build the IPA
@@ -167,4 +161,4 @@ jobs:
       - uses: actions/download-artifact@v8
         with:
           path: files
-      - run: ./tools/handout.sh files RustTube.ipa RustTube-simulator.tar.gz RustTube-with-extra-simulator.tar.gz pictures-phone pictures-pad pictures-duo
+      - run: ./tools/handout.sh files RustTube.ipa RustTube-simulator.tar.gz RustTube-breaks-simulator.tar.gz pictures-phone pictures-pad pictures-duo

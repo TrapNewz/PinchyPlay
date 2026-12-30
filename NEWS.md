@@ -120,4 +120,4 @@ Bug fixes only.
 - Videos go on where you stopped in YouTube's own app
 - Pictures of subscribed channels are back
 - Should fix videos that froze or looped after a few seconds
-- Works with the tweak [RustTube Extra](https://github.com/TrapNewz/RustTube-Extra)
+- Works with the tweak RustTube Extra
