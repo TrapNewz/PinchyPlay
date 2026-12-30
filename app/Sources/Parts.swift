@@ -344,8 +344,10 @@ struct WavyBar: View {
                             dragged(place)
                         }
                         .onEnded { touch in
+                            // Whoever pulls the player down from here doesn't want to jump.
+                            let isPulled = touch.translation.height > 60 && touch.translation.height > abs(touch.translation.width)
                             // From the touch itself: a quick tap ends before the state is set.
-                            seek(min(max(touch.location.x / max(area.size.width, 1), 0), 1))
+                            if !isPulled { seek(min(max(touch.location.x / max(area.size.width, 1), 0), 1)) }
                             finger = nil
                             dragged(nil)
                         }

@@ -60,6 +60,11 @@ enum Problem: LocalizedError {
         }
     }
 
+    static func isGone(_ error: Error) -> Bool {
+        if case .offline = error as? Problem { return true }
+        return isOffline(error)
+    }
+
     /// Whether only the internet is gone, whatever Apple's player wraps around it.
     static func isOffline(_ error: Error?) -> Bool {
         var next = error as NSError?
@@ -115,6 +120,8 @@ actor YouTube {
 
     private var visitor: String?
     private var visitorRequest: Task<String?, Never>?
+    /// The code that YouTube's video servers were asked about, see `isWelcome`.
+    private var welcome: String?
     private var pages: [String: Kept<Watch>] = [:]
     private var players: [String: Kept<Loaded>] = [:]
     private var stamp: Int?
@@ -320,6 +327,30 @@ actor YouTube {
         }
     }
 
+    /// The video servers refuse this visitor. The same one would only be refused again, and what
+    /// was asked for already belongs to it, too.
+    func changeVisitor() {
+        (visitor, visitorRequest, welcome) = (nil, nil, nil)
+        players = [:]
+    }
+
+    /// Some visitors only get about a megabyte of a video, and then "403" in the middle of it.
+    /// None of them may ask for more than that at once, so one question without an answer to
+    /// load shows it before anyone notices. Nothing means that this video can't tell.
+    /// Learned from Opaline.
+    private func isWelcome(_ loaded: Loaded) async -> Bool? {
+        let all = [loaded.player.audio].compactMap { $0 } + loaded.player.video
+        let much = 2_100_000
+        guard let stream = all.first(where: { $0.index.count == 2 && $0.index[1] + 1 + much < $0.bytes }), let url = URL(string: stream.url) else { return nil }
+        var request = URLRequest(url: url, timeoutInterval: 5)
+        request.httpMethod = "HEAD"
+        request.setValue(Self.agent, forHTTPHeaderField: "User-Agent")
+        request.setValue("bytes=\(stream.index[1] + 1)-\(stream.index[1] + 1 + much)", forHTTPHeaderField: "Range")
+        // A bad connection says nothing about the visitor.
+        guard let (_, response) = try? await session.data(for: request), let status = (response as? HTTPURLResponse)?.statusCode else { return nil }
+        return status != 403
+    }
+
     /// Addresses of streams run out, so a second try has to ask again.
     func forget(_ video: String) { players[video] = nil }
 
@@ -347,12 +378,22 @@ actor YouTube {
     private func playerTask(_ video: String) -> Task<Loaded, Error> {
         if let kept = players[video], kept.isFresh { return kept.task }
         let task = Task {
-            let loaded: Loaded
+            var loaded: Loaded
             do {
-                let reply = try await send(Ask(ask: "player", video: video, visitor: await visitorCode()))
-                guard let new = Loaded(reply, voice: Voice.wish) else { throw Problem.unreadable }
-                if let problem = new.player.problem { throw Problem.youtube(problem) }
-                loaded = new
+                var code = await visitorCode()
+                loaded = try await ask(for: video, as: code)
+                // Only about a third of the visitors are welcome everywhere.
+                for _ in 0..<5 where !loaded.player.live && (code == nil || code != welcome) {
+                    guard let isWelcome = await isWelcome(loaded) else { break }
+                    if isWelcome {
+                        welcome = code
+                        break
+                    }
+                    // Another video may have changed it already.
+                    if visitor == code { (visitor, visitorRequest) = (nil, nil) }
+                    code = await visitorCode()
+                    loaded = try await ask(for: video, as: code)
+                }
             } catch {
                 players[video] = nil
                 throw error
@@ -367,6 +408,13 @@ actor YouTube {
         players = players.filter { $0.value.isFresh }
         players[video] = Kept(task: task)
         return task
+    }
+
+    private func ask(for video: String, as code: String?) async throws -> Loaded {
+        let reply = try await send(Ask(ask: "player", video: video, visitor: code))
+        guard let new = Loaded(reply, voice: Voice.wish) else { throw Problem.unreadable }
+        if let problem = new.player.problem { throw Problem.youtube(problem) }
+        return new
     }
 
     /// YouTube hands every visitor a code. RustTube asks for a new one each time

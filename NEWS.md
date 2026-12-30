@@ -2,6 +2,21 @@
 
 The button "Publish" on GitHub shows the part of the current version.
 
+## 0.3.6
+
+Bug fixes only.
+
+- Videos no longer play the same part again and again: YouTube sometimes cut a video off after a moment, and the app came back too early, twice, and with the same visitor code. Now it goes on at the exact second and with a new code
+- A bad visitor code is noticed before the video starts
+- When the internet is gone for a moment, the video waits and goes on
+- A Short that breaks off comes back by itself
+- "Try again" really tries something new
+- Shorts and a video that is still loading no longer play over each other
+- The clock on the lock screen waits when the video waits
+- Pulling the player down from the progress bar no longer jumps in the video
+- SponsorBlock stays off until you turn it on, also with the tweak in the app
+- Under About you can copy what the player did, for when a video doesn't play well
+
 ## 0.3.5
 
 - Suggestions are back while you type a search

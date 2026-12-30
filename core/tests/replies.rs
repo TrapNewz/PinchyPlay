@@ -340,10 +340,10 @@ fn playlists_name_every_piece() {
 #EXT-X-TARGETDURATION:5
 #EXT-X-PLAYLIST-TYPE:VOD
 #EXT-X-MAP:URI=\"https://video.example/137\",BYTERANGE=\"100@0\"
-#EXTINF:5.000,
+#EXTINF:5.000000,
 #EXT-X-BYTERANGE:1000@152
 https://video.example/137
-#EXTINF:2.500,
+#EXTINF:2.500000,
 #EXT-X-BYTERANGE:500@1152
 https://video.example/137
 #EXT-X-ENDLIST

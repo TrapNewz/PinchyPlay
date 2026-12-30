@@ -226,6 +226,13 @@ struct Stream: Codable, Hashable, Sendable {
     var fps: Int
     var label: String?
     var index: [Int]
+    /// How much the whole file is.
+    var bytes: Int
+
+    private enum CodingKeys: String, CodingKey {
+        case itag, url, width, height, fps, label, index
+        case bytes = "size"
+    }
 
     /// The number in "1080p". For a tall video that is its width.
     var size: Int { width > 0 ? min(width, height) : height }

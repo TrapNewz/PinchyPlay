@@ -1404,6 +1404,29 @@
         }
       }
     },
+    "Copy the player's log": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Copy the player's log"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Copier le journal du lecteur"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "复制播放器日志"
+          }
+        }
+      }
+    },
     "Copy, open YouTube": {
       "extractionState": "manual",
       "localizations": {
@@ -7817,6 +7840,52 @@
           "stringUnit": {
             "state": "translated",
             "value": "只保存在此 iPhone 上的内容"
+          }
+        }
+      }
+    },
+    "What the player did last. No titles and no addresses. Helps to find the bug.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "What the player did last. No titles and no addresses. Helps to find the bug."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ce que le lecteur a fait en dernier. Sans titres ni adresses. Aide à trouver le bug."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "播放器最近的操作记录，不含标题和网址，有助于找到问题。"
+          }
+        }
+      }
+    },
+    "When a video doesn't play well": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "When a video doesn't play well"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Quand une vidéo se lit mal"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "视频播放不正常时"
           }
         }
       }

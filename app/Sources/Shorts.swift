@@ -37,7 +37,9 @@ final class ShortsModel {
     /// Grows when the list starts anew, so that late answers are dropped.
     @ObservationIgnored private var round = 0
     @ObservationIgnored private var watching: Set<AnyCancellable> = []
-    @ObservationIgnored private var failing: AnyCancellable?
+    @ObservationIgnored private var failing: Set<AnyCancellable> = []
+    /// The short that was brought back once already.
+    @ObservationIgnored private var repaired: String?
     var isSounding: Bool { player.timeControlStatus != .paused }
 
     private init() {
@@ -140,26 +142,52 @@ final class ShortsModel {
         if standings[id] == nil, let found { withAnimation(Motion.effect) { standings[id] = found } }
     }
 
-    private func start(_ loaded: Loaded) {
+    private func start(_ loaded: Loaded, at place: CMTime = .zero) {
         guard let new = Opened(loaded) else {
             itemProblem = "This short can't be played right now."
             return
         }
         opened = new
         // A failed one has no time that goes on, so nobody else would notice.
-        failing = new.item.publisher(for: \.status).receive(on: DispatchQueue.main).sink { [weak self] status in
-            guard let self, status == .failed, player.currentItem === new.item else { return }
-            itemProblem = "This short can't be played right now."
-        }
+        failing = []
+        new.item.publisher(for: \.status).receive(on: DispatchQueue.main).sink { [weak self] status in
+            if status == .failed { self?.repair(new.item) }
+        }.store(in: &failing)
+        NotificationCenter.default.publisher(for: AVPlayerItem.failedToPlayToEndTimeNotification, object: new.item)
+            .receive(on: DispatchQueue.main).sink { [weak self] _ in self?.repair(new.item) }.store(in: &failing)
+        if place.isNumeric, place.seconds > 1 { new.item.seek(to: place, completionHandler: nil) }
         player.replaceCurrentItem(with: new.item)
-        askAccount()
+        if asking == nil { askAccount() }
         if isActive { go() }
+    }
+
+    /// The server refused it in the middle. Once it is worth asking again, as another visitor.
+    private func repair(_ broken: AVPlayerItem) {
+        guard player.currentItem === broken, let id = item?.id else { return }
+        failing = []
+        guard repaired != id else {
+            itemProblem = "This short can't be played right now."
+            return
+        }
+        repaired = id
+        let place = player.currentTime()
+        opening?.cancel()
+        opening = Task {
+            await YouTube.shared.changeVisitor()
+            do {
+                let loaded = try await YouTube.shared.player(id)
+                guard !Task.isCancelled, item?.id == id else { return }
+                start(loaded, at: place)
+            } catch {
+                if !Task.isCancelled, item?.id == id { itemProblem = error.localizedDescription }
+            }
+        }
     }
 
     private func go() {
         guard !isPaused, player.currentItem != nil else { return }
         // Two sounds at once help nobody.
-        if PlayerModel.shared.isPlaying { PlayerModel.shared.toggle() }
+        PlayerModel.shared.makeRoom()
         try? AVAudioSession.sharedInstance().setActive(true)
         player.play()
     }
@@ -185,10 +213,10 @@ final class ShortsModel {
     func retry() {
         guard let id = item?.id else { return }
         Task {
-            await YouTube.shared.forget(id)
+            await YouTube.shared.changeVisitor()
             guard item?.id == id else { return }
             leave()
-            item = nil
+            (item, repaired) = (nil, nil)
             open(id)
         }
     }
