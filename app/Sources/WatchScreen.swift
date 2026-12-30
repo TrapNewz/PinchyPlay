@@ -425,8 +425,6 @@ private struct Controls: View {
     /// Set when two taps liked the video.
     @State private var liked: LikeBurst.Burst?
     @State private var wantsAccount = false
-    /// Quality, speed and the rest.
-    @State private var hasPanel = false
     /// The controls came with a tap a moment ago. A second tap is meant for the video, and not
     /// for a button that is under the finger now.
     @State private var isFresh = false
@@ -500,12 +498,10 @@ private struct Controls: View {
             if model.isHeld { pill(Speeds.name(model.heldSpeed), "forward.fill").frame(maxHeight: .infinity, alignment: .top).padding(.top, 14) }
             if let level { pill("\(Int(level.value * 100)) %", level.icon) }
             if let next = model.upNext { UpNext(item: next) } else if let offer = sponsor.offer { show(offer) }
-            if hasPanel, isWide { panel }
+            if model.hasPanel, isWide { panel }
         }
-        .sheet(isPresented: Binding(get: { hasPanel && !isWide }, set: { if !$0, !isWide { hasPanel = false } })) {
-            PlaybackPanel { hasPanel = false }
-                .padding(.top, 10)
-                .sheetPaper(palette[.surfaceContainer])
+        .sheet(isPresented: Binding(get: { model.hasPanel && !isWide }, set: { if !$0, !isWide { model.hasPanel = false } })) {
+            PlaybackSheet { model.hasPanel = false }
                 .themed()
                 .presentationDetents([.medium, .large])
                 .presentationBackgroundInteraction(.enabled(upThrough: .medium))
@@ -516,6 +512,7 @@ private struct Controls: View {
         .onDisappear {
             hiding?.cancel()
             model.hold(false)
+            model.hasPanel = false
         }
         .onChange(of: isHolding) { model.hold(isHolding) }
         // Also when iOS takes the finger away, which `onEnded` doesn't hear of.
@@ -530,10 +527,10 @@ private struct Controls: View {
         ZStack(alignment: .trailing) {
             Color.black.opacity(0.25)
                 .contentShape(Rectangle())
-                .onTapGesture { withAnimation(Motion.spatial) { hasPanel = false } }
+                .onTapGesture { withAnimation(Motion.spatial) { model.hasPanel = false } }
                 .transition(.opacity)
                 .accessibilityHidden(true)
-            PlaybackPanel { withAnimation(Motion.spatial) { hasPanel = false } }
+            PlaybackPanel { withAnimation(Motion.spatial) { model.hasPanel = false } }
                 .frame(width: min(380, width * 0.5))
                 .paper(palette[.surfaceContainer].opacity(0.96), in: RoundedRectangle(cornerRadius: 28, style: .continuous))
                 .padding(.vertical, 12)
@@ -719,7 +716,7 @@ private struct Controls: View {
             if PiP.isSupported, pip.hasButton { round("pip.enter", "PiP") { pip.open() } }
             Button {
                 Smooth.shared.keep()
-                withAnimation(Motion.spatial) { hasPanel = true }
+                withAnimation(Motion.spatial) { model.hasPanel = true }
             } label: {
                 Image(systemName: "gearshape.fill").font(.system(size: 18, weight: .semibold)).frame(width: 44, height: 44)
             }

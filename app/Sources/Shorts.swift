@@ -145,10 +145,13 @@ final class ShortsModel {
 
     private func learn(_ id: String) async {
         if pages[id] == nil, let page = try? await YouTube.shared.page(id) { withAnimation(Motion.effect) { pages[id] = page } }
-        guard Account.shared.isSignedIn, standings[id] == nil, let key = try? await Account.shared.key() else { return }
+        guard Account.shared.isSignedIn, standings[id]?.subscribed == nil, let key = try? await Account.shared.key() else { return }
         // Without a history YouTube doesn't get to know which one is open.
         let found = await YouTube.shared.standing(Account.shared.keepsHistory ? id : nil, channel: pages[id]?.channel?.id, key: key)
-        if standings[id] == nil, let found { withAnimation(Motion.effect) { standings[id] = found } }
+        // Someone can have liked it before the answer came.
+        guard let found else { return }
+        let mine = standings[id]
+        withAnimation(Motion.effect) { standings[id] = Standing(subscribed: mine?.subscribed ?? found.subscribed, opinion: mine?.opinion ?? found.opinion) }
     }
 
     private func start(_ loaded: Loaded, at place: CMTime = .zero) {

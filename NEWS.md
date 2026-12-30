@@ -17,6 +17,7 @@ The button "Publish" on GitHub shows the part of the current version.
 - Tapping the open tab always goes to the top now. In long lists it often stopped halfway
 - Tap it once more at the top and new videos load
 - A button to the top far down in a list, which then brings you back to where you were
+- Hide the tabs you don't need, under Customization
 - The crab next to the search dances. Tap it! If you want it calm: Customization, Dancing crab
 - Every new button and gesture has a switch in the settings
 - Built with the newest Xcode

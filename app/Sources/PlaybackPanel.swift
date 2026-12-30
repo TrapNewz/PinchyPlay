@@ -3,6 +3,15 @@
 
 import SwiftUI
 
+/// From below. The sheet takes its color in here, where it is light or dark like the rest of
+/// the app. Over the video everything is dark.
+struct PlaybackSheet: View {
+    var close: () -> Void
+    @Environment(\.palette) private var palette
+
+    var body: some View { PlaybackPanel(close: close).padding(.top, 10).sheetPaper(palette[.surfaceContainer]) }
+}
+
 struct PlaybackPanel: View {
     var close: () -> Void
     @State private var model = PlayerModel.shared

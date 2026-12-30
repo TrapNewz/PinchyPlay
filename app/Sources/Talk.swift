@@ -54,6 +54,7 @@ struct TalkCard: View {
             .paper(palette[.surfaceContainer], in: RoundedRectangle(cornerRadius: 20, style: .continuous), presses: true)
         }
         .buttonStyle(Soft(scale: 0.985))
+        .onChange(of: PlayerModel.shared.hasPanel) { _, hasPanel in if hasPanel { isOpen = false } }
         .sheet(isPresented: $isOpen) {
             TalkSheet()
                 .themed()

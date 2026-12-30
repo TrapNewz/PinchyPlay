@@ -394,7 +394,8 @@ private struct MovesDock: ViewModifier {
             spot.now = new.now
             let isFar = new.now > Self.far
             if isFar != self.isFar { withAnimation(Motion.spatial) { self.isFar = isFar } }
-            if isFar, left != nil, going == nil { left = nil }
+            // Scrolled on, or another list is there now.
+            if let left, going == nil, isFar || new.end < left { self.left = nil }
             // A list that grows is no scrolling, but another one can start at the top again.
             if new.now < 40 { router.showDock() } else if old.end == new.end { Router.shared.scrolled(from: old.now, to: new.now, end: new.end) }
         }
@@ -438,7 +439,7 @@ private struct MovesDock: ViewModifier {
         guard spot.now < 40 else { return toTop() }
         guard tapsRefresh, let refresh, !isRefreshing, -spot.arrived.timeIntervalSinceNow > 0.8, -router.opened.timeIntervalSinceNow > 0.8 else { return }
         Smooth.shared.keep()
-        withAnimation(Motion.spatial) { isRefreshing = true }
+        withAnimation(Motion.spatial) { (isRefreshing, left) = (true, nil) }
         Task {
             await refresh()
             withAnimation(Motion.spatial) { isRefreshing = false }

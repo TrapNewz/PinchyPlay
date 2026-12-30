@@ -69,7 +69,7 @@ final class ShortsBreak {
         let router = Router.shared
         // Home is what someone comes back to, and not the next Short.
         for tab in router.paths.keys { router.paths[tab]?.removeAll { $0 == .shorts } }
-        router.tab = .home
+        router.tab = router.has(.home) ? .home : router.tabs.first { $0 != .shorts } ?? .you
         PlayerModel.shared.makeRoom()
         let new = Date()...Date().addingTimeInterval(Double(minutes) * 60)
         UserDefaults.standard.set(new.lowerBound, forKey: "breakFrom")

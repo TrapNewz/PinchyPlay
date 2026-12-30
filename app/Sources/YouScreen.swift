@@ -353,6 +353,24 @@ struct LookPage: View {
                 }
             }
             if UIApplication.shared.supportsAlternateIcons { Rows(title: "App icon") { IconChoice().row(palette) } }
+            Rows(title: "Tabs") {
+                ForEach(Router.Tab.allCases.filter { $0 != .you }, id: \.self) { tab in
+                    Toggle(isOn: Binding { router.has(tab) } set: { router.set(tab, isThere: $0) }) {
+                        Label { Text(said(tab.name)).font(.title2).foregroundStyle(palette[.onSurface]) } icon: {
+                            Image(systemName: router.has(tab) ? tab.filled : tab.icon)
+                                .foregroundStyle(palette[router.has(tab) ? .primary : .outline])
+                                .contentTransition(.symbolEffect(.replace))
+                                .frame(width: 28)
+                        }
+                    }
+                    .toggleStyle(MaterialSwitch())
+                    .row(palette)
+                }
+            }
+            Text("Turn off the tabs you don't need. You always stays, because the settings are in there.")
+                .font(.small)
+                .foregroundStyle(palette[.onSurfaceVariant])
+                .padding(.horizontal, 16)
             Rows(title: "Dock") {
                 Toggle(isOn: $router.hidesDock) { Explained(name: "Hide it while scrolling", words: "It goes away on the way down and comes back on the way up.") }
                     .toggleStyle(MaterialSwitch())

@@ -5,19 +5,30 @@ import SwiftUI
 
 struct DancingCrab: View {
     var size: CGFloat = 40
-    /// It rests while nobody can see it, and that costs nothing.
+    /// Nothing lies over the page it is on.
     var isSeen = true
+    /// Scrolling took it away.
+    @State private var isGone = false
+    @State private var router = Router.shared
+    @State private var player = PlayerModel.shared
+    @State private var rest = ShortsBreak.shared
     @AppStorage("crabDances") private var dances = true
     @State private var start = Date()
     @State private var jumped = Date.distantPast
     @State private var jumps = 0
     @Environment(\.scenePhase) private var phase
+    @Environment(\.tab) private var tab
+
+    /// It rests while nobody can see it, and that costs nothing.
+    private var isPaused: Bool {
+        !isSeen || isGone || phase != .active || tab != nil && router.tab != tab || player.item != nil && player.isOpen || rest.isInTheWay
+    }
 
     var body: some View {
         if dances, !Motion.isOff {
             // It needs some room around it to move in.
             let room = size * 1.5
-            TimelineView(.animation(minimumInterval: 1 / 60, paused: !isSeen || phase != .active)) { time in
+            TimelineView(.animation(minimumInterval: 1 / 60, paused: isPaused)) { time in
                 Canvas { canvas, area in
                     canvas.translateBy(x: (area.width - size) / 2, y: (area.height - size) / 2)
                     canvas.scaleBy(x: size / 300, y: size / 300)
@@ -27,6 +38,7 @@ struct DancingCrab: View {
             }
             .frame(width: room, height: room)
             .frame(width: size, height: size)
+            .onScrollVisibilityChange(threshold: 0.1) { isGone = !$0 }
             .contentShape(Circle())
             .onTapGesture {
                 guard -jumped.timeIntervalSinceNow > 0.8 else { return }

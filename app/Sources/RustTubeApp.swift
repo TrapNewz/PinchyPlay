@@ -114,8 +114,10 @@ private struct Main: View {
             .overlay(alignment: .bottom) {
                 Dock()
                     .frame(height: dock)
-                    .frame(maxWidth: 420)
+                    // With fewer tabs it gets shorter, and stays in the middle.
+                    .frame(maxWidth: min(CGFloat(router.tabs.count) * 105, 420))
                     .padding(.horizontal, 16)
+                    .animation(Motion.spatial, value: router.tabs)
                     .offset(y: insets.bottom - gap + (isLarge || router.isDockHidden ? dock + gap + 24 : 0))
                     .animation(Motion.spatial, value: isLarge)
                     .allowsHitTesting(!isLarge && !router.isDockHidden)
@@ -144,6 +146,19 @@ private struct Main: View {
     }
 }
 
+/// A page that grows out of its folder. Whether it does is decided once: animations can be
+/// turned off on such a page, and that must not build it anew.
+private struct Growing<Page: View>: View {
+    var place: Router.Place
+    var folders: Namespace.ID
+    @ViewBuilder var page: Page
+    @State private var grows = !Motion.isOff
+
+    var body: some View {
+        if grows, Router.Place.folders.contains(place) { page.navigationTransition(.zoom(sourceID: place, in: folders)) } else { page }
+    }
+}
+
 /// One tab with the pages opened in it. A tab is built when it is first opened
 /// and then stays, so coming back costs nothing.
 private struct TabPage: View {
@@ -160,11 +175,7 @@ private struct TabPage: View {
                     start
                         .toolbarVisibility(.hidden, for: .navigationBar)
                         .navigationDestination(for: Router.Place.self) { place in
-                            if Router.Place.folders.contains(place), !Motion.isOff {
-                                page(place).toolbarBackground(.hidden, for: .navigationBar).navigationTransition(.zoom(sourceID: place, in: folders))
-                            } else {
-                                page(place).toolbarBackground(.hidden, for: .navigationBar)
-                            }
+                            Growing(place: place, folders: folders) { page(place).toolbarBackground(.hidden, for: .navigationBar) }
                         }
                 }
             }
@@ -228,7 +239,7 @@ private struct Dock: View {
             let place = finger.map { index(at: $0, slot) } ?? tabs.firstIndex(of: router.tab) ?? 0
             HStack(spacing: 0) {
                 ForEach(Array(tabs.enumerated()), id: \.element) { number, tab in
-                    icon(tab, isOn: number == place, lift: lift(number, slot)).frame(width: slot, height: area.size.height)
+                    icon(tab, isOn: number == place && (finger != nil || tabs.contains(router.tab)), lift: lift(number, slot)).frame(width: slot, height: area.size.height)
                 }
             }
             .background(alignment: .leading) {
@@ -236,6 +247,8 @@ private struct Dock: View {
                     .fill(isGlass ? palette[.primary].opacity(0.24) : palette[.secondaryContainer])
                     .frame(width: slot - 12, height: area.size.height - 12)
                     .offset(x: slot * CGFloat(place) + 6)
+                    // Search can be opened from Home without being in the dock.
+                    .opacity(finger != nil || tabs.contains(router.tab) ? 1 : 0)
             }
             // Also just beside it: thumbs are not that exact.
             .contentShape(Rectangle().inset(by: -8))

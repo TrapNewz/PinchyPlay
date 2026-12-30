@@ -22,6 +22,8 @@ final class Saving {
     }
 
     func open(_ item: Item) {
+        // iOS shows one sheet at a time.
+        withAnimation(Motion.spatial) { PlayerModel.shared.hasPanel = false }
         self.item = item
         lists = []
         load()
@@ -57,7 +59,8 @@ final class Saving {
             do {
                 try await YouTube.shared.save(video, in: list.id, on, key: Account.shared.key())
             } catch {
-                guard item?.id == video else { return }
+                // The sheet is closed already, but it must not look as if it had worked.
+                guard item?.id == video else { return tell(error.localizedDescription, "exclamationmark.triangle") }
                 mark(list.id, !on)
                 problem = error.localizedDescription
             }

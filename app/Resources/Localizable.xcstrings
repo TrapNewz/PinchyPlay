@@ -9890,6 +9890,52 @@
           }
         }
       }
+    },
+    "Tabs": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tabs"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Onglets"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "标签页"
+          }
+        }
+      }
+    },
+    "Turn off the tabs you don't need. You always stays, because the settings are in there.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Turn off the tabs you don't need. You always stays, because the settings are in there."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Désactive les onglets dont tu n'as pas besoin. Toi reste toujours, car les réglages s'y trouvent."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "关闭不需要的标签页。“我的”始终保留，因为设置在其中。"
+          }
+        }
+      }
     }
   },
   "version": "1.0"

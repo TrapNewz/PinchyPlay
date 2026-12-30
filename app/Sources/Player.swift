@@ -31,6 +31,8 @@ final class PlayerModel: NSObject {
     private(set) var isLive = false
     /// The large player is open, not the small one at the bottom.
     var isOpen = false
+    /// Quality, speed and the rest are on the screen.
+    var hasPanel = false
     /// On a large screen the video only fills it when someone wants that.
     var fillsScreen = false
 
@@ -145,6 +147,9 @@ final class PlayerModel: NSObject {
         var last = Date()
     }
 
+    /// For as long as the app runs, not only for one video.
+    @ObservationIgnored private var outside: Set<AnyCancellable> = []
+
     private override init() {
         super.init()
         surface.playerLayer.player = player
@@ -153,6 +158,10 @@ final class PlayerModel: NSObject {
         // Left to itself it would take the language of the phone, and so a dub.
         player.appliesMediaSelectionCriteriaAutomatically = false
         player.audiovisualBackgroundPlaybackPolicy = .continuesIfPossible
+        // A television shows more than the phone.
+        player.publisher(for: \.isExternalPlaybackActive).removeDuplicates().receive(on: DispatchQueue.main).sink { [weak self] _ in
+            self?.fitToScreen()
+        }.store(in: &outside)
         watch()
         listenToLockScreen()
     }
