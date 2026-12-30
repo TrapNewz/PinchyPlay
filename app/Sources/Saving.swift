@@ -114,7 +114,7 @@ struct SaveSheet: View {
                 ScrollView {
                     VStack(alignment: .leading, spacing: 16) {
                         if let problem = saving.problem { Text(said(problem)).font(.small).foregroundStyle(palette[.onSurfaceVariant]).padding(.horizontal, 16) }
-                        Rows(title: nil) { ForEach(saving.lists) { row($0) } }
+                        Rows(title: nil) { ForEach(Array(saving.lists.enumerated()), id: \.element.id) { place, list in row(list).rises(place) } }
                     }
                     .padding(16)
                 }

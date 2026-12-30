@@ -8,6 +8,7 @@ struct PlaybackPanel: View {
     @State private var model = PlayerModel.shared
     @State private var features = Features.shared
     @State private var page: Topic?
+    @Namespace private var chosen
     @Environment(\.palette) private var palette
 
     enum Topic: String { case quality = "Quality", speed = "Speed", language = "Language", captions = "Captions", second = "Second captions", sleep = "Sleep timer" }
@@ -129,7 +130,9 @@ struct PlaybackPanel: View {
 
     private func list(_ topic: Topic) -> some View {
         VStack(alignment: .leading, spacing: 12) {
-            Rows(title: nil) { ForEach(choices(topic)) { line($0) } }
+            let all = choices(topic)
+            Rows(title: nil) { ForEach(Array(all.enumerated()), id: \.element.id) { place, choice in line(choice).rises(place) } }
+                .animation(Motion.spatial, value: all.first { $0.isOn }?.id)
             if topic == .captions, model.caption != nil {
                 Rows(title: nil) { row(.second, "text.bubble", features.second.isEmpty ? said("Off") : languageName(features.second)) }
             }
@@ -145,7 +148,7 @@ struct PlaybackPanel: View {
             choice.choose()
             // Back to where the new value can be seen.
             Task {
-                try? await Task.sleep(for: .seconds(0.22))
+                try? await Task.sleep(for: .seconds(0.32))
                 go(page == .second ? .captions : nil)
             }
         } label: {
@@ -171,8 +174,16 @@ struct PlaybackPanel: View {
                     .contentTransition(.symbolEffect(.replace))
             }
             .row(palette)
+            .overlay {
+                // Slides to what is chosen.
+                if choice.isOn {
+                    RoundedRectangle(cornerRadius: 18, style: .continuous).fill(palette[.primary].opacity(0.16)).padding(4)
+                        .matchedGeometryEffect(id: "chosen", in: chosen)
+                        .allowsHitTesting(false)
+                }
+            }
         }
-        .buttonStyle(Soft(scale: 0.985))
+        .buttonStyle(Soft(scale: 0.97))
         .sensoryFeedback(.selection, trigger: choice.isOn)
         .accessibilityElement(children: .combine)
         .accessibilityAddTraits(choice.isOn ? .isSelected : [])

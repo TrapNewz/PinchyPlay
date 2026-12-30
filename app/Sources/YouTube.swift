@@ -451,6 +451,8 @@ actor YouTube {
     func visitorCode() async -> String? {
         if let visitor { return visitor }
         let request = visitorRequest ?? Task {
+            // A few hundred bytes. The whole start page also has one, if this ever goes away.
+            if let reply = try? await send(Ask(ask: "visitor")), let code = Core.text(rt_visitor, reply) { return code }
             guard let reply = try? await send(Ask(ask: "browse", id: "FEwhat_to_watch")) else { return nil }
             return Core.text(rt_visitor, reply)
         }

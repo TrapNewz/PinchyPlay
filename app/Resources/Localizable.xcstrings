@@ -9476,6 +9476,52 @@
           }
         }
       }
+    },
+    "Save internet": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Save internet"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Économiser internet"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "节省流量"
+          }
+        }
+      }
+    },
+    "With automatic quality: as sharp as the screen can show and not more, and less with the screen off. A quality you choose yourself is always loaded.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "With automatic quality: as sharp as the screen can show and not more, and less with the screen off. A quality you choose yourself is always loaded."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "En qualité automatique : aussi net que l'écran peut le montrer, pas plus, et moins quand l'écran est éteint. Une qualité que tu choisis est toujours chargée."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "自动画质时：清晰度以屏幕可显示为限，息屏时更低。你手动选择的画质始终会加载。"
+          }
+        }
+      }
     }
   },
   "version": "1.0"

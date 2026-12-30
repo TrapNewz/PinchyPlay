@@ -74,6 +74,8 @@ pub enum Ask {
         channel: String,
         on: bool,
     },
+    /// A new visitor code, and nothing else.
+    Visitor,
     /// The playlists a video can be saved in, see [`crate::saves`].
     Saves {
         video: String,
@@ -271,11 +273,16 @@ pub fn request(ask: &Ask, place: &Place, key: Option<&str>) -> Option<Request> {
             let extra = json!({ "videoId": video, "contentCheckOk": true, "racyCheckOk": true });
             let client = player_client(place);
             let mut request = post("player", client, extra, PLAYER_AGENT, "101", PLAYER_VERSION);
+            // Only what is read: the rest is about ads and YouTube's own buttons.
+            request
+                .url
+                .push_str("&fields=playabilityStatus,videoDetails,captions,streamingData");
             if let Some(visitor) = visitor {
                 request.headers.insert("X-Goog-Visitor-Id", visitor.clone());
             }
             Some(request)
         }
+        Ask::Visitor => web("visitor_id", json!({})),
         Ask::Front => Some(page("https://www.youtube.com/", DESKTOP)),
         Ask::Shorts { token, video } => {
             let start = match (token, video) {

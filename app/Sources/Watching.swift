@@ -40,16 +40,23 @@ final class Watching {
     var slides: Bool { didSet { save(slides, "slides") } }
     /// Two taps in the middle of a video, or anywhere on a Short, like it.
     var likesByTap: Bool { didSet { save(likesByTap, "likesByTap") } }
+    /// "Automatic" loads no more than the screen can show, and less while nobody looks.
+    var fitsScreen: Bool {
+        didSet {
+            save(fitsScreen, "fitsScreen")
+            PlayerModel.shared.fitToScreen()
+        }
+    }
     /// The tallest picture on Wi-Fi and on mobile data, 0 for automatic.
     var wifiHeight: Int { didSet { save(wifiHeight, "wifiHeight") } }
     var mobileHeight: Int { didSet { save(mobileHeight, "mobileHeight") } }
 
-    fileprivate(set) var isMobile = false
+    fileprivate(set) var isMobile = false { didSet { if isMobile != oldValue { PlayerModel.shared.fitToScreen() } } }
     @ObservationIgnored private let network = NWPathMonitor()
 
     private init() {
         let saved = UserDefaults.standard
-        saved.register(defaults: ["showsDislikes": true, "autoplays": true, "goesOn": true, "turnsAlong": true, "usualSpeed": 1.0, "holdSpeed": 2.0, "slides": true, "likesByTap": true])
+        saved.register(defaults: ["showsDislikes": true, "autoplays": true, "goesOn": true, "turnsAlong": true, "usualSpeed": 1.0, "holdSpeed": 2.0, "slides": true, "likesByTap": true, "fitsScreen": true])
         showsDislikes = saved.bool(forKey: "showsDislikes")
         autoplays = saved.bool(forKey: "autoplays")
         goesOn = saved.bool(forKey: "goesOn")
@@ -59,6 +66,7 @@ final class Watching {
         holdSpeed = saved.double(forKey: "holdSpeed")
         slides = saved.bool(forKey: "slides")
         likesByTap = saved.bool(forKey: "likesByTap")
+        fitsScreen = saved.bool(forKey: "fitsScreen")
         wifiHeight = saved.integer(forKey: "wifiHeight")
         mobileHeight = saved.integer(forKey: "mobileHeight")
         network.pathUpdateHandler = { path in
@@ -121,6 +129,7 @@ struct WatchingPage: View {
                 choice("Speed while you hold the video", $watching.holdSpeed, [1.25, 1.5, 1.75, 2]) { Speeds.name(Float($0)) }
                 choice("Quality on Wi-Fi", $watching.wifiHeight, [0, 2160, 1440, 1080, 720, 480, 360], height)
                 choice("Quality on mobile data", $watching.mobileHeight, [0, 1080, 720, 480, 360, 240, 144], height)
+                toggle("Save internet", "With automatic quality: as sharp as the screen can show and not more, and less with the screen off. A quality you choose yourself is always loaded.", $watching.fitsScreen)
                 toggle("Remember for each channel", "A channel keeps the speed and captions you choose while watching it.", features.toggle(.habits))
                 if features.isOn(.habits), !features.habits.isEmpty {
                     Button { Router.shared.show(.habits) } label: {
