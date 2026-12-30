@@ -92,6 +92,8 @@ final class Router {
     var tabs: [Tab] { Tab.allCases.filter { $0 != .shorts || hasShorts } }
 
     func show(_ place: Place) {
+        // Two quick taps on the same row
+        guard paths[tab]?.last != place else { return }
         Smooth.shared.keep()
         paths[tab, default: []].append(place)
     }
@@ -112,6 +114,7 @@ struct HomeScreen: View {
     @State private var account = Account.shared
     @State private var features = Features.shared
     @State private var hasTime = false
+    @Environment(\.scenePhase) private var phase
     @Environment(\.palette) private var palette
 
     var body: some View {
@@ -137,6 +140,12 @@ struct HomeScreen: View {
             store.load()
             Places.shared.askYouTube()
             PlayerModel.shared.accountChanged()
+            ShortsModel.shared.startAnew()
+        }
+        // iOS keeps an app for days, and yesterday's list is old.
+        .onChange(of: phase) {
+            guard phase == .active, store.asked != .distantPast else { return }
+            if store.list.problem != nil || -store.asked.timeIntervalSinceNow > 3600 { store.load(keeps: true) }
         }
     }
 
@@ -196,19 +205,32 @@ struct SearchScreen: View {
 
     /// The last searches, on this phone only.
     private var recent: [String] { saved.split(separator: "\n").map(String.init) }
+    /// Suggestions stay without the keyboard, until something is searched for.
+    private var proposes: Bool { isTyping || asked.isEmpty || words != asked }
 
     var body: some View {
         VStack(spacing: 0) {
             field
-            if isTyping || asked.isEmpty { proposals } else { results }
+            ZStack {
+                // Stays there, or it would start at the top again.
+                if !asked.isEmpty { results.opacity(proposes ? 0 : 1).allowsHitTesting(!proposes).accessibilityHidden(proposes) }
+                if proposes { proposals }
+            }
         }
         .background { Ground().ignoresSafeArea() }
         .onAppear { if asked.isEmpty, router.tab == .search { isTyping = true } }
         // The keyboard comes a moment after the tab. Whoever is on another one by then must not get it there.
-        .onChange(of: router.tab) { if router.tab != .search { isTyping = false } }
+        .onChange(of: router.tab) {
+            guard router.tab == .search else { return isTyping = false }
+            guard asked.isEmpty else { return }
+            Task {
+                try? await Task.sleep(for: .milliseconds(80))
+                if router.tab == .search { isTyping = true }
+            }
+        }
         .onChange(of: isTyping) { if isTyping, router.tab != .search { isTyping = false } }
-        .task(id: "\(isTyping) \(words)") {
-            guard isTyping, !words.isEmpty else {
+        .task(id: "\(proposes) \(words)") {
+            guard proposes, !words.isEmpty else {
                 suggestions = []
                 return
             }
@@ -315,6 +337,9 @@ struct MineScreen: View {
     /// Someone wants to see only this channel.
     @State private var channel: Channel?
     @State private var single = ListModel()
+    /// When YouTube was asked last.
+    @State private var asked = Date.distantPast
+    @Environment(\.scenePhase) private var phase
     @Environment(\.palette) private var palette
 
     private var hasChannels: Bool { page == "subscriptions" && account.isSignedIn }
@@ -395,11 +420,16 @@ struct MineScreen: View {
         .onChange(of: list.feed.more) { lookFurther() }
         .onChange(of: channel) { if let channel { open(channel) } else { single.clear() } }
         .onChange(of: account.isSignedIn) { channel = nil }
+        .onChange(of: phase) {
+            guard phase == .active, account.isSignedIn, channel == nil, asked != .distantPast else { return }
+            if list.problem != nil || -asked.timeIntervalSinceNow > 3600 { load(keeps: true) }
+        }
         .task(id: account.isSignedIn) { if account.isSignedIn, list.feed.isEmpty { load() } else if !account.isSignedIn { list.clear() } }
     }
 
     private func load(keeps: Bool = false) {
         looked = 0
+        asked = Date()
         if page == "subscriptions" { Subscribed.shared.load(again: keeps) }
         list.load(keeps: keeps) { [page] in
             let key = try await Account.shared.key()
@@ -509,6 +539,8 @@ struct ChannelScreen: View {
         }
         .task { if list.feed.isEmpty { load() } }
         .task(id: account.isSignedIn) { await learn() }
+        // Below a video or in a Short someone changed it, too.
+        .onChange(of: channel.id.flatMap { Subscribed.shared.told[$0] }) { _, new in if let new, isSubscribed != nil { isSubscribed = new } }
     }
 
     private func learn() async {
@@ -526,6 +558,7 @@ struct ChannelScreen: View {
             do {
                 try await YouTube.shared.subscribe(to: id, on, key: account.key())
                 PlayerModel.shared.heard(id, isSubscribed: on)
+                ShortsModel.shared.heard(id, isSubscribed: on)
                 Subscribed.shared.changed(channel, isSubscribed: on)
             } catch {
                 isSubscribed = before

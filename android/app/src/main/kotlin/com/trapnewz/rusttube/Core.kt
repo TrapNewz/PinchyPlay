@@ -225,6 +225,8 @@ data class Stream(
     val fps: Int = 0,
     val label: String? = null,
     val index: List<Long> = emptyList(),
+    /** How much the whole file is. */
+    @SerialName("size") val bytes: Long = 0,
 ) {
     /** The number in "1080p". For a tall video that is its width. */
     val size get() = if (width > 0) minOf(width, height) else height
@@ -236,6 +238,7 @@ data class Voice(val id: String, val language: String, val name: String)
 @Serializable
 data class Player(
     val problem: String? = null,
+    @SerialName("wants_sign_in") val wantsSignIn: Boolean = false,
     val title: String? = null,
     val seconds: Double = 0.0,
     val live: Boolean = false,

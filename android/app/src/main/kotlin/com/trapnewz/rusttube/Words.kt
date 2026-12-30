@@ -9,21 +9,26 @@ import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 
 private var translations: Map<String, String> = emptyMap()
+private var read: String? = null
 
 fun readWords(context: Context) {
     val language = context.resources.configuration.locales[0]
     val name = when (language.language) {
         "fr" -> "fr"
         "zh" -> "zh-Hans"
-        else -> return translate(emptyMap())
+        else -> "en"
     }
-    fun read(file: String) = json.parseToJsonElement(context.assets.open(file).use { it.readBytes().decodeToString() }).jsonObject
-    val shared = read("Localizable.xcstrings")["strings"]?.jsonObject.orEmpty().mapNotNull { (words, entry) ->
+    // Turning the phone asks again, and the file is large.
+    if (name == read) return
+    read = name
+    if (name == "en") return translate(emptyMap())
+    fun load(file: String) = json.parseToJsonElement(context.assets.open(file).use { it.readBytes().decodeToString() }).jsonObject
+    val shared = load("Localizable.xcstrings")["strings"]?.jsonObject.orEmpty().mapNotNull { (words, entry) ->
         val value = entry.jsonObject["localizations"]?.jsonObject?.get(name)?.jsonObject?.get("stringUnit")?.jsonObject?.get("value")
         value?.let { words to it.jsonPrimitive.content }
     }
     // What only Android says
-    translate(shared.toMap() + read("words.json")[name]?.jsonObject.orEmpty().mapValues { it.value.jsonPrimitive.content })
+    translate(shared.toMap() + load("words.json")[name]?.jsonObject.orEmpty().mapValues { it.value.jsonPrimitive.content })
 }
 
 private fun translate(new: Map<String, String>) {

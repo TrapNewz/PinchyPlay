@@ -6,6 +6,7 @@ import android.app.Activity
 import android.content.Context
 import android.media.AudioManager
 import android.provider.Settings.System as PhoneSettings
+import android.view.accessibility.AccessibilityManager
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.LocalActivity
 import androidx.annotation.OptIn
@@ -22,6 +23,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -35,7 +37,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.imePadding
-import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -102,10 +104,12 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalAccessibilityManager
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.semantics.ProgressBarRangeInfo
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.progressBarRangeInfo
 import androidx.compose.ui.semantics.semantics
@@ -120,6 +124,7 @@ import androidx.media3.ui.compose.PlayerSurface
 import androidx.media3.ui.compose.SURFACE_TYPE_TEXTURE_VIEW
 import coil3.compose.AsyncImage
 import kotlin.math.abs
+import kotlin.math.roundToInt
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
@@ -257,7 +262,7 @@ private object Level {
         value = (value + by).coerceIn(0f, 1f)
         if (isVolume) {
             val audio = context.getSystemService(AudioManager::class.java)
-            audio.setStreamVolume(AudioManager.STREAM_MUSIC, (value * audio.getStreamMaxVolume(AudioManager.STREAM_MUSIC)).toInt(), 0)
+            audio.setStreamVolume(AudioManager.STREAM_MUSIC, (value * audio.getStreamMaxVolume(AudioManager.STREAM_MUSIC)).roundToInt(), 0)
         } else {
             val window = (context as? Activity)?.window ?: return
             window.attributes = window.attributes.apply { screenBrightness = value.coerceAtLeast(0.01f) }
@@ -272,7 +277,7 @@ private object Level {
 @Composable
 private fun SmallBar(modifier: Modifier) = Box(modifier.fillMaxWidth()) {
     Row(Modifier.fillMaxSize().padding(start = 12.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-        Column(Modifier.weight(1f)) {
+        Column(Modifier.weight(1f).clickable(remember { MutableInteractionSource() }, indication = null, role = Role.Button) { Playing.isOpen = true }) {
             Text(title(), maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.labelLarge)
             Playing.item?.channel?.let { Text(it.name, maxLines = 1, overflow = TextOverflow.Ellipsis, color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall) }
         }
@@ -298,9 +303,13 @@ private fun Controls(fills: Boolean) = Box(Modifier.fillMaxSize()) {
     var hasSettings by remember { mutableStateOf(false) }
     var jump by remember { mutableIntStateOf(0) }
     val problem = Playing.problem
+    // With TalkBack nobody could bring them back, so then they stay.
+    val patience = LocalAccessibilityManager.current?.calculateRecommendedTimeoutMillis(3500, containsControls = true) ?: 3500
+    // From Android 10 on that is only what someone chose in the settings of the phone.
+    val phone = LocalContext.current.getSystemService(AccessibilityManager::class.java)
     LaunchedEffect(isShown, touched, Playing.isPlaying) {
-        if (isShown && Playing.isPlaying) {
-            delay(3500)
+        if (isShown && Playing.isPlaying && !phone.isTouchExplorationEnabled) {
+            delay(patience)
             isShown = false
         }
     }
@@ -322,8 +331,12 @@ private fun Controls(fills: Boolean) = Box(Modifier.fillMaxSize()) {
                 },
                 onLongPress = { Playing.hold(true) },
                 onPress = {
-                    tryAwaitRelease()
-                    Playing.hold(false)
+                    // Also when PiP takes the video away from under the finger.
+                    try {
+                        tryAwaitRelease()
+                    } finally {
+                        Playing.hold(false)
+                    }
                 },
             )
         }
@@ -563,7 +576,7 @@ private fun AboutVideo(item: Item, hasNext: Boolean) {
         }
         // It takes the place of the page and never lies over the video.
         AnimatedVisibility(Playing.hasComments, enter = slideInVertically { it }, exit = slideOutVertically { it }) {
-            page?.comments?.let { CommentsPanel(item, it) { Playing.hasComments = false } }
+            page?.comments?.let { CommentsPanel(it) { Playing.hasComments = false } }
         }
         BackHandler(Playing.hasComments && Playing.isOpen && !Playing.isFull) { Playing.hasComments = false }
     }
@@ -615,7 +628,7 @@ private fun ChannelLine(channel: Channel, subscribers: String?) = Row(
 // Comments
 
 @Composable
-private fun CommentsPanel(video: Item, token: String, close: () -> Unit) {
+private fun CommentsPanel(token: String, close: () -> Unit) {
     val scope = rememberCoroutineScope()
     var count by remember { mutableStateOf<String?>(null) }
     var sorts by remember { mutableStateOf<List<CommentSort>>(emptyList()) }
@@ -623,7 +636,7 @@ private fun CommentsPanel(video: Item, token: String, close: () -> Unit) {
     var more by remember { mutableStateOf<String?>(token) }
     var problem by remember { mutableStateOf<String?>(null) }
     var round by remember { mutableIntStateOf(0) }
-    val replies = remember { mutableStateMapOf<String, List<Comment>>() }
+    val replies = remember { mutableStateMapOf<String, Comments>() }
 
     suspend fun load() {
         val wanted = more ?: return
@@ -663,18 +676,35 @@ private fun CommentsPanel(video: Item, token: String, close: () -> Unit) {
                 item(comment.id) { CommentRow(comment, 40.dp) }
                 val open = replies[comment.id]
                 if (open != null) {
-                    items(open, { "${comment.id} ${it.id}" }) { Box(Modifier.padding(start = 52.dp)) { CommentRow(it, 28.dp) } }
+                    items(open.items, { "${comment.id} ${it.id}" }) { Box(Modifier.padding(start = 52.dp)) { CommentRow(it, 28.dp) } }
+                    // The first answer only has about ten.
+                    open.more?.let { token ->
+                        item("rest ${comment.id}") {
+                            Link("Load more") {
+                                scope.launch {
+                                    val next = try {
+                                        YouTube.comments(token)
+                                    } catch (_: Problem) {
+                                        return@launch
+                                    }
+                                    // Closed, or tapped twice
+                                    val now = replies[comment.id]?.takeIf { it.more == token } ?: return@launch
+                                    replies[comment.id] = now.copy(items = (now.items + next.items).distinctBy { it.id }, more = next.more?.takeIf { it != token })
+                                }
+                            }
+                        }
+                    }
                     item("less ${comment.id}") { Link("Hide replies") { replies -= comment.id } }
                 } else if (comment.more != null) {
                     item("more ${comment.id}") {
                         Link(if (comment.replies == "1") said("1 reply") else comment.replies?.let { said("%@ replies", it) } ?: said("Replies")) {
                             scope.launch {
                                 val found = try {
-                                    YouTube.comments(comment.more).items
+                                    YouTube.comments(comment.more)
                                 } catch (_: Problem) {
                                     return@launch
                                 }
-                                replies[comment.id] = found.distinctBy { it.id }
+                                replies[comment.id] = found.copy(items = found.items.distinctBy { it.id })
                             }
                         }
                     }
@@ -689,7 +719,7 @@ private fun CommentsPanel(video: Item, token: String, close: () -> Unit) {
                 all.isEmpty() -> item { Text(said("No comments yet."), Modifier.fillMaxWidth().padding(40.dp), MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center) }
             }
         }
-        Writing(video) { all = listOf(it) + all }
+        Writing { all = listOf(it) + all }
     }
 }
 
@@ -718,14 +748,13 @@ private fun CommentRow(comment: Comment, size: Dp) {
 }
 
 @Composable
-private fun Writing(video: Item, add: (Comment) -> Unit) {
-    val scope = rememberCoroutineScope()
+private fun Writing(add: (Comment) -> Unit) {
     // Turning the phone must not throw away what someone wrote.
     var text by Playing::draft
     var isSending by remember { mutableStateOf(false) }
     var problem by remember { mutableStateOf<String?>(null) }
-    val floor = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
-    Column(Modifier.padding(start = 16.dp, end = 8.dp, top = 8.dp, bottom = 8.dp + floor)) {
+    // The keyboard covers the bar at the bottom, and then there is no need for room above it.
+    Column(Modifier.navigationBarsPadding().padding(start = 16.dp, end = 8.dp, top = 8.dp, bottom = 8.dp)) {
         problem?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) }
         if (!Account.isSignedIn) {
             Text(said("Sign in under You to write a comment."), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
@@ -737,14 +766,8 @@ private fun Writing(video: Item, add: (Comment) -> Unit) {
                 val words = text.trim()
                 isSending = true
                 problem = null
-                scope.launch {
-                    try {
-                        YouTube.comment(video.id, words, Account.key())
-                        add(Comment("own ${System.nanoTime()}", said("You"), text = words, age = said("Just now")))
-                        text = ""
-                    } catch (failed: Problem) {
-                        problem = failed.message
-                    }
+                Playing.send(words) { failed ->
+                    if (failed == null) add(Comment("own ${System.nanoTime()}", said("You"), text = words, age = said("Just now"))) else problem = failed
                     isSending = false
                 }
             }, enabled = !isSending && text.isNotBlank()) {

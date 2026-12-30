@@ -1,6 +1,8 @@
 {
   "fr": {
     "Back": "Retour",
+    "Next": "Suivante",
+    "Playlist": "Playlist",
     "Like this phone": "Comme ce téléphone",
     "Remember on this phone": "Mémoriser sur ce téléphone",
     "The places are kept on this phone.": "Les endroits restent sur ce téléphone.",
@@ -8,6 +10,8 @@
   },
   "zh-Hans": {
     "Back": "返回",
+    "Next": "下一个",
+    "Playlist": "播放列表",
     "Like this phone": "跟随手机",
     "Remember on this phone": "保存在此手机上",
     "The places are kept on this phone.": "进度只保存在此手机上。",

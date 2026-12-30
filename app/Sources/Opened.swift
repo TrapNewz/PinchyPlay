@@ -65,34 +65,58 @@ final class Playlists: NSObject, AVAssetResourceLoaderDelegate, @unchecked Senda
         let name = url.deletingPathExtension().lastPathComponent
         nonisolated(unsafe) let request = request
         Task {
-            if let list = await playlist(name) {
+            do {
+                let list = try await playlist(name)
                 request.contentInformationRequest?.contentType = "public.m3u-playlist"
                 request.contentInformationRequest?.contentLength = Int64(list.count)
                 request.contentInformationRequest?.isByteRangeAccessSupported = false
                 request.dataRequest?.respond(with: list)
                 request.finishLoading()
-            } else {
-                request.finishLoading(with: URLError(.cannotParseResponse))
+            } catch {
+                // The player has to know if only the internet is gone.
+                request.finishLoading(with: Problem.isGone(error) ? URLError(.networkConnectionLost) : URLError(.cannotParseResponse))
             }
         }
         return true
     }
 
-    private func playlist(_ name: String) async -> Data? {
+    private func playlist(_ name: String) async throws -> Data {
         guard let itag = Int(name) else {
-            return Core.call(rt_master, Core.joined(Loaded.Phone(voice: loaded.voice, tallest: limit), loaded.reply))
+            guard let list = Core.call(rt_master, Core.joined(Loaded.Phone(voice: loaded.voice, tallest: limit), loaded.reply)) else { throw Problem.unreadable }
+            return list
         }
         let all = loaded.player.video + [loaded.player.audio].compactMap { $0 }
-        guard let stream = all.first(where: { $0.itag == itag }) else { return nil }
+        guard let stream = all.first(where: { $0.itag == itag }) else { throw Problem.unreadable }
         let index: Data
         do {
             index = try await YouTube.shared.index(of: stream)
         } catch Problem.refused(400..<410) {
             refused?()
-            return nil
-        } catch {
-            return nil
+            throw Problem.unreadable
         }
-        return Core.call(rt_pieces, Core.joined(Loaded.Phone(voice: loaded.voice, itag: itag, reply: loaded.reply.count), loaded.reply, index))
+        guard let list = Core.call(rt_pieces, Core.joined(Loaded.Phone(voice: loaded.voice, itag: itag, reply: loaded.reply.count), loaded.reply, index)) else { throw Problem.unreadable }
+        #if DEBUG
+        return spoiled(list)
+        #else
+        return list
+        #endif
     }
+
+    #if DEBUG
+    /// `TryBreaks` in Info.plist, like 2: the first two times a video is loaded, the server refuses
+    /// everything after 15 seconds, and then after 30. For trying what happens then.
+    nonisolated(unsafe) private static var loads = 0
+    private let load: Int = { loads += 1; return loads }()
+
+    private func spoiled(_ list: Data) -> Data {
+        guard load <= Bundle.main.object(forInfoDictionaryKey: "TryBreaks") as? Int ?? 0 else { return list }
+        var at = 0.0
+        let lines = String(decoding: list, as: UTF8.self).split(separator: "\n", omittingEmptySubsequences: false).map { line -> String in
+            if line.hasPrefix("#EXTINF:") { at += Double(line.dropFirst(8).dropLast()) ?? 0 }
+            guard line.hasPrefix("https://"), at > Double(load) * 15 else { return String(line) }
+            return line.replacingOccurrences(of: "&sig=", with: "&sig=x").replacingOccurrences(of: "&lsig=", with: "&lsig=x")
+        }
+        return Data(lines.joined(separator: "\n").utf8)
+    }
+    #endif
 }

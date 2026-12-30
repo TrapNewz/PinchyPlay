@@ -110,7 +110,9 @@ final class Sponsor {
     func takeOver() {
         let saved = UserDefaults.standard
         let before = "YTKACE.Preference.SponsorBlock."
-        guard saved.object(forKey: "sponsorBlock") == nil, saved.bool(forKey: before + "Enabled") else { return }
+        // The tweak also says "on" when nobody chose anything. Only what was saved counts.
+        let chosen = Bundle.main.bundleIdentifier.flatMap { saved.persistentDomain(forName: $0) } ?? [:]
+        guard saved.object(forKey: "sponsorBlock") == nil, chosen[before + "Enabled"] as? Bool == true else { return }
         let theirs: [Int: Way] = [0: .skip, 1: .ask, 2: .off, 3: .show, 4: .skip]
         for kind in Self.kinds {
             if let number = saved.object(forKey: before + "Behavior." + kind.id) as? Int, let way = theirs[number] { ways[kind.id] = way }

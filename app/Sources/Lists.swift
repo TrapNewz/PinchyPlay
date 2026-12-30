@@ -257,6 +257,10 @@ struct FeedList<Top: View>: View {
             ScrollView {
                 LazyVStack(alignment: .leading, spacing: 24) {
                     top
+                    // There is still something to see, but it is not new.
+                    if let problem, !feed.isEmpty {
+                        Text(said(problem)).font(.small).foregroundStyle(palette[.onSurfaceVariant]).padding(.horizontal, 20)
+                    }
                     ForEach(filled(blocks, count), id: \.items.first?.id) { block in
                         if block.layout == .list {
                             LazyVGrid(columns: columns, spacing: 24) {
@@ -282,6 +286,11 @@ struct FeedList<Top: View>: View {
                             // Asks by itself, too: a part can have nothing in it that is shown.
                             Loader(size: 36).frame(maxWidth: .infinity).padding(.vertical, 8).id(feed.more).onAppear(perform: more)
                         }
+                    } else if !feed.isEmpty, blocks.isEmpty {
+                        let onlyShorts = hidesShorts && feed.blocks.flatMap(\.items).allSatisfy { $0.kind == .short }
+                        Text(onlyShorts ? "There are only Shorts here, and they are hidden." : "Nothing here.")
+                            .font(.words).foregroundStyle(palette[.onSurfaceVariant])
+                            .multilineTextAlignment(.center).frame(maxWidth: .infinity).padding(40)
                     }
                 }
                 .padding(.bottom, bottomRoom + 16)

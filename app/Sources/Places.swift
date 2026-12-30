@@ -93,7 +93,8 @@ final class Places {
         guard told.when > mine.when else { return nil }
         // Further than here can only come from another app. Less can also be old.
         let change = told.share - mine.share
-        return change > 0.02 || (change < -0.02 && told.when > mine.when.addingTimeInterval(300)) ? told : nil
+        // Without a history YouTube never heard how far it got here.
+        return change > 0.02 || (change < -0.02 && Account.shared.keepsHistory && told.when > mine.when.addingTimeInterval(300)) ? told : nil
     }
 
     /// How far it was watched, from 0 to 1.

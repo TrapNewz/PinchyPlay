@@ -75,7 +75,7 @@ pub fn pieces(stream: &Stream, index: &[u8]) -> Option<String> {
         }
         let _ = write!(
             list,
-            "#EXTINF:{:.3},\n#EXT-X-BYTERANGE:{}@{at}\n{}\n",
+            "#EXTINF:{:.6},\n#EXT-X-BYTERANGE:{}@{at}\n{}\n",
             piece.seconds, piece.size, stream.url
         );
         at += piece.size;

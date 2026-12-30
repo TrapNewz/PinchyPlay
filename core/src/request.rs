@@ -139,23 +139,41 @@ pub struct Place {
     pub country: String,
 }
 
-/// YouTube refuses everything asked for from these two, wherever someone really is.
+/// The countries YouTube has. For every other one it answers "Something went wrong", with an
+/// empty list.
+const COUNTRIES: &str = "AE AM AR AT AU AZ BA BD BE BG BH BO BR BY CA CH CL CO CR CY CZ DE DK DO \
+    DZ EC EE EG ES FI FR GB GE GH GR GT HK HN HR HU ID IE IL IN IQ IS IT JM JO JP KE KH KR KW KZ \
+    LA LB LI LK LT LU LV LY MA MD ME MK MT MX MY NG NI NL NO NP NZ OM PA PE PG PH PK PL PR PT PY \
+    QA RO RS RU SA SE SG SI SK SN SV TH TN TR TW TZ UA UG US UY VE VN YE ZA ZW";
+
+/// Any other country is asked for as the United States, wherever someone really is.
 fn youtubes_country<'a, D: serde::Deserializer<'a>>(from: D) -> Result<String, D::Error> {
     let country = String::deserialize(from)?;
-    Ok(match country.as_str() {
-        "CN" | "IR" => "US".to_owned(),
-        _ => country,
+    Ok(if COUNTRIES.split(' ').any(|known| known == country) {
+        country
+    } else {
+        "US".to_owned()
     })
 }
 
-/// YouTube refuses everything asked for in plain "zh": it wants to know which Chinese.
+/// The languages YouTube has. "he" and "iw" are the same one.
+const LANGUAGES: &str = "af am ar as az be bg bn bs ca cs da de el en es et eu fa fi fil fr gl gu \
+    he hi hr hu hy id is it iw ja ka kk km kn ko ky lo lt lv mk ml mn mr ms my ne nl no or pa pl pt \
+    ro ru si sk sl sq sr sv sw ta te th tr uk ur uz vi zh-CN zh-TW zu";
+
+/// YouTube refuses everything asked for in plain "zh": it wants to know which Chinese. Some
+/// languages have another name there, and what it doesn't know at all is asked for in English.
 fn youtubes_language<'a, D: serde::Deserializer<'a>>(from: D) -> Result<String, D::Error> {
     let language = String::deserialize(from)?;
-    Ok(if language == "zh" {
-        "zh-CN".to_owned()
-    } else {
-        language
-    })
+    let name = match language.as_str() {
+        "zh" => "zh-CN",
+        "nb" | "nn" => "no",
+        "tl" => "fil",
+        "in" => "id",
+        other => other,
+    };
+    let known = LANGUAGES.split(' ').any(|known| known == name);
+    Ok(if known { name } else { "en" }.to_owned())
 }
 
 #[derive(Debug, PartialEq, Serialize)]
@@ -525,6 +543,10 @@ mod tests {
         assert_eq!(place("zh-TW", "TW"), pair("zh-TW", "TW"));
         assert_eq!(place("fr", "CA"), pair("fr", "CA"));
         assert_eq!(place("fa", "IR"), pair("fa", "US"));
+        assert_eq!(place("ht", "HT"), pair("en", "US"));
+        assert_eq!(place("fr", "CI"), pair("fr", "US"));
+        assert_eq!(place("es", "419"), pair("es", "US"));
+        assert_eq!(place("nb", "NO"), pair("no", "NO"));
     }
 
     const VIDEO: &str = "jNQXAC9IVRw";

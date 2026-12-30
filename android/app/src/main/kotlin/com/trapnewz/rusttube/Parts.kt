@@ -36,6 +36,8 @@ import androidx.compose.foundation.lazy.grid.LazyGridState
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -98,7 +100,7 @@ fun Chip(words: String, isOn: Boolean, action: () -> Unit) {
     val colors = MaterialTheme.colorScheme
     val back by animateColorAsState(if (isOn) colors.primary else colors.surfaceContainerHigh, label = "chip")
     Box(
-        Modifier.clip(RoundedCornerShape(if (isOn) 18.dp else 10.dp)).background(back).clickable(role = Role.Tab, onClick = action)
+        Modifier.clip(RoundedCornerShape(if (isOn) 18.dp else 10.dp)).background(back).selectable(isOn, role = Role.Tab, onClick = action)
             .height(36.dp).padding(horizontal = if (isOn) 18.dp else 14.dp),
         contentAlignment = Alignment.Center,
     ) { Text(words, style = MaterialTheme.typography.labelLarge, color = if (isOn) colors.onPrimary else colors.onSurface, maxLines = 1) }
@@ -170,7 +172,7 @@ fun SettingRow(name: String, words: String? = null, icon: ImageVector? = null, a
 
 @Composable
 fun SwitchRow(name: String, words: String?, isOn: Boolean, change: (Boolean) -> Unit) =
-    SettingRow(said(name), words?.let(::said), action = { change(!isOn) }) { Switch(isOn, onCheckedChange = change) }
+    Box(Modifier.toggleable(isOn, role = Role.Switch, onValueChange = change)) { SettingRow(said(name), words?.let(::said)) { Switch(isOn, onCheckedChange = null) } }
 
 @Composable
 fun <T> ChoiceRow(name: String, words: String?, all: List<T>, chosen: T, color: Color? = null, title: (T) -> String, choose: (T) -> Unit) {

@@ -15,14 +15,18 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
@@ -35,12 +39,19 @@ import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
 import okhttp3.Response
 
+private const val BOT = "YouTube takes this connection for a bot. " +
+    "Signing in doesn't change that. " +
+    "Turn off a VPN or change between Wi-Fi and mobile data, then try again."
+
 sealed class Problem(words: String) : Exception(words) {
     class Offline : Problem(said("No connection to YouTube. Check your internet and try again."))
     class Refused(val status: Int) : Problem(said("YouTube did not answer the way it should (%lld).", status))
     class Unreadable : Problem(said("YouTube sent something RustTube can't read. There may be a new version of RustTube."))
     class SignedOut : Problem(said("Sign in to see this."))
     class FromYouTube(words: String) : Problem(said(words))
+
+    /** YouTube wants to know who asks: for its bot check, or because of someone's age. */
+    class Stranger(words: String) : Problem(if ("bot" in words.lowercase() || "机器人" in words) said(BOT) else words)
 }
 
 /** What the phone gets for one video: the core's reading, and the reply itself for building playlists from. */
@@ -70,7 +81,7 @@ object YouTube {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
 
     private class Kept<T>(val task: Deferred<T>) {
-        private val since = System.nanoTime()
+        val since = System.nanoTime()
         val isFresh get() = System.nanoTime() - since < TimeUnit.HOURS.toNanos(1)
     }
 
@@ -80,6 +91,9 @@ object YouTube {
     private val visitorLock = Mutex()
 
     @Volatile private var visitor: String? = null
+
+    /** The code that YouTube's video servers were asked about, see [isWelcome]. */
+    @Volatile private var welcome: String? = null
     @Volatile private var stamp: Int? = null
 
     // Sending
@@ -239,9 +253,77 @@ object YouTube {
 
     suspend fun player(video: String): Loaded = playerTask(video).await()
 
-    /** Addresses of streams run out, so a second try has to ask again. */
-    fun forget(video: String) {
-        players.remove(video)
+    /**
+     * The video servers refuse this visitor. The same one would only be refused again, and what
+     * was asked for already belongs to it, too.
+     */
+    fun changeVisitor() {
+        visitor = null
+        welcome = null
+        players.clear()
+    }
+
+    /**
+     * Some visitors only get about a megabyte of a video, and then "403" in the middle of it.
+     * None of them may ask for more than that at once, so one question without an answer to load
+     * shows it before anyone notices. Nothing means that this video can't tell. Learned from Opaline.
+     */
+    private suspend fun isWelcome(player: Player): Boolean? {
+        val much = 2_100_000
+        val stream = (listOfNotNull(player.audio) + player.video).firstOrNull { it.index.size == 2 && it.index[1] + 1 + much < it.bytes } ?: return null
+        val from = stream.index[1] + 1
+        val question = Request.Builder().url(stream.url).head().header("User-Agent", AGENT).header("Range", "bytes=$from-${from + much}").build()
+        return try {
+            withTimeoutOrNull(5000) {
+                load(question)
+                true
+            }
+        } catch (problem: Problem) {
+            // A bad connection says nothing about the visitor.
+            if (problem is Problem.Refused) problem.status != 403 else null
+        }
+    }
+
+    private suspend fun ask(video: String, visitor: String?): Loaded {
+        val reply = send("player", "video" to video, "visitor" to visitor)
+        val voice = Settings.wantedVoice
+        val player = Core.value<Player>("player", Core.joined(phone(voice), reply)) ?: throw Problem.Unreadable()
+        player.problem?.let { throw if (player.wantsSignIn) Problem.Stranger(it) else Problem.FromYouTube(it) }
+        return Loaded(player, reply, voice)
+    }
+
+    /**
+     * Asks as another visitor when YouTube doesn't want the first one. Only about a third of them
+     * are welcome everywhere.
+     */
+    private suspend fun find(video: String): Loaded {
+        var refusals = 0
+        val known = welcome
+        /** Better than nothing: it plays for a while. */
+        var last: Loaded? = null
+        while (true) {
+            val code = visitorCode()
+            try {
+                val loaded = ask(video, code)
+                if (loaded.player.live || code != null && code == welcome || refusals >= 5) return loaded
+                if (isWelcome(loaded.player) ?: return loaded) {
+                    welcome = code
+                    return loaded
+                }
+                last = loaded
+            } catch (problem: Problem.Stranger) {
+                // "Sign in to confirm you're not a bot" is about the visitor, and not about the account.
+                if (refusals >= 3) {
+                    // They all said the same, so it is about the video, like someone's age. The good one stays.
+                    if (known != null && welcome == known) visitor = known
+                    return last ?: throw problem
+                }
+                delay(400)
+            }
+            refusals++
+            // Another video may have changed it already.
+            if (visitor == code) visitor = null
+        }
     }
 
     /** Another language is wanted from now on. */
@@ -267,20 +349,22 @@ object YouTube {
     private fun playerTask(video: String): Deferred<Loaded> {
         players[video]?.takeIf { it.isFresh }?.let { return it.task }
         players.values.removeAll { !it.isFresh }
+        // Every card someone touches leaves a whole reply here.
+        while (players.size >= 12) players.entries.minByOrNull { it.value.since }?.let { players.remove(it.key) }
         val task = scope.async {
             try {
-                val reply = send("player", "video" to video, "visitor" to visitorCode())
-                val voice = Settings.wantedVoice
-                val player = Core.value<Player>("player", Core.joined(phone(voice), reply)) ?: throw Problem.Unreadable()
-                player.problem?.let { throw Problem.FromYouTube(it) }
+                val loaded = find(video)
+                val player = loaded.player
                 if (!player.live) {
                     // The one the player starts with, see `START` in core/src/hls.rs.
                     (player.video.firstOrNull { it.size <= 480 } ?: player.video.lastOrNull())?.let(::indexTask)
                     player.audio?.let(::indexTask)
                 }
-                Loaded(player, reply, voice)
+                loaded
             } catch (problem: Exception) {
-                players.remove(video)
+                // There can be a newer one already, for another visitor.
+                val mine = currentCoroutineContext()[Job]
+                players.computeIfPresent(video) { _, kept -> kept.takeIf { it.task !== mine } }
                 throw problem
             }
         }

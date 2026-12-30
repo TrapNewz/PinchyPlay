@@ -153,7 +153,7 @@ final class ThemeStore {
 
     /// Takes the color that suits a picture best.
     func follow(_ picture: UIImage) {
-        guard color == "video", let image = picture.cgImage else { return }
+        guard let image = picture.cgImage else { return }
         let (width, height) = (96, 54)
         var pixels = Data(count: width * height * 4)
         let drawn = pixels.withUnsafeMutableBytes { bytes -> Bool in

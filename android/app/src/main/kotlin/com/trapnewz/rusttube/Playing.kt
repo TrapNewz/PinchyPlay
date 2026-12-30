@@ -10,6 +10,7 @@ import android.content.Intent
 import android.graphics.Bitmap
 import android.net.Uri
 import android.os.PowerManager
+import android.os.SystemClock
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableDoubleStateOf
 import androidx.compose.runtime.mutableFloatStateOf
@@ -35,6 +36,8 @@ import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.hls.HlsMediaSource
 import androidx.media3.exoplayer.source.MediaSource
 import androidx.media3.exoplayer.source.ProgressiveMediaSource
+import androidx.media3.exoplayer.upstream.DefaultLoadErrorHandlingPolicy
+import androidx.media3.exoplayer.upstream.LoadErrorHandlingPolicy
 import androidx.media3.session.DefaultMediaNotificationProvider
 import androidx.media3.session.MediaController
 import androidx.media3.session.MediaSession
@@ -56,6 +59,8 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 
 @androidx.annotation.OptIn(UnstableApi::class)
 object Playing {
@@ -135,11 +140,13 @@ object Playing {
     private var loading: Job? = null
     private var lineLoading: Job? = null
     private var startAt: Double? = null
-    /** Where the server refused the addresses last, and how often in a row new ones did not help. */
-    private var renewedAt = -100.0
-    private var renewals = 0
-    /** Someone paused it, so it must not start by itself after loading. */
-    private var staysPaused = false
+    private var recovery = Recovery()
+    /** What is in the player got as far as playing. */
+    private var wasReady = false
+    /** Someone chose the place. Nothing may move it by itself anymore. */
+    private var hasJumped = false
+    /** One change at a time, so that the last tap also arrives last. */
+    private val changes = Mutex()
     private var prepared: String? = null
     /** What played since the player was opened, so that two videos don't take turns. */
     private val played = mutableSetOf<String>()
@@ -166,11 +173,16 @@ object Playing {
             .build()
         player.addListener(Ear)
         bridge = this.context.getSystemService(PowerManager::class.java).newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "RustTube:next").apply { setReferenceCounted(false) }
-        Sponsor.seek = ::seek
+        Sponsor.seek = ::jump
         scope.launch {
             while (isActive) {
                 delay(250)
                 if (item != null && player.isPlaying) pass()
+                // Also while it is paused: whoever plays on an hour later must not be stopped at once.
+                if (sleepsAt > 0 && System.currentTimeMillis() > sleepsAt) {
+                    sleepsAt = 0
+                    player.pause()
+                }
             }
         }
     }
@@ -192,7 +204,10 @@ object Playing {
         override fun onPlaybackStateChanged(state: Int) {
             // Idle is what `stop` leaves behind, while the next video loads already.
             if (state != MediaPlayer.STATE_IDLE) isWaiting = state == MediaPlayer.STATE_BUFFERING
-            if (state == MediaPlayer.STATE_READY) learnLength()
+            if (state == MediaPlayer.STATE_READY) {
+                wasReady = true
+                learnLength()
+            }
             if (state == MediaPlayer.STATE_ENDED && item != null && problem == null) finish()
         }
 
@@ -217,10 +232,12 @@ object Playing {
 
     // Opening and closing
 
-    fun open(new: Item, then: List<Item> = emptyList(), isLarge: Boolean = true) {
+    /** `from` is the second a link names. */
+    fun open(new: Item, then: List<Item> = emptyList(), isLarge: Boolean = true, from: Double? = null) {
         if (new.id == item?.id) {
             isOpen = isLarge || isOpen
             queue = then.ifEmpty { queue.filter { it.id != new.id } }
+            if (from != null) seek(from)
             if (problem != null) retry() else if (hasEnded) toggle()
             return
         }
@@ -229,9 +246,12 @@ object Playing {
         played += new.id
         opened = System.currentTimeMillis()
         wantsToPlay = true
+        // Nothing plays before it is loaded. But whoever pauses meanwhile, from outside the app, too, is heard.
+        player.playWhenReady = true
         queue = then.ifEmpty { queue.filter { it.id != new.id } }
         if (isLarge) isOpen = true
-        startAt = Places.start(new)
+        startAt = from ?: Places.start(new)
+        hasJumped = from != null
         seconds = startAt ?: 0.0
         limit = Settings.height
         speed = Settings.usualSpeed
@@ -240,7 +260,8 @@ object Playing {
         askHistory(new)
         Sponsor.open(if (new.live) null else new.id)
         load(new)
-        if (Settings.color == "video") scope.launch { picture(new)?.let(Colors::follow) }
+        // Also with another color: someone can choose this one while the video plays.
+        scope.launch { picture(new)?.let(Colors::follow) }
         if (Settings.showsDislikes) {
             scope.launch {
                 val found = YouTube.votes(new.id)
@@ -253,6 +274,7 @@ object Playing {
         loading?.cancel()
         problem = null
         isWaiting = true
+        stayAwake()
         loading = scope.launch {
             // Both at once, and each shows up as soon as it is there.
             launch { loadPage(new.id) }
@@ -260,17 +282,27 @@ object Playing {
         }
     }
 
+    /** Without sound nothing keeps the phone awake, and then it would never be loaded. */
+    private fun stayAwake() {
+        if (wantsToPlay) bridge.acquire(30_000)
+    }
+
+    /** The player itself may hold the video before this one meanwhile. */
+    val isLoading get() = loading?.isActive == true
+
     private suspend fun loadPage(video: String) {
         if (page != null) return
         pageProblem = null
         try {
             val new = YouTube.page(video)
+            // Another video was opened meanwhile.
+            if (item?.id != video || page != null) return
             page = new
             fill(new)
         } catch (stop: CancellationException) {
             throw stop
         } catch (failed: Exception) {
-            pageProblem = failed.message
+            if (item?.id == video && page == null) pageProblem = failed.message
         }
     }
 
@@ -283,7 +315,14 @@ object Playing {
     private fun fill(page: Watch) {
         val old = item ?: return
         val hasChannel = old.channel?.id != null && old.channel.avatar != null
-        item = old.copy(title = old.title.ifEmpty { page.title.orEmpty() }, channel = if (hasChannel) old.channel else page.channel ?: old.channel)
+        val new = old.copy(title = old.title.ifEmpty { page.title.orEmpty() }, channel = if (hasChannel) old.channel else page.channel ?: old.channel)
+        item = new
+        // Android's own buttons say it, too. The video plays on meanwhile.
+        player.currentMediaItem?.takeIf { it.mediaId == new.id }?.let { now ->
+            val about = now.mediaMetadata.buildUpon().setArtist(new.channel?.name)
+            if (new.title.isNotEmpty()) about.setTitle(new.title)
+            player.replaceMediaItem(0, now.buildUpon().setMediaMetadata(about.build()).build())
+        }
         askStanding()
     }
 
@@ -294,16 +333,19 @@ object Playing {
 
     private suspend fun loadVideo(video: String) {
         try {
-            val new = YouTube.player(video)
+            val new = patiently { YouTube.player(video) }
             loaded = new
             isLive = new.player.live
             length = new.player.seconds
+            // A link can name a second that is not in the video. One that broke off goes on where it was.
+            startAt = startAt?.takeIf { length <= 0 || it < length || recovery.isNeeded }
             heights = new.player.video.map { it.size }.distinct().sortedDescending()
             captions = new.player.captions
             ways = buildList {
                 if (!new.player.live && new.player.video.isNotEmpty() && new.player.audio != null) add(Source.STREAMS)
                 if (new.player.hls != null) add(Source.HLS)
                 if (new.player.simple != null) add(Source.SIMPLE)
+                if (recovery.avoidsStreams && size > 1 && remove(Source.STREAMS)) add(Source.STREAMS)
             }
             applyLimit()
             tryNextWay()
@@ -312,6 +354,20 @@ object Playing {
         } catch (failed: Exception) {
             fail(failed.message)
         }
+    }
+
+    /** A video that broke off waits for the internet. For a new one the message comes at once. */
+    private suspend fun <T> patiently(work: suspend () -> T): T {
+        repeat(5) {
+            try {
+                return work()
+            } catch (gone: Problem.Offline) {
+                if (!recovery.isNeeded) throw gone
+                stayAwake()
+                delay(2500)
+            }
+        }
+        return work()
     }
 
     private fun fail(words: String?) {
@@ -332,10 +388,11 @@ object Playing {
             return
         }
         ways = ways.drop(1)
+        wasReady = false
         player.setMediaSource(source(way, item, loaded), startAt?.takeIf { !isLive }?.let { (it * 1000).toLong() } ?: C.TIME_UNSET)
         startAt = null
         player.prepare()
-        player.playWhenReady = !staysPaused
+        player.playWhenReady = wantsToPlay
     }
 
     private fun source(way: Source, item: Item, loaded: Loaded): MediaSource {
@@ -348,7 +405,7 @@ object Playing {
             .build()
         val media = MediaItem.Builder().setMediaId(item.id).setMediaMetadata(about)
         return when (way) {
-            Source.STREAMS -> HlsMediaSource.Factory(DataSource.Factory { CoreSource(web.createDataSource(), loaded) })
+            Source.STREAMS -> HlsMediaSource.Factory(DataSource.Factory { CoreSource(web.createDataSource(), loaded) }).setLoadErrorHandlingPolicy(Refusals)
                 .createMediaSource(media.setUri("rusttube://stream/master.m3u8").setMimeType(MimeTypes.APPLICATION_M3U8).build())
             Source.HLS -> HlsMediaSource.Factory(web)
                 .createMediaSource(media.setUri(loaded.player.hls).setMimeType(MimeTypes.APPLICATION_M3U8).build())
@@ -364,33 +421,40 @@ object Playing {
             player.prepare()
             return
         }
-        if (startAt == null) startAt = seconds.takeIf { it > 1 && !isLive }
+        // Where it really is: `seconds` can be a moment behind.
+        if (startAt == null && !isLive) startAt = (player.currentPosition / 1000.0).takeIf { it > 1 }
+        startAt?.let { seconds = it }
+        val causes = generateSequence<Throwable>(error) { it.cause }
+        // What the core's playlists need comes through `YouTube`, which says it in its own way.
         val isOffline = error.errorCode == PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_FAILED ||
-            error.errorCode == PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_TIMEOUT
-        val isRefused = generateSequence<Throwable>(error) { it.cause }.any {
+            error.errorCode == PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_TIMEOUT || causes.any { it is Problem.Offline }
+        val isRefused = causes.any {
             it is HttpDataSource.InvalidResponseCodeException && it.responseCode in 400..499 || it is Problem.Refused && it.status in 400..499
         }
-        if (!isOffline && !isRefused) return tryNextWay()
-        renewals = if (abs(seconds - renewedAt) > 3) 1 else renewals + 1
-        renewedAt = seconds
+        // It never played, and the same again would be just as bad.
+        if (!isOffline && !isRefused && !wasReady) return tryNextWay()
         when {
-            renewals > 3 -> if (isOffline) fail(said("No connection to YouTube. Check your internet and try again.")) else tryNextWay()
-            // For some videos the addresses only work for a few seconds, for the others some hours.
+            !recovery.again(isOffline, SystemClock.elapsedRealtime()) ->
+                fail(said(if (isOffline) "No connection to YouTube. Check your internet and try again." else "This video can't be played right now."))
+            // The same visitor would only be refused again.
             isRefused -> {
-                YouTube.forget(item.id)
+                YouTube.changeVisitor()
                 load(item)
             }
+            // Something else, like another app that took the decoder. The same addresses still do.
+            !isOffline -> load(item)
             // Often it is back a moment later. No other way would help, and the good one must not be used up.
             else -> {
                 isWaiting = true
+                stayAwake()
                 loading?.cancel()
                 loading = scope.launch {
-                    delay(2000L * renewals)
+                    delay(2000L * recovery.lost.coerceAtMost(3))
                     // Someone can have jumped meanwhile.
                     startAt?.let { player.seekTo((it * 1000).toLong()) }
                     startAt = null
                     player.prepare()
-                    player.playWhenReady = !staysPaused
+                    player.playWhenReady = wantsToPlay
                 }
             }
         }
@@ -398,11 +462,11 @@ object Playing {
 
     fun retry() {
         val item = item ?: return
-        if (seconds > 0 && !isLive) startAt = seconds
-        staysPaused = false
+        if (startAt == null && seconds > 0 && !isLive) startAt = seconds
         wantsToPlay = true
-        renewals = 0
-        YouTube.forget(item.id)
+        player.playWhenReady = true
+        recovery = Recovery()
+        YouTube.changeVisitor()
         load(item)
     }
 
@@ -442,9 +506,9 @@ object Playing {
         isWaiting = false
         hasEnded = false
         hasPicture = false
-        renewedAt = -100.0
-        renewals = 0
-        staysPaused = false
+        recovery = Recovery()
+        wasReady = false
+        hasJumped = false
         hasComments = false
         draft = ""
         isHeld = false
@@ -479,10 +543,6 @@ object Playing {
         }
         report(isLast = false)
         prepareNext()
-        if (sleepsAt > 0 && System.currentTimeMillis() > sleepsAt) {
-            sleepsAt = 0
-            player.pause()
-        }
     }
 
     /** Asked for shortly before the end, so that it starts without a wait. */
@@ -504,7 +564,7 @@ object Playing {
 
     private fun finish() {
         if (loops && sleepsAt != -1L) {
-            seek(0.0)
+            jump(0.0)
             player.play()
             return
         }
@@ -515,6 +575,8 @@ object Playing {
             sleepsAt = 0
             return
         }
+        // Whoever is writing a comment would lose it.
+        if (hasComments && draft.isNotBlank()) return
         val next = next ?: return
         if (queue.isNotEmpty() || Settings.autoplays) {
             bridge.acquire(30_000)
@@ -550,8 +612,8 @@ object Playing {
             }
             // Still loading
             player.playbackState == MediaPlayer.STATE_IDLE -> {
-                staysPaused = !staysPaused
-                wantsToPlay = !staysPaused
+                wantsToPlay = !wantsToPlay
+                player.playWhenReady = wantsToPlay
             }
             player.playWhenReady -> player.pause()
             else -> player.play()
@@ -559,6 +621,11 @@ object Playing {
     }
 
     fun seek(to: Double) {
+        hasJumped = true
+        jump(to)
+    }
+
+    private fun jump(to: Double) {
         if (isLive || item == null) return
         // While it loads nobody knows how long it is.
         val time = if (length > 0) to.coerceIn(0.0, (length - 0.2).coerceAtLeast(0.0)) else to.coerceAtLeast(0.0)
@@ -624,8 +691,22 @@ object Playing {
             val here = maxOf(startAt ?: 0.0, seconds)
             // Later it would only be a surprise.
             val isEarly = System.currentTimeMillis() - opened < 10_000
-            if (item?.id != new.id || !Settings.goesOn || isLive || !isEarly || place <= 15 || abs(place - here) <= 10) return@launch
-            if (place > here || !Places.isFresh(new.id)) if (length <= 0 || place < length * 0.95) seek(place)
+            if (item?.id != new.id || hasJumped || !Settings.goesOn || isLive || !isEarly || place <= 15 || abs(place - here) <= 10) return@launch
+            if (place > here || !Places.isFresh(new.id)) if (length <= 0 || place < length * 0.95) jump(place)
+        }
+    }
+
+    /** Not a matter of the page below the video: closed meanwhile, it would look unsent and be sent twice. */
+    fun send(words: String, done: (String?) -> Unit) {
+        val item = item ?: return
+        scope.launch {
+            try {
+                YouTube.comment(item.id, words, Account.key())
+                if (this@Playing.item?.id == item.id && draft.trim() == words) draft = ""
+                done(null)
+            } catch (failed: Problem) {
+                done(failed.message.orEmpty())
+            }
         }
     }
 
@@ -681,9 +762,10 @@ object Playing {
         standing = new
         scope.launch {
             try {
-                work(item, Account.key())
+                changes.withLock { work(item, Account.key()) }
             } catch (_: Problem) {
-                if (this@Playing.item?.id == item.id) standing = before
+                // Whoever tapped again meanwhile sees that, and not what was before.
+                if (this@Playing.item?.id == item.id && standing == new) standing = before
             }
         }
     }
@@ -720,6 +802,22 @@ object Playing {
         history.from = now
         scope.launch { keyOrNull()?.let { YouTube.report(history.addresses.progress, history.play, from, now, started = false, it) } }
     }
+}
+
+/**
+ * All addresses of a video belong to one visitor, so the other qualities are refused just the same. New ones are asked
+ * for at once, and the picture doesn't get worse one by one before that.
+ */
+@androidx.annotation.OptIn(UnstableApi::class)
+private object Refusals : DefaultLoadErrorHandlingPolicy() {
+    private fun isRefusal(info: LoadErrorHandlingPolicy.LoadErrorInfo) = generateSequence<Throwable>(info.exception) { it.cause }.any {
+        it is HttpDataSource.InvalidResponseCodeException && it.responseCode == 403 || it is Problem.Refused && it.status == 403
+    }
+
+    override fun getFallbackSelectionFor(options: LoadErrorHandlingPolicy.FallbackOptions, info: LoadErrorHandlingPolicy.LoadErrorInfo) =
+        if (isRefusal(info)) null else super.getFallbackSelectionFor(options, info)
+
+    override fun getRetryDelayMsFor(info: LoadErrorHandlingPolicy.LoadErrorInfo) = if (isRefusal(info)) C.TIME_UNSET else super.getRetryDelayMsFor(info)
 }
 
 /** Answers for the playlists the core makes, and gets everything else from the web. */
@@ -776,6 +874,11 @@ private class WithNext(player: MediaPlayer) : ForwardingPlayer(player) {
     override fun isCommandAvailable(command: Int) = command in availableCommandsForNext || super.isCommandAvailable(command)
 
     override fun hasNextMediaItem() = Playing.next != null
+
+    /** Android does this before it plays. While the next video loads it would start the old one again. */
+    override fun prepare() {
+        if (!Playing.isLoading) super.prepare()
+    }
 
     override fun seekToNext() = Playing.playNext()
 

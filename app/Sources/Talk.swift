@@ -59,6 +59,8 @@ struct TalkCard: View {
                 .themed()
                 .belowVideo(room)
         }
+        // Full screen
+        .onChange(of: room) { if room < 0 { isOpen = false } }
         // The video can be made small while it is open.
         .onChange(of: PlayerModel.shared.isOpen) { _, isBig in if !isBig { isOpen = false } }
     }
@@ -114,9 +116,11 @@ private struct TalkSheet: View {
         .padding(.top, 28)
         .sheetPaper(palette[.surfaceContainer])
         .task(id: model.item?.id) {
-            isLoading = true
-            lines = await model.talk()
-            isLoading = false
+            // The words of the video before this one lead to wrong places.
+            (lines, isLoading) = ([], true)
+            let new = await model.talk()
+            guard !Task.isCancelled else { return }
+            (lines, isLoading) = (new, false)
         }
     }
 

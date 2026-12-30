@@ -70,8 +70,12 @@ object Router {
         if (all.size > 1) all.removeAt(all.lastIndex) else tab = Tab.HOME
     }
 
-    /** What is open can belong to the account that is gone. */
+    private var round = 0
+
+    /** What is open can belong to the account that is gone. Without one there is nothing to forget. */
     fun forgetAccount() {
+        if (round == Account.round) return
+        round = Account.round
         for (all in pages.values) {
             all.removeAll { page ->
                 val place = page.place

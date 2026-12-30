@@ -9,6 +9,7 @@ import android.content.pm.ActivityInfo
 import android.content.pm.PackageManager
 import android.content.res.Configuration
 import android.net.Uri
+import android.graphics.Color as AndroidColor
 import android.os.Build
 import android.os.Bundle
 import android.util.Rational
@@ -17,6 +18,7 @@ import android.view.WindowManager
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
+import androidx.activity.SystemBarStyle
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
@@ -45,7 +47,9 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.AccountCircle
 import androidx.compose.material.icons.outlined.Home
@@ -123,6 +127,13 @@ class MainActivity : ComponentActivity() {
                     if (hasPip) runCatching { setPictureInPictureParams(pipParams()) }
                 }
                 val isDark = isDark()
+                // On Android 8 and 9 the bar at the bottom has a color of its own, which has to go with the app and not with the phone.
+                LaunchedEffect(isDark) {
+                    enableEdgeToEdge(
+                        SystemBarStyle.auto(AndroidColor.TRANSPARENT, AndroidColor.TRANSPARENT) { isDark },
+                        SystemBarStyle.auto(AndroidColor.argb(0xe6, 0xff, 0xff, 0xff), AndroidColor.argb(0x80, 0x1b, 0x1b, 0x1b)) { isDark },
+                    )
+                }
                 LaunchedEffect(isDark, isFull, isOpen) {
                     // Above a video the clock is always white.
                     WindowCompat.getInsetsController(window, window.decorView).isAppearanceLightStatusBars = !isDark && !isOpen
@@ -146,7 +157,12 @@ class MainActivity : ComponentActivity() {
             Intent.ACTION_SEND -> intent.getStringExtra(Intent.EXTRA_TEXT)
             else -> null
         } ?: return
-        videoIn(words)?.let { Playing.open(Item(Kind.VIDEO, it, "", "https://i.ytimg.com/vi/$it/hqdefault.jpg")) }
+        val video = videoIn(words)
+        if (video != null) {
+            Playing.open(Item(Kind.VIDEO, video, "", "https://i.ytimg.com/vi/$video/hqdefault.jpg"), from = startIn(words))
+        } else {
+            placeIn(words)?.let(Router::show)
+        }
     }
 
     // Full screen
@@ -237,6 +253,28 @@ fun videoIn(words: String): String? {
     return id?.takeIf { it.matches(Regex("[A-Za-z0-9_-]{11}")) }
 }
 
+/** The second a link starts at: "t=90", "t=90s" or "t=1h2m3s". */
+fun startIn(words: String): Double? {
+    val time = Regex("https?://\\S*?[?&#](?:t|start)=([0-9hms]+)").find(words)?.groupValues?.get(1) ?: return null
+    time.toDoubleOrNull()?.let { return it }
+    val (hours, minutes, seconds) = Regex("(?:(\\d+)h)?(?:(\\d+)m)?(?:(\\d+)s)?").matchEntire(time)?.destructured ?: return null
+    return (hours.toDoubleOrNull() ?: 0.0) * 3600 + (minutes.toDoubleOrNull() ?: 0.0) * 60 + (seconds.toDoubleOrNull() ?: 0.0)
+}
+
+/** A playlist or a channel. The address has no name of it, so the page starts without one. */
+fun placeIn(words: String): Place? {
+    val link = Regex("https?://\\S+").find(words)?.value ?: return null
+    val address = Uri.parse(link)
+    if (address.host.orEmpty().removePrefix("www.").removePrefix("m.") != "youtube.com") return null
+    val parts = address.pathSegments
+    val isId = Regex("[A-Za-z0-9_-]{2,100}")
+    return when (parts.firstOrNull()) {
+        "playlist" -> address.getQueryParameter("list")?.takeIf { it.matches(isId) }?.let { Place.OfPlaylist(Item(Kind.PLAYLIST, it, said("Playlist"))) }
+        "channel" -> parts.getOrNull(1)?.takeIf { it.startsWith("UC") && it.matches(isId) }?.let { Place.OfChannel(Channel("", it)) }
+        else -> null
+    }
+}
+
 @Composable
 private fun Main() {
     val floor = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
@@ -286,7 +324,7 @@ private fun Main() {
             dismissButton = { TextButton({ Updates.wasShown() }) { Text(said("Later")) } },
             title = { Text(said("RustTube %@ is here", offer.version)) },
             text = {
-                Column {
+                Column(Modifier.verticalScroll(rememberScrollState())) {
                     Text(offer.news)
                     TextButton({
                         Settings.tellsUpdates = false

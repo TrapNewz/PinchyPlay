@@ -136,6 +136,8 @@ private struct SignInSheet: View {
                 .foregroundStyle(palette[.onSurfaceVariant])
                 .multilineTextAlignment(.center)
         }
+        // A new code was not copied yet.
+        .onChange(of: code.user) { wasCopied = false }
     }
 }
 
@@ -424,6 +426,7 @@ struct PrivacyPage: View {
 }
 
 struct AboutPage: View {
+    @State private var wasCopied = false
     @Environment(\.palette) private var palette
 
     var body: some View {
@@ -435,6 +438,21 @@ struct AboutPage: View {
             Rows(title: "On GitHub") {
                 link("RustTube", "This app. Open source, GPL-3.0", "https://github.com/TrapNewz/RustTube-Mobile")
                 link("RustTube Extra", "A tweak for YouTube's own app. RustTube doesn't need it.", "https://github.com/TrapNewz/RustTube-Extra")
+            }
+            Rows(title: "When a video doesn't play well") {
+                Button {
+                    UIPasteboard.general.string = "RustTube \(Updates.mine), iOS \(UIDevice.current.systemVersion)\n" + PlayerModel.shared.diary.joined(separator: "\n")
+                    withAnimation(Motion.effect) { wasCopied = true }
+                } label: {
+                    HStack {
+                        Explained(name: "Copy the player's log", words: "What the player did last. No titles and no addresses. Helps to find the bug.")
+                        Spacer()
+                        Image(systemName: wasCopied ? "checkmark" : "doc.on.doc").foregroundStyle(palette[.outline]).contentTransition(.symbolEffect(.replace))
+                    }
+                    .row(palette)
+                }
+                .buttonStyle(Soft(scale: 0.985))
+                .sensoryFeedback(.success, trigger: wasCopied) { $1 }
             }
             Rows(title: "Thanks to") {
                 link("Opaline by verback2308", "Showed how to play videos and sign in. GPL-3.0", "https://github.com/verback2308/Opaline")

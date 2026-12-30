@@ -310,6 +310,12 @@ fn channel_id(near: &Json) -> Option<String> {
         .map(str::to_owned)
 }
 
+/// A mix is made for one person and one moment, and YouTube doesn't show it as a list:
+/// "This playlist type is unviewable". The ones of YouTube Music are normal lists.
+fn opens(id: &str) -> bool {
+    is_id(id) && (!id.starts_with("RD") || id.starts_with("RDCLAK"))
+}
+
 fn lockup(v: &Json) -> Option<Item> {
     let id = v.text_at("contentId").filter(|id| is_id(id))?;
     let kind = match v
@@ -317,7 +323,7 @@ fn lockup(v: &Json) -> Option<Item> {
         .strip_prefix("LOCKUP_CONTENT_TYPE_")?
     {
         "VIDEO" if is_video_id(id) => Kind::Video,
-        "PLAYLIST" | "ALBUM" | "PODCAST" | "COURSE" => Kind::Playlist,
+        "PLAYLIST" | "ALBUM" | "PODCAST" | "COURSE" if opens(id) => Kind::Playlist,
         "CHANNEL" => Kind::Channel,
         _ => return None,
     };
@@ -447,7 +453,7 @@ fn tile(v: &Json) -> Option<Item> {
     {
         "VIDEO" if is_video_id(id) => Kind::Video,
         "SHORTS" if is_video_id(id) => Kind::Short,
-        "PLAYLIST" => Kind::Playlist,
+        "PLAYLIST" if opens(id) => Kind::Playlist,
         "CHANNEL" => Kind::Channel,
         _ => return None,
     };
@@ -558,7 +564,7 @@ fn channel(v: &Json) -> Option<Item> {
 }
 
 fn playlist(v: &Json) -> Option<Item> {
-    let id = v.text_at("playlistId").filter(|id| is_id(id))?;
+    let id = v.text_at("playlistId").filter(|id| opens(id))?;
     Some(Item {
         kind: Kind::Playlist,
         id: id.to_owned(),
@@ -707,6 +713,14 @@ pub fn mix(feeds: &[Feed], watched: &[String]) -> Feed {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_mix_is_not_a_list_anyone_can_open() {
+        assert!(!opens("RDjNQXAC9IVRw"));
+        assert!(!opens("RDMMjNQXAC9IVRw"));
+        assert!(opens("RDCLAK5uy_kmPRjHDECIcuVwnKsx2Ng7fyNgFKWNJFs"));
+        assert!(opens("PLBCF2DAC6FFB574DE"));
+    }
 
     #[test]
     fn a_channels_own_page_has_no_line_with_its_name() {

@@ -45,7 +45,7 @@ pub fn watch(reply: &Json) -> Watch {
             .and_then(|f| f.find("likeButtonViewModel"))
             .and_then(|l| l.find("buttonViewModel"))
             .and_then(|b| b.words_at("title"))
-            .filter(|t| t.starts_with(|c: char| c.is_ascii_digit())),
+            .filter(|t| t.starts_with(char::is_numeric)),
         description: second.and_then(|s| {
             s.words_at("attributedDescription")
                 .or_else(|| s.words_at("description"))
