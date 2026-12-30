@@ -303,6 +303,9 @@ private struct IconChoice: View {
 }
 
 struct LookPage: View {
+    @AppStorage("tapsRefresh") private var tapsRefresh = true
+    @AppStorage("hasTopButton") private var hasTopButton = true
+    @AppStorage("crabDances") private var crabDances = true
     @State private var theme = ThemeStore.shared
     @State private var router = Router.shared
     @State private var hue = 0.5
@@ -354,9 +357,25 @@ struct LookPage: View {
                 Toggle(isOn: $router.hidesDock) { Explained(name: "Hide it while scrolling", words: "It goes away on the way down and comes back on the way up.") }
                     .toggleStyle(MaterialSwitch())
                     .row(palette)
+                Toggle(isOn: $tapsRefresh) { Explained(name: "Tap again for new videos", words: "A tap on the open tab goes to the top. At the top already, it loads new videos.") }
+                    .toggleStyle(MaterialSwitch())
+                    .row(palette)
+                Toggle(isOn: $hasTopButton) { Explained(name: "Button to the top", words: "Shows up far down in a list. At the top it brings you back to where you were.") }
+                    .toggleStyle(MaterialSwitch())
+                    .row(palette)
             }
             Rows(title: "Animation") {
                 segments([(.expressive, "Expressive"), (.calm, "Calm"), (.off, "Off")], $theme.movement)
+                if !Motion.isOff {
+                    Toggle(isOn: $crabDances) {
+                        HStack(spacing: 14) {
+                            DancingCrab(size: 44)
+                            Explained(name: "Dancing crab", words: "Next to the search on Home. Tap it and it jumps.")
+                        }
+                    }
+                    .toggleStyle(MaterialSwitch())
+                    .row(palette)
+                }
             }
         }
     }

@@ -15,6 +15,15 @@ final class ShortsBreak {
             count = 0
         }
     }
+    /// The switch. It remembers the number for the next time.
+    var isOn: Bool {
+        get { after > 0 }
+        set {
+            if after > 0 { UserDefaults.standard.set(after, forKey: "breakLast") }
+            let last = UserDefaults.standard.integer(forKey: "breakLast")
+            after = newValue ? (last > 0 ? last : 20) : 0
+        }
+    }
     /// How long a break is, in minutes.
     var minutes: Int { didSet { UserDefaults.standard.set(minutes, forKey: "breakMinutes") } }
 
@@ -162,6 +171,7 @@ private struct Resting: View {
                     .font(.words)
                     .foregroundStyle(palette[.onSurfaceVariant])
                     .multilineTextAlignment(.center)
+                    .fixedSize(horizontal: false, vertical: true)
             }
             HoldToEnd()
         }

@@ -8442,29 +8442,6 @@
         }
       }
     },
-    "In the middle of a video, and anywhere on a Short. Needs your account.": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "In the middle of a video, and anywhere on a Short. Needs your account."
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Au milieu d'une vidéo, et n'importe où sur un Short. Il faut ton compte."
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "在视频中间，或 Shorts 的任意位置。需要登录账号。"
-          }
-        }
-      }
-    },
     "Sign in to like": {
       "extractionState": "manual",
       "localizations": {
@@ -9519,6 +9496,397 @@
           "stringUnit": {
             "state": "translated",
             "value": "自动画质时：清晰度以屏幕可显示为限，息屏时更低。你手动选择的画质始终会加载。"
+          }
+        }
+      }
+    },
+    "Dancing crab": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dancing crab"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Crabe danseur"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "跳舞的螃蟹"
+          }
+        }
+      }
+    },
+    "Next to the search on Home. Tap it and it jumps.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Next to the search on Home. Tap it and it jumps."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "À côté de la recherche sur l'accueil. Touche-le et il saute."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "在首页搜索栏旁边。点一下它会跳起来。"
+          }
+        }
+      }
+    },
+    "Tap again for new videos": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tap again for new videos"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Toucher encore pour de nouvelles vidéos"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "再次轻点加载新视频"
+          }
+        }
+      }
+    },
+    "A tap on the open tab goes to the top. At the top already, it loads new videos.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A tap on the open tab goes to the top. At the top already, it loads new videos."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Toucher l'onglet ouvert remonte en haut. Déjà en haut, de nouvelles vidéos se chargent."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "轻点当前标签会回到顶部。已在顶部时会加载新视频。"
+          }
+        }
+      }
+    },
+    "Button to the top": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Button to the top"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bouton pour remonter"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "回到顶部按钮"
+          }
+        }
+      }
+    },
+    "Shows up far down in a list. At the top it brings you back to where you were.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Shows up far down in a list. At the top it brings you back to where you were."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Apparaît loin dans une liste. En haut, il te ramène là où tu étais."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "在列表较下方时出现。回到顶部后，它可带你返回原来的位置。"
+          }
+        }
+      }
+    },
+    "To the top": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "To the top"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Remonter en haut"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "回到顶部"
+          }
+        }
+      }
+    },
+    "Back to where you were": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Back to where you were"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Revenir où tu étais"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "返回原来的位置"
+          }
+        }
+      }
+    },
+    "Share and save": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Share and save"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Partager et enregistrer"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "分享与保存"
+          }
+        }
+      }
+    },
+    "Share button on the video": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Share button on the video"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bouton Partager sur la vidéo"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "视频上的分享按钮"
+          }
+        }
+      }
+    },
+    "Also in full screen. The one below the video stays.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Also in full screen. The one below the video stays."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Aussi en plein écran. Celui sous la vidéo reste."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "全屏时也有。视频下方的按钮保留。"
+          }
+        }
+      }
+    },
+    "Save to playlists": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Save to playlists"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Enregistrer dans des playlists"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "保存到播放列表"
+          }
+        }
+      }
+    },
+    "A button at the video, and in the menu when you hold one in a list. Needs your account.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A button at the video, and in the menu when you hold one in a list. Needs your account."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Un bouton sur la vidéo, et dans le menu quand tu en maintiens une dans une liste. Nécessite ton compte."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "视频处的按钮，以及在列表中长按视频时的菜单。需要登录账号。"
+          }
+        }
+      }
+    },
+    "In the middle of a video. Needs your account.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "In the middle of a video. Needs your account."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Au milieu d'une vidéo. Nécessite ton compte."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "在视频中间双击。需要登录账号。"
+          }
+        }
+      }
+    },
+    "Anywhere on a Short. Needs your account.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Anywhere on a Short. Needs your account."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "N'importe où sur un Short. Nécessite ton compte."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "在 Short 的任意位置双击。需要登录账号。"
+          }
+        }
+      }
+    },
+    "Remind me to take a break": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Remind me to take a break"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Me rappeler de faire une pause"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "提醒我休息"
+          }
+        }
+      }
+    },
+    "Asks after some Shorts if you want to go on. Turned off, you can swipe as long as you like.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Asks after some Shorts if you want to go on. Turned off, you can swipe as long as you like."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Demande après quelques Shorts si tu veux continuer. Désactivé, tu peux faire défiler autant que tu veux."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "看了一些 Shorts 后询问是否继续。关闭后可以一直滑动。"
           }
         }
       }

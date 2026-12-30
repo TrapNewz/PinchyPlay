@@ -237,7 +237,8 @@ private struct Dock: View {
                     .frame(width: slot - 12, height: area.size.height - 12)
                     .offset(x: slot * CGFloat(place) + 6)
             }
-            .contentShape(Rectangle())
+            // Also just beside it: thumbs are not that exact.
+            .contentShape(Rectangle().inset(by: -8))
             .gesture(
                 DragGesture(minimumDistance: 0)
                     .updating($finger) { touch, finger, _ in finger = touch.location.x }
@@ -251,6 +252,7 @@ private struct Dock: View {
             .animation(Motion.spatial, value: place)
             .animation(Motion.spatial, value: tabs)
             .sensoryFeedback(.selection, trigger: place)
+            .sensoryFeedback(.impact(weight: .light), trigger: router.tops)
         }
         .background {
             if isGlass {

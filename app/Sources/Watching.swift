@@ -40,6 +40,11 @@ final class Watching {
     var slides: Bool { didSet { save(slides, "slides") } }
     /// Two taps in the middle of a video, or anywhere on a Short, like it.
     var likesByTap: Bool { didSet { save(likesByTap, "likesByTap") } }
+    var likesShortsByTap: Bool { didSet { save(likesShortsByTap, "likesShortsByTap") } }
+    /// The buttons and menus that put a video into a playlist.
+    var saves: Bool { didSet { save(saves, "saves") } }
+    /// On the video itself. The one below it is always there.
+    var sharesOnVideo: Bool { didSet { save(sharesOnVideo, "sharesOnVideo") } }
     /// "Automatic" loads no more than the screen can show, and less while nobody looks.
     var fitsScreen: Bool {
         didSet {
@@ -56,7 +61,7 @@ final class Watching {
 
     private init() {
         let saved = UserDefaults.standard
-        saved.register(defaults: ["showsDislikes": true, "autoplays": true, "goesOn": true, "turnsAlong": true, "usualSpeed": 1.0, "holdSpeed": 2.0, "slides": true, "likesByTap": true, "fitsScreen": true])
+        saved.register(defaults: ["showsDislikes": true, "autoplays": true, "goesOn": true, "turnsAlong": true, "usualSpeed": 1.0, "holdSpeed": 2.0, "slides": true, "likesByTap": true, "likesShortsByTap": true, "saves": true, "sharesOnVideo": true, "fitsScreen": true])
         showsDislikes = saved.bool(forKey: "showsDislikes")
         autoplays = saved.bool(forKey: "autoplays")
         goesOn = saved.bool(forKey: "goesOn")
@@ -66,6 +71,9 @@ final class Watching {
         holdSpeed = saved.double(forKey: "holdSpeed")
         slides = saved.bool(forKey: "slides")
         likesByTap = saved.bool(forKey: "likesByTap")
+        likesShortsByTap = saved.bool(forKey: "likesShortsByTap")
+        saves = saved.bool(forKey: "saves")
+        sharesOnVideo = saved.bool(forKey: "sharesOnVideo")
         fitsScreen = saved.bool(forKey: "fitsScreen")
         wifiHeight = saved.integer(forKey: "wifiHeight")
         mobileHeight = saved.integer(forKey: "mobileHeight")
@@ -115,8 +123,12 @@ struct WatchingPage: View {
                 toggle("Go on where you stopped", "Also after watching in YouTube's own app, with your account. Turning it off forgets all places on this iPhone.", $watching.goesOn)
                 toggle("Full screen when you turn the phone", "Also with the iPhone's rotation lock on.", $watching.turnsAlong)
                 toggle("Swipe for brightness and volume", "In full screen, at the left and the right side. Turned off, a swipe down makes the video small.", $watching.slides)
-                toggle("Double tap to like", "In the middle of a video, and anywhere on a Short. Needs your account.", $watching.likesByTap)
+                toggle("Double tap to like", "In the middle of a video. Needs your account.", $watching.likesByTap)
                 toggle("Skip silence", "Plays faster while nobody talks. Works with videos that have captions.", $features.skipsSilence)
+            }
+            Rows(title: "Share and save") {
+                toggle("Share button on the video", "Also in full screen. The one below the video stays.", $watching.sharesOnVideo)
+                toggle("Save to playlists", "A button at the video, and in the menu when you hold one in a list. Needs your account.", $watching.saves)
             }
             if PiP.isSupported {
                 Rows(title: "PiP") {
@@ -126,7 +138,7 @@ struct WatchingPage: View {
             }
             Rows(title: "Speed and quality") {
                 choice("Speed", $watching.usualSpeed, Speeds.all.map(Double.init)) { Speeds.name(Float($0)) }
-                choice("Speed while you hold the video", $watching.holdSpeed, [1.25, 1.5, 1.75, 2]) { Speeds.name(Float($0)) }
+                choice("Speed while you hold the video", $watching.holdSpeed, [1.25, 1.5, 1.75, 2, 2.5, 3, 4, 5]) { Speeds.name(Float($0)) }
                 choice("Quality on Wi-Fi", $watching.wifiHeight, [0, 2160, 1440, 1080, 720, 480, 360], height)
                 choice("Quality on mobile data", $watching.mobileHeight, [0, 1080, 720, 480, 360, 240, 144], height)
                 toggle("Save internet", "With automatic quality: as sharp as the screen can show and not more, and less with the screen off. A quality you choose yourself is always loaded.", $watching.fitsScreen)

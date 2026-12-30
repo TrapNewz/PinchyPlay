@@ -543,7 +543,12 @@ final class PlayerModel: NSObject {
                 // The small player and PiP count as the video in the page: it can be opened at any
                 // moment, and must be sharp then.
                 let screen = Turning.screen
-                let shown = max(surface.bounds.width, surface.bounds.height, min(screen.bounds.width, screen.bounds.height)) * screen.scale
+                let small = min(screen.bounds.width, screen.bounds.height)
+                let box = surface.bounds.size
+                // The black strips beside it are no picture.
+                let shape = streams.map { Double($0.width) / Double(max($0.height, 1)) }.first ?? 16 / 9
+                let wide = min(box.width, box.height * shape)
+                let shown = max(wide, wide / max(shape, 0.1), small) * screen.scale
                 // A tenth less is still not to be seen.
                 side = sides.first { Double($0) >= shown * 0.9 } ?? sides[sides.count - 1]
             }

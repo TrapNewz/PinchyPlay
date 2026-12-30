@@ -5,7 +5,7 @@ The button "Publish" on GitHub shows the part of the current version.
 ## 0.3.7
 
 - iPhone Duo: the app fills the whole screen when it is open, and leaves room for the clock and the camera at the side
-- Double tap in the middle of a video, or anywhere on a Short, to like it. The sides of a video still jump 10 seconds, a bit further out than before. A switch for it is under Watching
+- Double tap in the middle of a video, or anywhere on a Short, to like it. The sides of a video still jump 10 seconds, a bit further out than before. There is a switch under Watching and one under Shorts
 - Save a video to Watch later or to your playlists: hold a video in a list, or press Save below it. Needs your account
 - A share button on the video, also in full screen
 - New playback settings: every row shows what is chosen, a quality says how much data it takes, a speed how long the rest takes, and the sleep timer when it stops
@@ -14,6 +14,11 @@ The button "Publish" on GitHub shows the part of the current version.
 - Speeds up to 5×. Above 2× only a few pictures a second are shown, the sound stays whole
 - A break from Shorts, if you want one: after as many as you choose the app asks whether to go on, and a break covers the app for some minutes. Under Shorts
 - The settings are sorted into folders that open out of their tile, with new switches for search suggestions and remembered searches
+- Tapping the open tab always goes to the top now. In long lists it often stopped halfway
+- Tap it once more at the top and new videos load. Tapping Search again opens the keyboard
+- A button to the top far down in a list, which then brings you back to where you were
+- The crab next to the search dances. Tap it! If you want it calm: Customization, Dancing crab
+- Every new button and gesture has a switch in the settings
 - Built with the newest Xcode
 
 ## 0.3.6

@@ -46,7 +46,14 @@ final class Router {
         static let folders: Set<Place> = [.look, .watching, .sponsor, .shortsRules, .lists, .privacy]
     }
 
-    var tab = Tab.home { didSet { showDock() } }
+    var tab = Tab.home {
+        didSet {
+            showDock()
+            if tab != oldValue { opened = Date() }
+        }
+    }
+    /// When the tab was changed last.
+    @ObservationIgnored private(set) var opened = Date.distantPast
     var paths: [Tab: [Place]] = [:] { didSet { showDock() } }
 
     // MARK: The dock
@@ -118,6 +125,8 @@ struct HomeScreen: View {
     @State private var store = HomeStore.shared
     @State private var account = Account.shared
     @State private var features = Features.shared
+    @State private var router = Router.shared
+    @State private var player = PlayerModel.shared
     @State private var hasTime = false
     @Environment(\.scenePhase) private var phase
     @Environment(\.palette) private var palette
@@ -156,7 +165,7 @@ struct HomeScreen: View {
 
     private var bar: some View {
         HStack(spacing: 12) {
-            Image("Crab").resizable().scaledToFit().frame(width: 40, height: 40).accessibilityHidden(true)
+            DancingCrab(isSeen: router.tab == .home && router.paths[.home]?.isEmpty ?? true && !(player.item != nil && player.isOpen))
             Button { Router.shared.open(.search) } label: {
                 Label("Search YouTube", systemImage: "magnifyingglass")
                     .font(.words)
@@ -236,6 +245,8 @@ struct SearchScreen: View {
             }
         }
         .onChange(of: isTyping) { if isTyping, router.tab != .search { isTyping = false } }
+        // A second tap on the tab: something new to search for.
+        .onChange(of: router.tops[.search]) { isTyping = true }
         .task(id: "\(proposes) \(words)") {
             guard suggests, proposes, !words.isEmpty else {
                 suggestions = []

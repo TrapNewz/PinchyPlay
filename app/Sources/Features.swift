@@ -275,6 +275,7 @@ func languageName(_ code: String) -> String {
 struct ShortsPage: View {
     @State private var router = Router.shared
     @State private var rest = ShortsBreak.shared
+    @State private var watching = Watching.shared
     @AppStorage("hidesShorts") private var hidesShorts = false
     @Environment(\.palette) private var palette
 
@@ -283,10 +284,12 @@ struct ShortsPage: View {
             Rows(title: nil) {
                 toggle("Shorts tab", "Adds Shorts to the dock, to swipe through one after the other.", $router.hasShorts)
                 toggle("Hide Shorts", "Leaves them out of every list.", $hidesShorts)
+                toggle("Double tap to like", "Anywhere on a Short. Needs your account.", $watching.likesShortsByTap)
             }
             Rows(title: "Break from Shorts") {
-                ChoiceRow(name: "Ask me after", value: $rest.after.animation(Motion.spatial), all: [0, 10, 20, 30, 50, 100]) { $0 == 0 ? "Never" : String(localized: "\($0) Shorts") }
-                if rest.after > 0 {
+                toggle("Remind me to take a break", "Asks after some Shorts if you want to go on. Turned off, you can swipe as long as you like.", $rest.isOn.animation(Motion.spatial))
+                if rest.isOn {
+                    ChoiceRow(name: "Ask me after", value: $rest.after, all: [10, 20, 30, 50, 100]) { String(localized: "\($0) Shorts") }
                     ChoiceRow(name: "How long a break is", value: $rest.minutes, all: [1, 5, 10, 15, 30, 60], words: BreakCover.name)
                 }
             }

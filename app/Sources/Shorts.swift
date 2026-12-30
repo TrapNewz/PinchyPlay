@@ -539,7 +539,7 @@ private struct ShortPage: View {
     /// Once pauses, twice likes. Pausing waits a moment for the second tap, or the sound would
     /// stop for every like.
     private func tap(at place: CGPoint) {
-        guard Watching.shared.likesByTap, account.isSignedIn, model.itemProblem == nil else { return model.toggle() }
+        guard Watching.shared.likesShortsByTap, account.isSignedIn, model.itemProblem == nil else { return model.toggle() }
         // A third and a fourth tap mean the same.
         if waiting != nil || -likedAt.timeIntervalSinceNow < 0.4 {
             waiting?.cancel()

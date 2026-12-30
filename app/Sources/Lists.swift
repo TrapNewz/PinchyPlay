@@ -204,7 +204,7 @@ private struct ToQueue: ViewModifier {
             content.contextMenu {
                 Button("Play next", systemImage: "text.line.first.and.arrowtriangle.forward") { PlayerModel.shared.add(item, first: true) }
                 Button("Add to queue", systemImage: "text.badge.plus") { PlayerModel.shared.add(item, first: false) }
-                if Account.shared.isSignedIn {
+                if Account.shared.isSignedIn, Watching.shared.saves {
                     Button("Save to Watch later", systemImage: "clock") { Saving.shared.later(item) }
                     Button("Save to playlist", systemImage: "bookmark") { Saving.shared.open(item) }
                 }
@@ -351,29 +351,136 @@ extension View {
 private struct MovesDock: ViewModifier {
     @State private var position = ScrollPosition(idType: String.self)
     @State private var router = Router.shared
+    @State private var spot = Spot()
+    /// On the way to the top.
+    @State private var going: Task<Void, Never>?
+    /// Far enough down that a button helps.
+    @State private var isFar = false
+    /// Where someone was before they went to the top.
+    @State private var left: Double?
+    @State private var isRefreshing = false
+    @AppStorage("tapsRefresh") private var tapsRefresh = true
+    @AppStorage("hasTopButton") private var hasTopButton = true
     @Environment(\.tab) private var tab
+    @Environment(\.refresh) private var refresh
+    @Environment(\.bottomRoom) private var bottomRoom
+    @Environment(\.palette) private var palette
 
     private struct Place: Equatable {
         var now: Double
         var end: Double
     }
 
+    /// Not watched by anybody: it changes with every picture while scrolling.
+    private final class Spot {
+        var now = 0.0
+        var arrived = Date.distantPast
+    }
+
+    private static let far = 2400.0
+
     func body(content: Content) -> some View {
         content
         .scrollPosition($position)
-        .onChange(of: tab.flatMap { router.tops[$0] }) {
-            Smooth.shared.keep()
-            withAnimation(Motion.isOff ? nil : .easeInOut(duration: 0.4)) { position.scrollTo(edge: .top) }
-        }
+        .onChange(of: tab.flatMap { router.tops[$0] }) { tapped() }
+        // A finger always wins.
+        .onScrollPhaseChange { _, phase in if phase == .interacting { stop() } }
         .onScrollGeometryChange(for: Place.self) { area in
             Place(
                 now: area.contentOffset.y + area.contentInsets.top,
                 end: area.contentSize.height + area.contentInsets.top + area.contentInsets.bottom - area.containerSize.height
             )
         } action: { old, new in
+            spot.now = new.now
+            let isFar = new.now > Self.far
+            if isFar != self.isFar { withAnimation(Motion.spatial) { self.isFar = isFar } }
+            if isFar, left != nil, going == nil { left = nil }
             // A list that grows is no scrolling, but another one can start at the top again.
             if new.now < 40 { router.showDock() } else if old.end == new.end { Router.shared.scrolled(from: old.now, to: new.now, end: new.end) }
         }
+        .overlay(alignment: .top) {
+            if isRefreshing {
+                Loader(size: 30)
+                    .padding(9)
+                    .background(palette[.surfaceHighest], in: Circle())
+                    .shadow(color: .black.opacity(0.18), radius: 8, y: 3)
+                    .padding(.top, 8)
+                    .transition(.move(edge: .top).combined(with: .opacity).combined(with: .scale(scale: 0.6)))
+            }
+        }
+        .overlay(alignment: .bottomTrailing) {
+            // It comes and goes with the dock, so it is never in the way while reading on.
+            if hasTopButton, !router.isDockHidden, isFar || left != nil {
+                let isBack = left != nil
+                Button { if isBack { goBack() } else { toTop() } } label: {
+                    Image(systemName: isBack ? "arrow.down" : "arrow.up").contentTransition(.symbolEffect(.replace))
+                }
+                .buttonStyle(MaterialButton(look: .filled, height: 48, icon: true))
+                .shadow(color: .black.opacity(0.22), radius: 10, y: 4)
+                .accessibilityLabel(isBack ? "Back to where you were" : "To the top")
+                .padding(.trailing, 16)
+                .padding(.bottom, bottomRoom + 4)
+                .transition(.scale(scale: 0.4).combined(with: .opacity))
+            }
+        }
+        // Whoever wanted to go back has done it by then.
+        .task(id: left) {
+            guard left != nil else { return }
+            try? await Task.sleep(for: .seconds(8))
+            if !Task.isCancelled { withAnimation(Motion.spatial) { left = nil } }
+        }
+    }
+
+    /// The tab that is open already was tapped once more.
+    private func tapped() {
+        // The second of two quick taps wants the same as the first.
+        guard going == nil else { return }
+        guard spot.now < 40 else { return toTop() }
+        guard tapsRefresh, let refresh, !isRefreshing, -spot.arrived.timeIntervalSinceNow > 0.8, -router.opened.timeIntervalSinceNow > 0.8 else { return }
+        Smooth.shared.keep()
+        withAnimation(Motion.spatial) { isRefreshing = true }
+        Task {
+            await refresh()
+            withAnimation(Motion.spatial) { isRefreshing = false }
+        }
+    }
+
+    /// A long list only guesses how high the cards above are, so a long way often ended in the
+    /// middle. It jumps close to the top first, and looks afterwards if it has arrived.
+    private func toTop() {
+        guard going == nil else { return }
+        Smooth.shared.keep()
+        let from = spot.now
+        going = Task {
+            if from > Self.far {
+                position.scrollTo(y: 900)
+                try? await Task.sleep(for: .milliseconds(40))
+            }
+            for step in 0..<3 where !Task.isCancelled && (step == 0 || spot.now > 1) {
+                withAnimation(Motion.isOff ? nil : .easeOut(duration: 0.35)) {
+                    // The same wish twice counts as none.
+                    if step % 2 == 0 { position.scrollTo(edge: .top) } else { position.scrollTo(y: 0) }
+                }
+                try? await Task.sleep(for: .milliseconds(400))
+            }
+            guard !Task.isCancelled else { return }
+            if spot.now > 1 { position.scrollTo(y: 0) }
+            spot.arrived = Date()
+            withAnimation(Motion.spatial) { left = from > Self.far ? from : nil }
+            going = nil
+        }
+    }
+
+    private func goBack() {
+        guard let place = left else { return }
+        Smooth.shared.keep()
+        withAnimation(Motion.spatial) { left = nil }
+        position.scrollTo(y: place)
+    }
+
+    private func stop() {
+        going?.cancel()
+        going = nil
     }
 }
 

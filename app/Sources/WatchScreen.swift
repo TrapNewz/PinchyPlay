@@ -709,8 +709,8 @@ private struct Controls: View {
             Spacer()
             if let item = model.item {
                 // Below the video there are bigger ones, but not in full screen.
-                if isWide, Account.shared.isSignedIn { round("bookmark", "Save") { Saving.shared.open(item) } }
-                if let url = URL(string: "https://youtu.be/\(item.id)") {
+                if isWide, Account.shared.isSignedIn, Watching.shared.saves { round("bookmark", "Save") { Saving.shared.open(item) } }
+                if Watching.shared.sharesOnVideo, let url = URL(string: "https://youtu.be/\(item.id)") {
                     ShareLink(item: url) { Image(systemName: "square.and.arrow.up").font(.system(size: 18, weight: .semibold)).frame(width: 44, height: 44) }
                         .buttonStyle(Soft(scale: 0.82))
                         .accessibilityLabel("Share")
@@ -1005,7 +1005,7 @@ private struct Actions: View {
                     ShareLink(item: url) { Label("Share", systemImage: "square.and.arrow.up") }
                         .buttonStyle(MaterialButton())
                 }
-                if account.isSignedIn, let item = model.item {
+                if account.isSignedIn, Watching.shared.saves, let item = model.item {
                     Button { Saving.shared.open(item) } label: { Label("Save", systemImage: "bookmark") }.buttonStyle(MaterialButton())
                 }
             }
