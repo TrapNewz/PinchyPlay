@@ -219,6 +219,14 @@ struct Pause: Codable, Hashable, Sendable {
     var end: Double
 }
 
+/// A playlist of the account a video can be saved in.
+struct Save: Decodable, Hashable, Identifiable, Sendable {
+    var id: String
+    var title: String
+    /// The video is in it already.
+    var has: Bool
+}
+
 struct Stream: Codable, Hashable, Sendable {
     var itag: Int
     var url: String
@@ -229,9 +237,11 @@ struct Stream: Codable, Hashable, Sendable {
     var index: [Int]
     /// How much the whole file is.
     var bytes: Int
+    /// In a second, in bits.
+    var bitrate: Int
 
     private enum CodingKeys: String, CodingKey {
-        case itag, url, width, height, fps, label, index
+        case itag, url, width, height, fps, label, index, bitrate
         case bytes = "size"
     }
 

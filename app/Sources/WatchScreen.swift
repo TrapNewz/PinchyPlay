@@ -28,10 +28,12 @@ struct WatchScreen: View {
     private var isWide: Bool { isLarge ? model.fillsScreen : size.width > size.height }
     /// What comes next stands beside the video.
     private var isBeside: Bool { isLarge && !isWide && size.width > size.height * 1.05 }
-    private var videoWidth: CGFloat { isBeside ? (size.width * 0.62).rounded() : size.width }
+    /// On an iPhone Duo the clock and the camera are at a side, and nothing may lie below them.
+    private var room: CGFloat { size.width - insets.leading - insets.trailing }
+    private var videoWidth: CGFloat { isBeside ? (room * 0.62).rounded() : room }
 
     var body: some View {
-        let width = between(size.width - 24, size.width)
+        let width = between(room - 24, size.width)
         let height = between(small, size.height)
         let video = videoSize
         ZStack(alignment: .topLeading) {
@@ -44,16 +46,16 @@ struct WatchScreen: View {
                 let isTurned = isWide && !isLarge
                 // Also in full screen, or the list beside the video would start anew.
                 let hasTwo = isLarge && size.width > size.height * 1.05
-                let wide = isTurned ? size.height : hasTwo ? (size.width * 0.62).rounded() : size.width
+                let wide = isTurned ? size.height : hasTwo ? (room * 0.62).rounded() : room
                 let high = isTurned ? size.width : size.height
                 ZStack(alignment: .topLeading) {
                     WatchPage(part: hasTwo ? .about : .all)
                         .frame(width: wide, height: max(high - insets.top - wide * 9 / 16, 0))
-                        .offset(y: insets.top + wide * 9 / 16)
+                        .offset(x: isTurned ? 0 : insets.leading, y: insets.top + wide * 9 / 16)
                     if hasTwo {
                         WatchPage(part: .next)
-                            .frame(width: max(size.width - wide - insets.trailing, 0), height: max(size.height - insets.top, 0))
-                            .offset(x: wide, y: insets.top)
+                            .frame(width: max(room - wide, 0), height: max(size.height - insets.top, 0))
+                            .offset(x: insets.leading + wide, y: insets.top)
                     }
                 }
                 .frame(width: size.width, height: size.height, alignment: .topLeading)
@@ -92,10 +94,18 @@ struct WatchScreen: View {
             .contentShape(Rectangle())
             .onTapGesture { if openness < 1 { set(true) } }
             .gesture(pull)
-            .offset(y: isWide ? 0 : between(0, insets.top))
+            .offset(x: isWide ? 0 : between(0, insets.leading), y: isWide ? 0 : between(0, insets.top))
 
             // Behind the clock the page stays black, like the video.
             Color.black.frame(width: size.width, height: insets.top).opacity(isWide ? 0 : openness)
+            HStack(spacing: 0) {
+                Color.black.frame(width: insets.leading)
+                Spacer(minLength: 0)
+                Color.black.frame(width: insets.trailing)
+            }
+            .frame(width: size.width, height: size.height)
+            .opacity(isWide ? 0 : openness)
+            .allowsHitTesting(false)
         }
         .frame(width: width, height: height, alignment: .topLeading)
         .clipShape(RoundedRectangle(cornerRadius: between(20, 0), style: .continuous))
@@ -113,7 +123,7 @@ struct WatchScreen: View {
                 .shadow(color: .black.opacity(0.25 * (1 - openness)), radius: 12, y: 4)
             }
         }
-        .offset(x: between(12, 0), y: between(size.height - below - small - 8, 0))
+        .offset(x: between(insets.leading + 12, 0), y: between(size.height - below - small - 8, 0))
         .offset(y: isThere ? 0 : 160)
         .onAppear {
             withAnimation(Motion.spatial) {
@@ -197,6 +207,9 @@ struct WatchScreen: View {
 @MainActor
 enum Turning {
     private static var scene: UIWindowScene? { UIApplication.shared.connectedScenes.first as? UIWindowScene }
+
+    /// The one the app is on. An iPhone Duo has two.
+    static var screen: UIScreen { scene?.screen ?? .main }
 
     private static let motion = CMMotionManager()
     /// There is room for the video and the page around it, so nothing has to turn.
@@ -409,6 +422,12 @@ private struct Controls: View {
     @State private var hiding: Task<Void, Never>?
     @State private var dragged: Double?
     @State private var jump: Jump?
+    /// Set when two taps liked the video.
+    @State private var liked: LikeBurst.Burst?
+    @State private var wantsAccount = false
+    /// The controls came with a tap a moment ago. A second tap is meant for the video, and not
+    /// for a button that is under the finger now.
+    @State private var isFresh = false
     @State private var lastTap: Tap?
     @State private var level: Level?
     @State private var levelBefore = 0.0
@@ -424,8 +443,11 @@ private struct Controls: View {
         var id = UUID()
     }
 
+    /// Where two taps do what.
+    private enum Zone { case back, middle, forward }
+
     private struct Tap {
-        var isForward: Bool
+        var zone: Zone
         var time: Date
         var wasShown: Bool
     }
@@ -450,8 +472,10 @@ private struct Controls: View {
     var body: some View {
         ZStack {
             HStack(spacing: 0) {
-                side(isForward: false)
-                side(isForward: true)
+                // Jumping belongs to the sides, everything between them is the middle.
+                zone(.back).frame(width: width * 0.27)
+                zone(.middle)
+                zone(.forward).frame(width: width * 0.27)
             }
             if isWide, Watching.shared.slides {
                 HStack(spacing: 0) {
@@ -463,20 +487,32 @@ private struct Controls: View {
             // Only made invisible: an open menu would close together with its button.
             shown
                 .opacity(isVisible ? 1 : 0)
-                .allowsHitTesting(isVisible)
+                .allowsHitTesting(isVisible && !isFresh)
                 .accessibilityHidden(!isVisible)
             if model.isWaiting, model.problem == nil { Loader(size: 60).allowsHitTesting(false) }
             if let jump { ring(jump) }
+            LikeBurst(burst: liked)
+            if wantsAccount { pill("Sign in to like", "person.crop.circle").frame(maxHeight: .infinity, alignment: .top).padding(.top, 14) }
             CaptionLine(isWide: isWide, isRaised: isVisible)
             if model.isQuiet, !model.isHeld { pill("Silence", "hare.fill").frame(maxHeight: .infinity, alignment: .top).padding(.top, 14) }
             if model.isHeld { pill(Speeds.name(model.heldSpeed), "forward.fill").frame(maxHeight: .infinity, alignment: .top).padding(.top, 14) }
             if let level { pill("\(Int(level.value * 100)) %", level.icon) }
             if let next = model.upNext { UpNext(item: next) } else if let offer = sponsor.offer { show(offer) }
+            if model.hasPanel, isWide { panel }
+        }
+        .sheet(isPresented: Binding(get: { model.hasPanel && !isWide }, set: { if !$0, !isWide { model.hasPanel = false } })) {
+            PlaybackSheet { model.hasPanel = false }
+                .themed()
+                .presentationDetents([.medium, .large])
+                .presentationBackgroundInteraction(.enabled(upThrough: .medium))
+                .presentationDragIndicator(.visible)
+                .presentationCornerRadius(32)
         }
         .onAppear(perform: hideLater)
         .onDisappear {
             hiding?.cancel()
             model.hold(false)
+            model.hasPanel = false
         }
         .onChange(of: isHolding) { model.hold(isHolding) }
         // Also when iOS takes the finger away, which `onEnded` doesn't hear of.
@@ -485,6 +521,23 @@ private struct Controls: View {
     }
 
     private var isVisible: Bool { isShown || model.problem != nil }
+
+    /// Beside the picture, so that a new quality can be seen at once.
+    private var panel: some View {
+        ZStack(alignment: .trailing) {
+            Color.black.opacity(0.25)
+                .contentShape(Rectangle())
+                .onTapGesture { withAnimation(Motion.spatial) { model.hasPanel = false } }
+                .transition(.opacity)
+                .accessibilityHidden(true)
+            PlaybackPanel { withAnimation(Motion.spatial) { model.hasPanel = false } }
+                .frame(width: min(380, width * 0.5))
+                .paper(palette[.surface].opacity(0.96), in: RoundedRectangle(cornerRadius: 28, style: .continuous))
+                .padding(.vertical, 12)
+                .padding(.trailing, max(insets.trailing, 12))
+                .transition(.move(edge: .trailing).combined(with: .opacity))
+        }
+    }
 
     /// Skips a part, or brings back one that was skipped.
     private func show(_ offer: Sponsor.Offer) -> some View {
@@ -504,15 +557,32 @@ private struct Controls: View {
 
     /// The first tap does something at once. Waiting for a second one would make the
     /// app feel slow, so a second one takes the first back and jumps instead.
-    private func tap(_ isForward: Bool) {
-        let isSecond = lastTap.map { $0.isForward == isForward && Date().timeIntervalSince($0.time) < 0.32 } ?? false
+    private func tap(_ touched: Zone) {
+        var zone = touched
+        // Quick taps at a side can slip into the middle, and still mean the jump.
+        if zone == .middle, let jump { zone = jump.isForward ? .forward : .back }
+        let isSecond = lastTap.map { $0.zone == zone && Date().timeIntervalSince($0.time) < 0.32 } ?? false
+            && (zone != .middle || Watching.shared.likesByTap)
         guard isSecond, let last = lastTap else {
-            lastTap = Tap(isForward: isForward, time: Date(), wasShown: isShown)
+            lastTap = Tap(zone: zone, time: Date(), wasShown: isShown)
             withAnimation(Motion.effect) { isShown.toggle() }
             hideLater()
+            isFresh = isShown
+            if isFresh {
+                Task {
+                    try? await Task.sleep(for: .seconds(0.32))
+                    isFresh = false
+                }
+            }
             return
         }
-        lastTap = Tap(isForward: isForward, time: Date(), wasShown: last.wasShown)
+        lastTap = Tap(zone: zone, time: Date(), wasShown: last.wasShown)
+        guard zone != .middle else {
+            withAnimation(Motion.spatialFast) { isShown = last.wasShown }
+            hideLater()
+            return like()
+        }
+        let isForward = zone == .forward
         let before = jump?.isForward == isForward ? jump?.seconds ?? 0 : 0
         model.skip(isForward ? 10 : -10)
         let new = Jump(isForward: isForward, seconds: before + 10)
@@ -527,11 +597,26 @@ private struct Controls: View {
         }
     }
 
-    /// Half of the picture. One tap shows the controls, two jump ten seconds.
-    private func side(isForward: Bool) -> some View {
+    private func like() {
+        guard Account.shared.isSignedIn else {
+            withAnimation(Motion.spatialFast) { wantsAccount = true }
+            Task {
+                try? await Task.sleep(for: .seconds(1.6))
+                withAnimation(Motion.effect) { wantsAccount = false }
+            }
+            return
+        }
+        // Again on a liked one only shows it. Taking it back is up to the button.
+        if model.standing?.opinion != "like" { model.think("like") }
+        liked = LikeBurst.Burst()
+    }
+
+    /// A part of the picture. One tap shows the controls. Two jump ten seconds at the sides,
+    /// and like the video in the middle.
+    private func zone(_ zone: Zone) -> some View {
         Color.clear
             .contentShape(Rectangle())
-            .onTapGesture { tap(isForward) }
+            .onTapGesture { tap(zone) }
             .gesture(
                 LongPressGesture(minimumDuration: 0.5)
                     .sequenced(before: DragGesture(minimumDistance: 0))
@@ -548,7 +633,7 @@ private struct Controls: View {
         Color.clear
             .frame(width: width * 0.12)
             .contentShape(Rectangle())
-            .onTapGesture { tap(isVolume) }
+            .onTapGesture { tap(isVolume ? .forward : .back) }
             .gesture(slide(isVolume))
             .accessibilityHidden(true)
     }
@@ -559,9 +644,9 @@ private struct Controls: View {
             .updating($isSliding) { _, isSliding, _ in isSliding = true }
             .onChanged { touch in
                 guard abs(touch.translation.height) > abs(touch.translation.width), !model.isHeld else { return }
-                if level == nil { levelBefore = isVolume ? Volume.now : UIScreen.main.brightness }
+                if level == nil { levelBefore = isVolume ? Volume.now : Turning.screen.brightness }
                 let value = min(max(levelBefore - touch.translation.height / 220, 0), 1)
-                if isVolume { Volume.set(value) } else { UIScreen.main.brightness = value }
+                if isVolume { Volume.set(value) } else { Turning.screen.brightness = value }
                 withAnimation(Motion.spatialFast) { level = Level(icon: isVolume ? "speaker.wave.2.fill" : "sun.max.fill", value: value) }
             }
             .onEnded { _ in withAnimation(Motion.effect) { level = nil } }
@@ -596,7 +681,7 @@ private struct Controls: View {
             } else if !model.isWaiting {
                 HStack(spacing: 28) {
                     round("gobackward.10", "Back 10 seconds") { model.skip(-10) }
-                    PlayButton()
+                    PlayButton(like: like)
                     round("goforward.10", "Forward 10 seconds") { model.skip(10) }
                 }
                 .opacity(dragged == nil ? 1 : 0)
@@ -619,48 +704,23 @@ private struct Controls: View {
             round("chevron.down", "Make small", action: minimize)
             if isWide { Text(model.item.map(features.title) ?? "").font(.title2).lineLimit(1) }
             Spacer()
+            if let item = model.item {
+                // Below the video there are bigger ones, but not in full screen.
+                if isWide, Account.shared.isSignedIn, Watching.shared.saves { round("bookmark", "Save") { Saving.shared.open(item) } }
+                if Watching.shared.sharesOnVideo, let url = URL(string: "https://youtu.be/\(item.id)") {
+                    ShareLink(item: url) { Image(systemName: "square.and.arrow.up").font(.system(size: 18, weight: .semibold)).frame(width: 44, height: 44) }
+                        .buttonStyle(Soft(scale: 0.82))
+                        .accessibilityLabel("Share")
+                }
+            }
             if PiP.isSupported, pip.hasButton { round("pip.enter", "PiP") { pip.open() } }
-            Menu {
-                Picker("Quality", selection: Binding(get: { model.limit }, set: { model.choose($0) })) {
-                    Text("Automatic").tag(Int?.none)
-                    ForEach(model.heights, id: \.self) { Text(verbatim: "\($0)p").tag(Int?.some($0)) }
-                }
-                .pickerStyle(.menu)
-                Picker("Speed", selection: Binding(get: { model.speed }, set: { model.choose(speed: $0) })) {
-                    ForEach(Speeds.all, id: \.self) { Text(Speeds.name($0)).tag($0) }
-                }
-                .pickerStyle(.menu)
-                if model.voices.count > 1 {
-                    Picker("Language", selection: Binding(get: { model.voice }, set: { if let voice = $0 { model.choose(voice) } })) {
-                        ForEach(model.voices, id: \.self) { voice in
-                            Text(voice.name.isEmpty ? voice.language : voice.name).tag(Voice?.some(voice))
-                        }
-                    }
-                    .pickerStyle(.menu)
-                }
-                if !model.captions.isEmpty {
-                    Picker("Captions", selection: Binding(get: { model.caption }, set: { model.choose($0) })) {
-                        Text("Off").tag(Caption?.none)
-                        ForEach(model.captionChoices, id: \.self) { Text($0.name).tag(Caption?.some($0)) }
-                    }
-                    .pickerStyle(.menu)
-                    if model.caption != nil {
-                        Picker("Second captions", selection: $features.second) {
-                            Text("Off").tag("")
-                            ForEach(Watching.languages, id: \.self) { Text(languageName($0)).tag($0) }
-                        }
-                        .pickerStyle(.menu)
-                    }
-                    Toggle("Skip silence", systemImage: "hare", isOn: $features.skipsSilence)
-                }
-                Picker("Sleep timer", selection: Binding(get: { model.sleep }, set: { model.set($0) })) {
-                    ForEach(Sleep.all, id: \.self) { Text(said($0.name)).tag($0) }
-                }
-                .pickerStyle(.menu)
-                Toggle("Loop", systemImage: "repeat", isOn: $model.loops)
+            Button {
+                Smooth.shared.keep()
+                withAnimation(Motion.spatial) { model.hasPanel = true }
             } label: {
                 Image(systemName: "gearshape.fill").font(.system(size: 18, weight: .semibold)).frame(width: 44, height: 44)
             }
+            .buttonStyle(Soft(scale: 0.82))
             .accessibilityLabel("Playback settings")
         }
     }
@@ -729,10 +789,18 @@ private struct UpNext: View {
 
 /// Round while it waits to be pressed, squarer while the video plays.
 private struct PlayButton: View {
+    var like: () -> Void
     @State private var model = PlayerModel.shared
+    @State private var tapped: Date?
 
     var body: some View {
-        Button { model.toggle() } label: {
+        Button {
+            // It is in the middle of the video, too. The second tap also undoes the first.
+            let isSecond = tapped.map { -$0.timeIntervalSinceNow < 0.3 } ?? false
+            tapped = isSecond || model.hasEnded ? nil : Date()
+            model.toggle()
+            if isSecond, Watching.shared.likesByTap { like() }
+        } label: {
             Image(systemName: model.hasEnded ? "arrow.counterclockwise" : model.isPlaying ? "pause.fill" : "play.fill")
                 .font(.system(size: 28, weight: .semibold))
                 .contentTransition(.symbolEffect(.replace))
@@ -933,6 +1001,9 @@ private struct Actions: View {
                     // The address of the video and nothing else: no code that tells who shared it.
                     ShareLink(item: url) { Label("Share", systemImage: "square.and.arrow.up") }
                         .buttonStyle(MaterialButton())
+                }
+                if account.isSignedIn, Watching.shared.saves, let item = model.item {
+                    Button { Saving.shared.open(item) } label: { Label("Save", systemImage: "bookmark") }.buttonStyle(MaterialButton())
                 }
             }
             .glassGroup(8)

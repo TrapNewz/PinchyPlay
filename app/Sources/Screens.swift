@@ -39,9 +39,21 @@ final class Router {
         case about
         case updates
         case shorts
+        case sponsor
+        case shortsRules
+
+        /// The folders under You. They grow out of their tile.
+        static let folders: Set<Place> = [.look, .watching, .sponsor, .shortsRules, .lists, .privacy]
     }
 
-    var tab = Tab.home { didSet { showDock() } }
+    var tab = Router.first {
+        didSet {
+            showDock()
+            if tab != oldValue { opened = Date() }
+        }
+    }
+    /// When the tab was changed last.
+    @ObservationIgnored private(set) var opened = Date.distantPast
     var paths: [Tab: [Place]] = [:] { didSet { showDock() } }
 
     // MARK: The dock
@@ -85,11 +97,42 @@ final class Router {
     var hasShorts = UserDefaults.standard.bool(forKey: "shortsTab") {
         didSet {
             UserDefaults.standard.set(hasShorts, forKey: "shortsTab")
-            if !hasShorts, tab == .shorts { tab = .home }
+            if !hasShorts, tab == .shorts { tab = tabs[0] }
         }
     }
 
-    var tabs: [Tab] { Tab.allCases.filter { $0 != .shorts || hasShorts } }
+    /// The ones someone doesn't want in the dock. Never "You": the way back is in there.
+    private(set) var hiddenTabs = Router.savedHidden {
+        didSet {
+            UserDefaults.standard.set(hiddenTabs.map(\.rawValue).sorted(), forKey: "hiddenTabs")
+            showDock()
+        }
+    }
+
+    private static var savedHidden: Set<Tab> {
+        Set((UserDefaults.standard.stringArray(forKey: "hiddenTabs") ?? []).compactMap(Tab.init)).subtracting([.you])
+    }
+
+    /// What the app opens with.
+    private static var first: Tab {
+        let hidden = savedHidden
+        return Tab.allCases.first { !hidden.contains($0) && ($0 != .shorts || UserDefaults.standard.bool(forKey: "shortsTab")) } ?? .you
+    }
+
+    var tabs: [Tab] { Tab.allCases.filter { has($0) } }
+
+    func has(_ tab: Tab) -> Bool { tab == .shorts ? hasShorts : !hiddenTabs.contains(tab) }
+
+    func set(_ tab: Tab, isThere: Bool) {
+        Smooth.shared.keep()
+        withAnimation(Motion.spatial) {
+            switch tab {
+            case .you: break
+            case .shorts: hasShorts = isThere
+            default: if isThere { hiddenTabs.remove(tab) } else { hiddenTabs.insert(tab) }
+            }
+        }
+    }
 
     func show(_ place: Place) {
         // Two quick taps on the same row
@@ -103,7 +146,11 @@ final class Router {
         Smooth.shared.keep()
         guard self.tab == tab else { return self.tab = tab }
         showDock()
-        if paths[tab]?.isEmpty ?? true { tops[tab, default: 0] += 1 } else { paths[tab] = [] }
+        if paths[tab]?.isEmpty ?? true { tops[tab, default: 0] += 1 } else {
+            paths[tab] = []
+            // The second of two quick taps goes to the top, and doesn't load anything yet.
+            opened = Date()
+        }
     }
 }
 
@@ -113,6 +160,7 @@ struct HomeScreen: View {
     @State private var store = HomeStore.shared
     @State private var account = Account.shared
     @State private var features = Features.shared
+    @State private var router = Router.shared
     @State private var hasTime = false
     @Environment(\.scenePhase) private var phase
     @Environment(\.palette) private var palette
@@ -151,7 +199,7 @@ struct HomeScreen: View {
 
     private var bar: some View {
         HStack(spacing: 12) {
-            Image("Crab").resizable().scaledToFit().frame(width: 40, height: 40).accessibilityHidden(true)
+            DancingCrab(isSeen: router.paths[.home]?.isEmpty ?? true)
             Button { Router.shared.open(.search) } label: {
                 Label("Search YouTube", systemImage: "magnifyingglass")
                     .font(.words)
@@ -198,6 +246,8 @@ struct SearchScreen: View {
     @State private var asked = ""
     @State private var suggestions: [String] = []
     @AppStorage("searches") private var saved = ""
+    @AppStorage("suggests") private var suggests = true
+    @AppStorage("keepsSearches") private var keepsSearches = true
     @FocusState private var isTyping: Bool
     @State private var router = Router.shared
     @Environment(\.palette) private var palette
@@ -230,7 +280,7 @@ struct SearchScreen: View {
         }
         .onChange(of: isTyping) { if isTyping, router.tab != .search { isTyping = false } }
         .task(id: "\(proposes) \(words)") {
-            guard proposes, !words.isEmpty else {
+            guard suggests, proposes, !words.isEmpty else {
                 suggestions = []
                 return
             }
@@ -280,7 +330,7 @@ struct SearchScreen: View {
     private var proposals: some View {
         ScrollView {
             LazyVStack(spacing: 0) {
-                ForEach(words.isEmpty ? recent : suggestions, id: \.self) { proposal in
+                ForEach(words.isEmpty ? recent : suggests ? suggestions : recent.filter { $0.localizedCaseInsensitiveContains(words) }, id: \.self) { proposal in
                     Button { search(proposal) } label: {
                         HStack(spacing: 16) {
                             Image(systemName: words.isEmpty ? "clock.arrow.circlepath" : "magnifyingglass")
@@ -317,7 +367,7 @@ struct SearchScreen: View {
         words = query
         asked = query
         isTyping = false
-        saved = ([query] + recent.filter { $0 != query }).prefix(12).joined(separator: "\n")
+        if keepsSearches { saved = ([query] + recent.filter { $0 != query }).prefix(12).joined(separator: "\n") }
         list.load { try await YouTube.shared.search(query) }
     }
 }

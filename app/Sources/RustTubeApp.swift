@@ -76,6 +76,7 @@ private struct Main: View {
     @State private var router = Router.shared
     @State private var model = PlayerModel.shared
     @State private var updates = Updates.shared
+    @State private var saving = Saving.shared
     @Environment(\.palette) private var palette
     @Environment(\.scenePhase) private var phase
 
@@ -113,15 +114,22 @@ private struct Main: View {
             .overlay(alignment: .bottom) {
                 Dock()
                     .frame(height: dock)
-                    .frame(maxWidth: 420)
+                    // With fewer tabs it gets shorter, and stays in the middle.
+                    .frame(maxWidth: min(CGFloat(router.tabs.count) * 105, 420))
                     .padding(.horizontal, 16)
+                    .animation(Motion.spatial, value: router.tabs)
                     .offset(y: insets.bottom - gap + (isLarge || router.isDockHidden ? dock + gap + 24 : 0))
                     .animation(Motion.spatial, value: isLarge)
                     .allowsHitTesting(!isLarge && !router.isDockHidden)
                     .accessibilityHidden(isLarge)
             }
         }
+        .overlay(alignment: .bottom) { SaveNotice().padding(.bottom, dock + 28) }
+        .overlay { BreakCover() }
         .ignoresSafeArea(.keyboard, edges: .bottom)
+        .sheet(item: $saving.item) {
+            SaveSheet(item: $0).themed().presentationDetents([.medium, .large]).presentationDragIndicator(.visible).presentationCornerRadius(32)
+        }
         // Never over a large video: it waits until that is small or closed.
         .sheet(item: Binding(get: { isLarge ? nil : updates.offer }, set: { updates.offer = $0 })) {
             UpdateSheet(version: $0).themed()
@@ -138,6 +146,19 @@ private struct Main: View {
     }
 }
 
+/// A page that grows out of its folder. Whether it does is decided once: animations can be
+/// turned off on such a page, and that must not build it anew.
+private struct Growing<Page: View>: View {
+    var place: Router.Place
+    var folders: Namespace.ID
+    @ViewBuilder var page: Page
+    @State private var grows = !Motion.isOff
+
+    var body: some View {
+        if grows, Router.Place.folders.contains(place) { page.navigationTransition(.zoom(sourceID: place, in: folders)) } else { page }
+    }
+}
+
 /// One tab with the pages opened in it. A tab is built when it is first opened
 /// and then stays, so coming back costs nothing.
 private struct TabPage: View {
@@ -145,6 +166,7 @@ private struct TabPage: View {
     var isOpen: Bool
     @State private var router = Router.shared
     @State private var wasOpened = false
+    @Namespace private var folders
 
     var body: some View {
         ZStack {
@@ -153,12 +175,13 @@ private struct TabPage: View {
                     start
                         .toolbarVisibility(.hidden, for: .navigationBar)
                         .navigationDestination(for: Router.Place.self) { place in
-                            page(place).toolbarBackground(.hidden, for: .navigationBar)
+                            Growing(place: place, folders: folders) { page(place).toolbarBackground(.hidden, for: .navigationBar) }
                         }
                 }
             }
         }
         .environment(\.tab, tab)
+        .environment(\.folders, folders)
         .opacity(isOpen ? 1 : 0)
         .scaleEffect(isOpen || Motion.isOff ? 1 : 0.97)
         .animation(isOpen ? Motion.spatial : Motion.effect, value: isOpen)
@@ -194,6 +217,8 @@ private struct TabPage: View {
         case .about: AboutPage()
         case .updates: UpdatesPage()
         case .shorts: ShortsScreen(tab: tab, isPushed: true)
+        case .sponsor: SponsorPage()
+        case .shortsRules: ShortsPage()
         }
     }
 }
@@ -214,7 +239,7 @@ private struct Dock: View {
             let place = finger.map { index(at: $0, slot) } ?? tabs.firstIndex(of: router.tab) ?? 0
             HStack(spacing: 0) {
                 ForEach(Array(tabs.enumerated()), id: \.element) { number, tab in
-                    icon(tab, isOn: number == place, lift: lift(number, slot)).frame(width: slot, height: area.size.height)
+                    icon(tab, isOn: number == place && (finger != nil || tabs.contains(router.tab)), lift: lift(number, slot)).frame(width: slot, height: area.size.height)
                 }
             }
             .background(alignment: .leading) {
@@ -222,8 +247,11 @@ private struct Dock: View {
                     .fill(isGlass ? palette[.primary].opacity(0.24) : palette[.secondaryContainer])
                     .frame(width: slot - 12, height: area.size.height - 12)
                     .offset(x: slot * CGFloat(place) + 6)
+                    // Search can be opened from Home without being in the dock.
+                    .opacity(finger != nil || tabs.contains(router.tab) ? 1 : 0)
             }
-            .contentShape(Rectangle())
+            // Also just beside it: thumbs are not that exact.
+            .contentShape(Rectangle().inset(by: -8))
             .gesture(
                 DragGesture(minimumDistance: 0)
                     .updating($finger) { touch, finger, _ in finger = touch.location.x }
@@ -237,6 +265,7 @@ private struct Dock: View {
             .animation(Motion.spatial, value: place)
             .animation(Motion.spatial, value: tabs)
             .sensoryFeedback(.selection, trigger: place)
+            .sensoryFeedback(.impact(weight: .light), trigger: router.tops)
         }
         .background {
             if isGlass {

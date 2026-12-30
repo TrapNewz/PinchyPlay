@@ -2,6 +2,7 @@
 
 import AVFoundation
 import RustTubeCore
+import VideoToolbox
 
 /// A video ready for Apple's player, for whoever only wants to play it.
 @MainActor
@@ -9,6 +10,7 @@ final class Opened {
     let item: AVPlayerItem
     /// The player doesn't keep it, so this has to.
     private let playlists: Playlists
+    private let output = AVPlayerItemVideoOutput(pixelBufferAttributes: nil)
 
     init?(_ loaded: Loaded) {
         let video = loaded.player
@@ -23,6 +25,16 @@ final class Opened {
         } else {
             return nil
         }
+        // Asks for nothing by itself, it only makes `still` possible.
+        item.add(output)
+    }
+
+    /// The picture that is on the screen, for the moment until a new item has one.
+    func still() -> CGImage? {
+        guard let picture = output.copyPixelBuffer(forItemTime: item.currentTime(), itemTimeForDisplay: nil) else { return nil }
+        var image: CGImage?
+        VTCreateCGImageFromCVPixelBuffer(picture, options: nil, imageOut: &image)
+        return image
     }
 }
 

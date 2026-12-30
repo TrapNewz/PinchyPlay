@@ -23,13 +23,13 @@ struct YouScreen: View {
                 } else {
                     SignInCard()
                 }
-                Rows(title: "Videos") {
-                    row("Watching", "play.rectangle", .watching, "PiP, SponsorBlock, captions, quality")
-                    row("Lists and Shorts", "rectangle.stack", .lists, "Time mix, folders, hidden words, no spoilers")
+                VStack(alignment: .leading, spacing: 10) {
+                    Text("Settings").font(.label).foregroundStyle(palette[.primary]).padding(.leading, 16)
+                    LazyVGrid(columns: [GridItem(.adaptive(minimum: 156), spacing: 12, alignment: .top)], spacing: 12) {
+                        ForEach(Array(Folder.all.enumerated()), id: \.element.name) { place, folder in FolderTile(folder: folder).rises(place) }
+                    }
                 }
                 Rows(title: "App") {
-                    row("Look", "paintpalette", .look, "Theme, color, icon, dock, animation")
-                    row("Privacy", "hand.raised", .privacy, "History, and who gets to know what")
                     row("Updates", "arrow.down.circle", .updates, String(localized: "Version \(Updates.mine)"))
                     row("About RustTube", "info.circle", .about, "Code and thanks")
                 }
@@ -55,6 +55,71 @@ struct YouScreen: View {
             .row(palette)
         }
         .buttonStyle(Soft(scale: 0.985))
+    }
+}
+
+/// A part of the settings, with some of what is in it.
+private struct Folder {
+    var name: String
+    var words: String
+    var place: Router.Place
+    var icons: [String]
+
+    static let all = [
+        Folder(name: "Customization", words: "Theme, colors, icon, dock", place: .look, icons: ["paintpalette.fill", "moon.fill", "app.fill", "sparkles"]),
+        Folder(name: "Watching", words: "Gestures, PiP, speed, quality", place: .watching, icons: ["play.fill", "pip.fill", "hand.tap.fill", "speedometer"]),
+        Folder(name: "SponsorBlock", words: "Skips paid parts and more", place: .sponsor, icons: ["forward.end.fill", "megaphone.fill", "bell.fill", "music.note"]),
+        Folder(name: "Shorts", words: "Tab, hiding, breaks", place: .shortsRules, icons: ["bolt.fill", "eye.slash.fill", "hourglass", "cup.and.saucer.fill"]),
+        Folder(name: "Home and search", words: "Suggestions, folders, hidden words", place: .lists, icons: ["house.fill", "magnifyingglass", "folder.fill", "clock.fill"]),
+        Folder(name: "Privacy", words: "History, and who gets to know what", place: .privacy, icons: ["hand.raised.fill", "lock.fill", "clock.arrow.circlepath", "person.fill"]),
+    ]
+}
+
+/// Looks like a folder on the home screen of an iPhone: small icons in a frame, and the name.
+private struct FolderTile: View {
+    var folder: Folder
+    @Environment(\.palette) private var palette
+    @Environment(\.folders) private var folders
+
+    var body: some View {
+        if let folders {
+            tile.matchedTransitionSource(id: folder.place, in: folders) { $0.clipShape(RoundedRectangle(cornerRadius: 28, style: .continuous)) }
+        } else {
+            tile
+        }
+    }
+
+    private var tile: some View {
+        Button {
+            Smooth.shared.keep()
+            Router.shared.show(folder.place)
+        } label: {
+            VStack(alignment: .leading, spacing: 12) {
+                LazyVGrid(columns: Array(repeating: GridItem(.fixed(28), spacing: 6), count: 2), spacing: 6) {
+                    ForEach(Array(folder.icons.enumerated()), id: \.element) { number, icon in
+                        Image(systemName: icon)
+                            .font(.system(size: 13, weight: .semibold))
+                            .foregroundStyle(palette[number == 0 ? .onPrimary : .onPrimaryContainer])
+                            .frame(width: 28, height: 28)
+                            .background(palette[number == 0 ? .primary : .primaryContainer], in: RoundedRectangle(cornerRadius: 9, style: .continuous))
+                    }
+                }
+                .frame(width: 62)
+                .padding(9)
+                .background(palette[.surfaceHighest].opacity(0.7), in: RoundedRectangle(cornerRadius: 20, style: .continuous))
+                VStack(alignment: .leading, spacing: 3) {
+                    Text(said(folder.name)).font(.title2).foregroundStyle(palette[.onSurface]).lineLimit(1).minimumScaleFactor(0.8)
+                    Text(said(folder.words)).font(.small).foregroundStyle(palette[.onSurfaceVariant]).lineLimit(2, reservesSpace: true)
+                }
+            }
+            .multilineTextAlignment(.leading)
+            .padding(16)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .paper(palette[.surfaceContainer], in: RoundedRectangle(cornerRadius: 28, style: .continuous), presses: true)
+        }
+        .buttonStyle(Soft(scale: 0.95))
+        .accessibilityElement(children: .combine)
+        .accessibilityAddTraits(.isButton)
     }
 }
 
@@ -238,6 +303,9 @@ private struct IconChoice: View {
 }
 
 struct LookPage: View {
+    @AppStorage("tapsRefresh") private var tapsRefresh = true
+    @AppStorage("hasTopButton") private var hasTopButton = true
+    @AppStorage("crabDances") private var crabDances = true
     @State private var theme = ThemeStore.shared
     @State private var router = Router.shared
     @State private var hue = 0.5
@@ -246,7 +314,7 @@ struct LookPage: View {
     @Environment(\.isGlass) private var isGlass
 
     var body: some View {
-        Page(title: "Look") {
+        Page(title: "Customization") {
             Rows(title: "Theme") {
                 segments([(.material, "Material"), (.glass, "Liquid Glass")], $theme.style)
                 if theme.style == .glass {
@@ -285,13 +353,47 @@ struct LookPage: View {
                 }
             }
             if UIApplication.shared.supportsAlternateIcons { Rows(title: "App icon") { IconChoice().row(palette) } }
+            Rows(title: "Tabs") {
+                ForEach(Router.Tab.allCases.filter { $0 != .you }, id: \.self) { tab in
+                    Toggle(isOn: Binding { router.has(tab) } set: { router.set(tab, isThere: $0) }) {
+                        Label { Text(said(tab.name)).font(.title2).foregroundStyle(palette[.onSurface]) } icon: {
+                            Image(systemName: router.has(tab) ? tab.filled : tab.icon)
+                                .foregroundStyle(palette[router.has(tab) ? .primary : .outline])
+                                .contentTransition(.symbolEffect(.replace))
+                                .frame(width: 28)
+                        }
+                    }
+                    .toggleStyle(MaterialSwitch())
+                    .row(palette)
+                }
+            }
+            Text("Turn off the tabs you don't need. You always stays, because the settings are in there.")
+                .font(.small)
+                .foregroundStyle(palette[.onSurfaceVariant])
+                .padding(.horizontal, 16)
             Rows(title: "Dock") {
                 Toggle(isOn: $router.hidesDock) { Explained(name: "Hide it while scrolling", words: "It goes away on the way down and comes back on the way up.") }
+                    .toggleStyle(MaterialSwitch())
+                    .row(palette)
+                Toggle(isOn: $tapsRefresh) { Explained(name: "Tap again for new videos", words: "A tap on the open tab goes to the top. At the top already, it loads new videos.") }
+                    .toggleStyle(MaterialSwitch())
+                    .row(palette)
+                Toggle(isOn: $hasTopButton) { Explained(name: "Button to the top", words: "Shows up far down in a list.") }
                     .toggleStyle(MaterialSwitch())
                     .row(palette)
             }
             Rows(title: "Animation") {
                 segments([(.expressive, "Expressive"), (.calm, "Calm"), (.off, "Off")], $theme.movement)
+                if !Motion.isOff {
+                    Toggle(isOn: $crabDances) {
+                        HStack(spacing: 14) {
+                            DancingCrab(size: 44)
+                            Explained(name: "Dancing crab", words: "Next to the search on Home. Tap it and it jumps.")
+                        }
+                    }
+                    .toggleStyle(MaterialSwitch())
+                    .row(palette)
+                }
             }
         }
     }
@@ -410,7 +512,7 @@ struct PrivacyPage: View {
             }
             Rows(title: "Someone else who is asked") {
                 fact("Return YouTube Dislike", "Counts the dislikes. It gets the id of each video you open, but not your name. You can turn it off under Watching.")
-                fact("SponsorBlock", "Only when you turn it on under Watching. It gets four letters of a scrambled video id, so it can't tell what you watch, and sees your internet address.")
+                fact("SponsorBlock", "Only when you turn it on under You. It gets four letters of a scrambled video id, so it can't tell what you watch, and sees your internet address.")
                 fact("GitHub", "Is asked once a day whether there is a new version. It sees your internet address, as every website does. You can turn it off under Updates.")
             }
             Rows(title: "Good to know") {
@@ -437,7 +539,6 @@ struct AboutPage: View {
             }
             Rows(title: "On GitHub") {
                 link("RustTube", "This app. Open source, GPL-3.0", "https://github.com/TrapNewz/RustTube-Mobile")
-                link("RustTube Extra", "A tweak for YouTube's own app. RustTube doesn't need it.", "https://github.com/TrapNewz/RustTube-Extra")
             }
             Rows(title: "When a video doesn't play well") {
                 Button {

@@ -119,6 +119,8 @@ struct CommentsCard: View {
         .onChange(of: room) { if room < 0 { isOpen = false } }
         // The video can be made small while they are open.
         .onChange(of: PlayerModel.shared.isOpen) { _, isBig in if !isBig { isOpen = false } }
+        // iOS shows one sheet at a time.
+        .onChange(of: PlayerModel.shared.hasPanel) { _, hasPanel in if hasPanel { isOpen = false } }
     }
 }
 

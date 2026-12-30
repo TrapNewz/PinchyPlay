@@ -53,8 +53,6 @@ For iOS 18 or newer. It is not in the App Store, so it has to be sideloaded.
 
 2. Get RustTube from it, sign and install. New versions show up there by themselves.
 
-You don't need a tweak. [RustTube Extra](https://github.com/TrapNewz/RustTube-Extra) is for YouTube's own app.
-
 **Other tools**
 
 - **AltStore or SideStore:** add the same address as a source.

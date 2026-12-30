@@ -128,6 +128,9 @@ actor YouTube {
 
     private var visitor: String?
     private var visitorRequest: Task<String?, Never>?
+    /// A code can be had alone, which is quick, or with the whole start page, as a browser gets
+    /// it. Once a quick one was refused, only the other way is used.
+    private var isQuick = true
     /// The code that YouTube's video servers were asked about, see `isWelcome`.
     private var welcome: String?
     private var pages: [String: Kept<Watch>] = [:]
@@ -275,7 +278,8 @@ actor YouTube {
     private func feed(_ ask: Ask) async throws -> Feed {
         let reply = try await send(ask)
         if ask.key == nil, visitor == nil { visitor = Core.text(rt_visitor, reply) }
-        guard let feed: Feed = Core.value(ask.key == nil ? rt_feed : rt_mine, reply) else { throw Problem.unreadable }
+        let read: Feed? = ask.key == nil ? Core.value(rt_feed, reply) : Core.value(rt_mine, reply)
+        guard let feed = read else { throw Problem.unreadable }
         if ask.key != nil { await Places.shared.hear(feed) }
         return feed
     }
@@ -338,7 +342,7 @@ actor YouTube {
     /// The video servers refuse this visitor. The same one would only be refused again, and what
     /// was asked for already belongs to it, too.
     func changeVisitor() {
-        (visitor, visitorRequest, welcome) = (nil, nil, nil)
+        (visitor, visitorRequest, welcome, isQuick) = (nil, nil, nil, false)
         players = [:]
     }
 
@@ -433,6 +437,7 @@ actor YouTube {
                 try await Task.sleep(for: .milliseconds(400))
             }
             refusals += 1
+            isQuick = false
             // Another video may have changed it already.
             if visitor == code { (visitor, visitorRequest) = (nil, nil) }
         }
@@ -449,7 +454,9 @@ actor YouTube {
     /// it starts and never with the account.
     func visitorCode() async -> String? {
         if let visitor { return visitor }
-        let request = visitorRequest ?? Task {
+        let request = visitorRequest ?? Task { [isQuick] in
+            // A few hundred bytes. The whole start page also has one, if this ever goes away.
+            if isQuick, let reply = try? await send(Ask(ask: "visitor")), let code = Core.text(rt_visitor, reply) { return code }
             guard let reply = try? await send(Ask(ask: "browse", id: "FEwhat_to_watch")) else { return nil }
             return Core.text(rt_visitor, reply)
         }
@@ -491,6 +498,18 @@ actor YouTube {
 
     func subscribe(to channel: String, _ on: Bool, key: String) async throws {
         _ = try await send(Ask(ask: "subscribe", channel: channel, on: on, key: key))
+    }
+
+    /// The playlists of the account, and whether the video is in them.
+    func saves(of video: String, key: String) async throws -> [Save] {
+        let reply = try await send(Ask(ask: "saves", video: video, key: key))
+        guard let all: [Save] = Core.value(rt_saves, reply) else { throw Problem.unreadable }
+        return all
+    }
+
+    func save(_ video: String, in playlist: String, _ on: Bool, key: String) async throws {
+        let reply = try await send(Ask(ask: "save", id: playlist, video: video, on: on, key: key))
+        guard Core.value(rt_saved, reply) == true else { throw Problem.youtube("YouTube didn't change the playlist.") }
     }
 
     /// Asked for without the account, like the page of the video.

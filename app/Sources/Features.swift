@@ -147,21 +147,24 @@ final class Features {
 /// Everything about lists: what is in them and what stays out.
 struct ListsPage: View {
     @State private var features = Features.shared
-    @State private var router = Router.shared
     @State private var word = ""
-    @AppStorage("hidesShorts") private var hidesShorts = false
+    @AppStorage("suggests") private var suggests = true
+    @AppStorage("keepsSearches") private var keepsSearches = true
+    @AppStorage("searches") private var searches = ""
     @Environment(\.palette) private var palette
     @Environment(\.isGlass) private var isGlass
 
     var body: some View {
-        Page(title: "Lists and Shorts") {
+        Page(title: "Home and search") {
             Rows(title: "Find something to watch") {
                 toggle("I have 20 minutes", "The clock on Home makes a mix that fits your time, and then stops.", features.toggle(.time))
                 toggle("Folders for subscriptions", "Sort channels under Subscriptions. Each folder has its own new videos.", features.toggle(.folders))
             }
-            Rows(title: "Shorts") {
-                toggle("Shorts tab", "Adds Shorts to the dock, to swipe through one after the other.", $router.hasShorts)
-                toggle("Hide Shorts", "Leaves them out of every list.", $hidesShorts)
+            Rows(title: "Search") {
+                Toggle(isOn: $suggests) { Explained(name: "Suggestions while you search", words: "YouTube gets the letters while you type, without your name, and says what fits.") }
+                    .toggleStyle(MaterialSwitch()).row(palette)
+                Toggle(isOn: $keepsSearches) { Explained(name: "Remember searches", words: "The last 12, on this iPhone only. Turning it off forgets them.") }
+                    .toggleStyle(MaterialSwitch()).row(palette)
             }
             Rows(title: "Hidden words") {
                 toggle("Hide videos by their title", "On Home, under Subscriptions and below videos. Searching still finds them.", features.toggle(.words))
@@ -198,6 +201,7 @@ struct ListsPage: View {
                 }
             }
         }
+        .onChange(of: keepsSearches) { if !keepsSearches { searches = "" } }
         .animation(Motion.spatial, value: features.words)
         .animation(Motion.spatial, value: features.secrets)
     }
@@ -266,4 +270,39 @@ struct HabitsPage: View {
 
 func languageName(_ code: String) -> String {
     Locale.current.localizedString(forLanguageCode: code)?.localizedCapitalized ?? code
+}
+
+struct ShortsPage: View {
+    @State private var router = Router.shared
+    @State private var rest = ShortsBreak.shared
+    @State private var watching = Watching.shared
+    @AppStorage("hidesShorts") private var hidesShorts = false
+    @Environment(\.palette) private var palette
+
+    var body: some View {
+        Page(title: "Shorts") {
+            Rows(title: nil) {
+                toggle("Shorts tab", "Adds Shorts to the dock, to swipe through one after the other.", Binding { router.has(.shorts) } set: { router.set(.shorts, isThere: $0) })
+                toggle("Hide Shorts", "Leaves them out of every list.", $hidesShorts)
+                toggle("Double tap to like", "Anywhere on a Short. Needs your account.", $watching.likesShortsByTap)
+            }
+            Rows(title: "Break from Shorts") {
+                toggle("Remind me to take a break", "Asks after some Shorts if you want to go on. Turned off, you can swipe as long as you like.", $rest.isOn.animation(Motion.spatial))
+                if rest.isOn {
+                    ChoiceRow(name: "Ask me after", value: $rest.after, all: [10, 20, 30, 50, 100]) { String(localized: "\($0) Shorts") }
+                    ChoiceRow(name: "How long a break is", value: $rest.minutes, all: [1, 5, 10, 15, 30, 60], words: BreakCover.name)
+                }
+            }
+            if rest.isOn {
+                Text("After that many swipes RustTube asks if you want to go on. If you take the break, the app is covered until it is over.")
+                    .font(.small)
+                    .foregroundStyle(palette[.onSurfaceVariant])
+                    .padding(.horizontal, 16)
+            }
+        }
+    }
+
+    private func toggle(_ name: String, _ words: String, _ isOn: Binding<Bool>) -> some View {
+        Toggle(isOn: isOn) { Explained(name: name, words: words) }.toggleStyle(MaterialSwitch()).row(palette)
+    }
 }

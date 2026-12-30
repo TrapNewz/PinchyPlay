@@ -31,10 +31,17 @@ jobs:
 
   app:
     name: iPhone app
-    runs-on: macos-latest
+    # Only apps made with Xcode 27.1 or newer fill the screen of an open iPhone Duo.
+    runs-on: xcode-27
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@v5
+
+      - name: Take the newest finished Xcode
+        run: |
+          newest=$(for app in /Applications/Xcode_*.app; do realpath "$app"; done | sort -u | grep -viE 'beta|candidate' | sort -V | tail -1)
+          sudo xcode-select -s "$newest"
+          xcodebuild -version
 
       - name: Build the core for iPhone and simulator
         run: |
@@ -63,26 +70,20 @@ jobs:
           path: build/RustTube-simulator.tar.gz
           archive: false
 
-      # The same app with the tweak RustTube Extra in it, for trying both together
-      - uses: actions/checkout@v5
-        with:
-          repository: TrapNewz/RustTube-Extra
-          path: build/extra
-
-      - name: Pack the simulator app with the tweak
+      # The same app for trying what can go wrong
+      - name: Pack the simulator app that breaks
         run: |
-          mkdir -p build/with-extra
-          cp -R build/sim/Build/Products/Debug-iphonesimulator/RustTube.app build/with-extra/
-          build/extra/Scripts/build-for-simulator.sh build/with-extra/RustTube.app/RustTubeExtra.dylib
+          mkdir -p build/breaks
+          cp -R build/sim/Build/Products/Debug-iphonesimulator/RustTube.app build/breaks/
           # Calls itself older than what is public, so that the popup for updates can be tried
-          plutil -replace CFBundleShortVersionString -string 0.3.0 build/with-extra/RustTube.app/Info.plist
+          plutil -replace CFBundleShortVersionString -string 0.3.0 build/breaks/RustTube.app/Info.plist
           # The server refuses the first two loads in the middle, see `spoiled` in Opened.swift
-          plutil -insert TryBreaks -integer 2 build/with-extra/RustTube.app/Info.plist
-          tar -czf build/RustTube-with-extra-simulator.tar.gz -C build/with-extra RustTube.app
+          plutil -insert TryBreaks -integer 2 build/breaks/RustTube.app/Info.plist
+          tar -czf build/RustTube-breaks-simulator.tar.gz -C build/breaks RustTube.app
 
       - uses: actions/upload-artifact@v7
         with:
-          path: build/RustTube-with-extra-simulator.tar.gz
+          path: build/RustTube-breaks-simulator.tar.gz
           archive: false
 
       - name: Build the IPA
@@ -103,13 +104,40 @@ jobs:
           path: build/RustTube.ipa
           archive: false
 
+  # Each on a Mac of its own, or they would take half an hour one after the other.
+  pictures:
+    name: Pictures (${{ matrix.device }})
+    needs: app
+    runs-on: xcode-27
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        device: [phone, pad, duo]
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Take the newest finished Xcode
+        run: |
+          newest=$(for app in /Applications/Xcode_*.app; do realpath "$app"; done | sort -u | grep -viE 'beta|candidate' | sort -V | tail -1)
+          sudo xcode-select -s "$newest"
+          xcodebuild -version
+
+      - uses: actions/download-artifact@v8
+        with:
+          name: RustTube-simulator.tar.gz
+          path: build/app
+
       - name: Take pictures
-        run: ./tools/pictures.sh build/sim/Build/Products/Debug-iphonesimulator/RustTube.app build/pictures
+        run: |
+          file=$(find build/app -name RustTube-simulator.tar.gz -type f | head -1)
+          if [ -n "$file" ]; then tar -xzf "$file" -C build/app; fi
+          ./tools/pictures.sh "$(find build/app -name RustTube.app -type d | head -1)" build/pictures ${{ matrix.device }}
 
       - uses: actions/upload-artifact@v7
         if: always()
         with:
-          name: pictures
+          name: pictures-${{ matrix.device }}
           path: build/pictures
           if-no-files-found: ignore
 
@@ -117,10 +145,10 @@ jobs:
   # repository see. A real release is made by hand from it.
   handout:
     name: Test files
-    needs: app
+    needs: [app, pictures]
     # Also when the pictures failed, but not when someone stopped the build or there was no
     # free Mac for it.
-    if: ${{ !cancelled() && needs.app.result != 'cancelled' && github.event.pull_request.head.repo.fork != true }}
+    if: ${{ !cancelled() && needs.app.result == 'success' && github.event.pull_request.head.repo.fork != true }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
@@ -133,4 +161,4 @@ jobs:
       - uses: actions/download-artifact@v8
         with:
           path: files
-      - run: ./tools/handout.sh files RustTube.ipa RustTube-simulator.tar.gz RustTube-with-extra-simulator.tar.gz pictures
+      - run: ./tools/handout.sh files RustTube.ipa RustTube-simulator.tar.gz RustTube-breaks-simulator.tar.gz pictures-phone pictures-pad pictures-duo

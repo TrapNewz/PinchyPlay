@@ -31,6 +31,8 @@ final class PlayerModel: NSObject {
     private(set) var isLive = false
     /// The large player is open, not the small one at the bottom.
     var isOpen = false
+    /// Quality, speed and the rest are on the screen.
+    var hasPanel = false
     /// On a large screen the video only fills it when someone wants that.
     var fillsScreen = false
 
@@ -72,6 +74,8 @@ final class PlayerModel: NSObject {
     var queue: [Item] = []
     var loops = false
     private(set) var sleep = Sleep.never
+    /// When the sleep timer stops the video.
+    private(set) var sleepsAt: Date?
     /// The next video and when it starts.
     private(set) var upNext: Item?
     private(set) var isHeld = false
@@ -143,13 +147,21 @@ final class PlayerModel: NSObject {
         var last = Date()
     }
 
+    /// For as long as the app runs, not only for one video.
+    @ObservationIgnored private var outside: Set<AnyCancellable> = []
+
     private override init() {
         super.init()
         surface.playerLayer.player = player
+        surface.resized = { [weak self] in self?.fitToScreen() }
         player.allowsExternalPlayback = true
         // Left to itself it would take the language of the phone, and so a dub.
         player.appliesMediaSelectionCriteriaAutomatically = false
         player.audiovisualBackgroundPlaybackPolicy = .continuesIfPossible
+        // A television shows more than the phone.
+        player.publisher(for: \.isExternalPlaybackActive).removeDuplicates().receive(on: DispatchQueue.main).sink { [weak self] _ in
+            self?.fitToScreen()
+        }.store(in: &outside)
         watch()
         listenToLockScreen()
     }
@@ -494,6 +506,7 @@ final class PlayerModel: NSObject {
             let side = loadedVideo?.player.video.filter { $0.size <= limit }.map { max($0.width, $0.height) }.max() ?? limit * 16 / 9
             next.preferredMaximumResolution = CGSize(width: side, height: side)
         }
+        fitToScreen(next)
         watch(next)
         try? AVAudioSession.sharedInstance().setCategory(.playback, mode: .moviePlayback)
         try? AVAudioSession.sharedInstance().setActive(true)
@@ -518,6 +531,41 @@ final class PlayerModel: NSObject {
         if isLive, let pausedAt, -pausedAt.timeIntervalSinceNow > 30, player.currentItem?.status == .readyToPlay { player.seek(to: .positiveInfinity) }
         pausedAt = nil
         if patiently { player.play() } else { player.playImmediately(atRate: isHeld ? heldSpeed : speed) }
+    }
+
+    /// Nobody can see more pixels than the screen has, and a 4K picture in a small video costs
+    /// four times the data for nothing. Only for "Automatic": what someone chose is what they get.
+    func fitToScreen(_ next: AVPlayerItem? = nil) {
+        guard let item = next ?? player.currentItem else { return }
+        let isUnseen = surface.playerLayer.player == nil && !PiP.shared.isActive
+        // Loaded ahead, in seconds. Whoever leaves a video leaves that behind.
+        let ahead: Double = !Watching.shared.fitsScreen ? 0 : isUnseen ? 40 : Watching.shared.isMobile ? 30 : 60
+        if item.preferredForwardBufferDuration != ahead { item.preferredForwardBufferDuration = ahead }
+        guard limit == nil else { return }
+        var side = 0
+        let streams = loadedVideo?.player.video ?? []
+        if Watching.shared.fitsScreen, !player.isExternalPlaybackActive, !streams.isEmpty {
+            let sides = streams.map { max($0.width, $0.height) }.sorted()
+            if isUnseen {
+                side = sides.last { $0 <= 860 } ?? sides[0]
+            } else {
+                // The small player and PiP count as the video in the page: it can be opened at any
+                // moment, and must be sharp then.
+                let screen = Turning.screen
+                let small = min(screen.bounds.width, screen.bounds.height)
+                let box = surface.bounds.size
+                // The black strips beside it are no picture.
+                let shape = streams.map { Double($0.width) / Double(max($0.height, 1)) }.first ?? 16 / 9
+                let wide = min(box.width, box.height * shape)
+                let shown = max(wide, wide / max(shape, 0.1), small) * screen.scale
+                // A tenth less is still not to be seen.
+                side = sides.first { Double($0) >= shown * 0.9 } ?? sides[sides.count - 1]
+            }
+        }
+        let most = CGSize(width: side, height: side)
+        guard item.preferredMaximumResolution != most else { return }
+        note("loads at most \(side) wide")
+        item.preferredMaximumResolution = most
     }
 
     // MARK: Controls
@@ -688,17 +736,22 @@ final class PlayerModel: NSObject {
             keepPlace(isLeaving: true)
             // iOS stops a video nobody can see. Without a picture it is only
             // sound, and that goes on. PiP still shows it.
-            guard PiP.shared.keepsPicture else { return surface.playerLayer.player = nil }
+            guard PiP.shared.keepsPicture else {
+                surface.playerLayer.player = nil
+                return fitToScreen()
+            }
             // It doesn't always open, for example when the phone is locked.
             Task {
                 try? await Task.sleep(for: .seconds(1.5))
                 guard UIApplication.shared.applicationState == .background, !PiP.shared.isActive else { return }
                 self.surface.playerLayer.player = nil
+                self.fitToScreen()
             }
         }.store(in: &watching)
         center.publisher(for: UIApplication.willEnterForegroundNotification).sink { [weak self] _ in
             guard let self else { return }
             surface.playerLayer.player = player
+            fitToScreen()
             Turning.follow(item != nil && isOpen)
             Places.shared.askYouTube()
         }.store(in: &watching)
@@ -759,13 +812,14 @@ final class PlayerModel: NSObject {
                 self?.goOn(after: message.userInfo?[AVPlayerItemFailedToPlayToEndTimeErrorKey] as? Error)
             }
             .store(in: &watchingItem)
-        NotificationCenter.default.publisher(for: AVPlayerItem.newErrorLogEntryNotification, object: new)
-            .receive(on: DispatchQueue.main)
-            .sink { [weak self] _ in
+        for sign in Recovery.signs {
+            NotificationCenter.default.publisher(for: sign, object: new).receive(on: DispatchQueue.main).sink { [weak self] _ in
+                guard let self, player.currentItem === new, !isLive, Recovery.isRefused(new) else { return }
                 // Known long before the loaded part has been played.
-                if self?.isLive == false, new.errorLog()?.events.last?.errorComment?.contains("HTTP 40") == true { self?.renew() }
-            }
-            .store(in: &watchingItem)
+                renew()
+                if wasReady, player.timeControlStatus == .waitingToPlayAtSpecifiedRate || sign == AVPlayerItem.playbackStalledNotification { takeOver(new) }
+            }.store(in: &watchingItem)
+        }
         #if DEBUG
         for name in [AVPlayerItem.newErrorLogEntryNotification, AVPlayerItem.newAccessLogEntryNotification, AVPlayerItem.playbackStalledNotification] {
             NotificationCenter.default.publisher(for: name, object: new).receive(on: DispatchQueue.main).sink { [weak self] _ in
@@ -780,10 +834,19 @@ final class PlayerModel: NSObject {
         #endif
     }
 
+    /// Nothing is left to play, and the next part was refused. Before Apple's player goes back.
+    private func takeOver(_ dry: AVPlayerItem) {
+        let now = dry.currentTime().seconds
+        if startAt == nil, !isJumping, now.isFinite { seconds = max(seconds, now) }
+        note("ran dry after a refusal, at \(seconds)")
+        player.pause()
+        goOn(after: nil)
+    }
+
     /// The server refused something. New addresses are asked for at once, while there is still
     /// something to play.
     private func renew() {
-        guard let id = item?.id, problem == nil, repairing == nil, renewing.map({ -$0.since.timeIntervalSinceNow > 15 }) ?? true else { return }
+        guard let id = item?.id, problem == nil, repairing == nil, renewing.map({ -$0.since.timeIntervalSinceNow > Recovery.patience }) ?? true else { return }
         note("was refused, asks for new addresses")
         renewing = (fresh(id, asSomeoneElse: true), Date())
     }
@@ -824,7 +887,7 @@ final class PlayerModel: NSObject {
         isWaiting = true
         let hasNewVisitor = renewing != nil
         // Old ones may be refused by now.
-        let ready = renewing.flatMap { -$0.since.timeIntervalSinceNow < 15 ? $0.task : nil }
+        let ready = renewing.flatMap { -$0.since.timeIntervalSinceNow < Recovery.patience ? $0.task : nil }
         renewing = nil
         let failed = player.currentItem
         repairing?.cancel()
@@ -881,7 +944,7 @@ final class PlayerModel: NSObject {
     /// itself, and has no titles and no addresses.
     @ObservationIgnored private(set) var diary: [String] = []
 
-    private func note(_ words: @autoclosure () -> String) {
+    func note(_ words: @autoclosure () -> String) {
         let line = "+\(Int(Date().timeIntervalSince(opened) * 1000)) ms: \(words())"
         diary = diary.suffix(299) + [line.replacing(#/(https?|rusttube)://[^\s"'>,]+/#, with: "(address)")]
         #if DEBUG
@@ -971,7 +1034,9 @@ final class PlayerModel: NSObject {
     func set(_ sleep: Sleep) {
         self.sleep = sleep
         sleeping?.cancel()
+        sleepsAt = nil
         guard case .minutes(let minutes) = sleep else { return }
+        sleepsAt = Date().addingTimeInterval(Double(minutes) * 60)
         sleeping = Task {
             try? await Task.sleep(for: .seconds(minutes * 60))
             // Gets quieter first, so that the silence doesn't wake anyone.
@@ -982,6 +1047,7 @@ final class PlayerModel: NSObject {
             if !Task.isCancelled {
                 pause()
                 self.sleep = .never
+                sleepsAt = nil
             }
             player.volume = 1
         }
@@ -1037,6 +1103,18 @@ final class PlayerModel: NSObject {
     var captionChoices: [Caption] {
         let near = Set((Locale.preferredLanguages + [language, Features.shared.second]).map(main).filter { !$0.isEmpty })
         return captions.filter { near.contains(main($0.language)) } + captions.filter { !near.contains(main($0.language)) }
+    }
+
+    /// What is on the screen right now, like 1080. With "Automatic" that changes with the internet.
+    var shownHeight: Int? {
+        guard let size = player.currentItem?.presentationSize, size.height > 0 else { return nil }
+        return heights.min { abs($0 - Int(min(size.width, size.height))) < abs($1 - Int(min(size.width, size.height))) }
+    }
+
+    /// How much data a minute takes in megabytes, with the sound, and how many pictures a second has.
+    func cost(of height: Int) -> (megabytes: Int, fps: Int)? {
+        guard let video = loadedVideo?.player, let stream = video.video.first(where: { $0.size == height }) else { return nil }
+        return (max((stream.bitrate + (video.audio?.bitrate ?? 0)) * 60 / 8_000_000, 1), stream.fps)
     }
 
     /// Everything that is said, for searching and the recap.
