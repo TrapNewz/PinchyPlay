@@ -356,8 +356,6 @@ private struct MovesDock: ViewModifier {
     @State private var going: Task<Void, Never>?
     /// Far enough down that a button helps.
     @State private var isFar = false
-    /// Where someone was before they went to the top.
-    @State private var left: Double?
     @State private var isRefreshing = false
     @AppStorage("tapsRefresh") private var tapsRefresh = true
     @AppStorage("hasTopButton") private var hasTopButton = true
@@ -395,8 +393,6 @@ private struct MovesDock: ViewModifier {
             let isFar = new.now > Self.far
             if isFar != self.isFar { withAnimation(Motion.spatial) { self.isFar = isFar } }
             // Scrolled on, or another list is there now.
-            // An empty one is short. The height of a full one is only a guess up here.
-            if left != nil, going == nil, isFar || new.end < 200 { left = nil }
             // A list that grows is no scrolling, but another one can start at the top again.
             if new.now < 40 { router.showDock() } else if old.end == new.end { Router.shared.scrolled(from: old.now, to: new.now, end: new.end) }
         }
@@ -412,24 +408,15 @@ private struct MovesDock: ViewModifier {
         }
         .overlay(alignment: .bottomTrailing) {
             // It comes and goes with the dock, so it is never in the way while reading on.
-            if hasTopButton, !router.isDockHidden, isFar || left != nil {
-                let isBack = left != nil
-                Button { if isBack { goBack() } else { toTop() } } label: {
-                    Image(systemName: isBack ? "arrow.down" : "arrow.up").contentTransition(.symbolEffect(.replace))
-                }
+            if hasTopButton, !router.isDockHidden, isFar {
+                Button(action: toTop) { Image(systemName: "arrow.up") }
                 .buttonStyle(MaterialButton(look: .filled, height: 48, icon: true))
                 .shadow(color: .black.opacity(0.22), radius: 10, y: 4)
-                .accessibilityLabel(isBack ? "Back to where you were" : "To the top")
+                .accessibilityLabel("To the top")
                 .padding(.trailing, 16)
                 .padding(.bottom, bottomRoom + 4)
                 .transition(.scale(scale: 0.4).combined(with: .opacity))
             }
-        }
-        // Whoever wanted to go back has done it by then.
-        .task(id: left) {
-            guard left != nil else { return }
-            try? await Task.sleep(for: .seconds(8))
-            if !Task.isCancelled { withAnimation(Motion.spatial) { left = nil } }
         }
     }
 
@@ -440,7 +427,7 @@ private struct MovesDock: ViewModifier {
         guard spot.now < 40 else { return toTop() }
         guard tapsRefresh, let refresh, !isRefreshing, -spot.arrived.timeIntervalSinceNow > 0.8, -router.opened.timeIntervalSinceNow > 0.8 else { return }
         Smooth.shared.keep()
-        withAnimation(Motion.spatial) { (isRefreshing, left) = (true, nil) }
+        withAnimation(Motion.spatial) { isRefreshing = true }
         Task {
             await refresh()
             withAnimation(Motion.spatial) { isRefreshing = false }
@@ -468,26 +455,6 @@ private struct MovesDock: ViewModifier {
             guard !Task.isCancelled else { return }
             if spot.now > 1 { position.scrollTo(y: 0) }
             spot.arrived = Date()
-            withAnimation(Motion.spatial) { left = from > Self.far ? from : nil }
-            going = nil
-        }
-    }
-
-    private func goBack() {
-        guard let place = left else { return }
-        Smooth.shared.keep()
-        withAnimation(Motion.spatial) { left = nil }
-        going = Task {
-            // The cards on the way are built while it gets there, and the list grows with them.
-            for _ in 0..<12 where !Task.isCancelled && spot.now < place - 20 {
-                let before = spot.now
-                position.scrollTo(y: place)
-                try? await Task.sleep(for: .milliseconds(40))
-                // As far as it goes
-                if abs(spot.now - before) < 1 { position.scrollTo(edge: .bottom); try? await Task.sleep(for: .milliseconds(40)) }
-            }
-            guard !Task.isCancelled else { return }
-            if spot.now > place + 20 { position.scrollTo(y: place) }
             going = nil
         }
     }

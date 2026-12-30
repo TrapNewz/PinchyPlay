@@ -17,7 +17,7 @@ The button "Publish" on GitHub shows the part of the current version.
 - Shorts no longer lag, load again and go back: one that breaks off goes on at the exact same picture, like videos do since 0.3.6
 - Tapping the open tab always goes to the top now. In long lists it often stopped halfway
 - Tap it once more at the top and new videos load
-- A button to the top far down in a list, which then brings you back to where you were
+- A button to the top, far down in a list
 - Hide the tabs you don't need, under Customization
 - The crab next to the search dances. Tap it! If you want it calm: Customization, Dancing crab
 - Every new button and gesture has a switch in the settings

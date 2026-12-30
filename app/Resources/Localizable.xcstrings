@@ -9592,29 +9592,6 @@
         }
       }
     },
-    "Shows up far down in a list. At the top it brings you back to where you were.": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Shows up far down in a list. At the top it brings you back to where you were."
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Apparaît loin dans une liste. En haut, il te ramène là où tu étais."
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "在列表较下方时出现。回到顶部后，它可带你返回原来的位置。"
-          }
-        }
-      }
-    },
     "To the top": {
       "extractionState": "manual",
       "localizations": {
@@ -9634,29 +9611,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "回到顶部"
-          }
-        }
-      }
-    },
-    "Back to where you were": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Back to where you were"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Revenir où tu étais"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "返回原来的位置"
           }
         }
       }
@@ -9933,6 +9887,29 @@
           "stringUnit": {
             "state": "translated",
             "value": "随网络自动调整，当前 %@p"
+          }
+        }
+      }
+    },
+    "Shows up far down in a list.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Shows up far down in a list."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Apparaît loin dans une liste."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "在列表较下方时出现。"
           }
         }
       }

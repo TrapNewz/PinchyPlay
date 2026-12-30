@@ -378,7 +378,7 @@ struct LookPage: View {
                 Toggle(isOn: $tapsRefresh) { Explained(name: "Tap again for new videos", words: "A tap on the open tab goes to the top. At the top already, it loads new videos.") }
                     .toggleStyle(MaterialSwitch())
                     .row(palette)
-                Toggle(isOn: $hasTopButton) { Explained(name: "Button to the top", words: "Shows up far down in a list. At the top it brings you back to where you were.") }
+                Toggle(isOn: $hasTopButton) { Explained(name: "Button to the top", words: "Shows up far down in a list.") }
                     .toggleStyle(MaterialSwitch())
                     .row(palette)
             }
