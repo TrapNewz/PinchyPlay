@@ -934,7 +934,7 @@ final class PlayerModel: NSObject {
     /// itself, and has no titles and no addresses.
     @ObservationIgnored private(set) var diary: [String] = []
 
-    private func note(_ words: @autoclosure () -> String) {
+    func note(_ words: @autoclosure () -> String) {
         let line = "+\(Int(Date().timeIntervalSince(opened) * 1000)) ms: \(words())"
         diary = diary.suffix(299) + [line.replacing(#/(https?|rusttube)://[^\s"'>,]+/#, with: "(address)")]
         #if DEBUG

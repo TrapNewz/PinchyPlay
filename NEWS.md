@@ -14,6 +14,7 @@ The button "Publish" on GitHub shows the part of the current version.
 - Speeds up to 5×. Above 2× only a few pictures a second are shown, the sound stays whole
 - A break from Shorts, if you want one: after as many as you choose the app asks whether to go on, and a break covers the app for some minutes. Under Shorts
 - The settings are sorted into folders that open out of their tile, with new switches for search suggestions and remembered searches
+- Shorts no longer lag, load again and go back: one that breaks off goes on at the exact same picture, like videos do since 0.3.6
 - Tapping the open tab always goes to the top now. In long lists it often stopped halfway
 - Tap it once more at the top and new videos load
 - A button to the top far down in a list, which then brings you back to where you were

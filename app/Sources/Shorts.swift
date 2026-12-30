@@ -38,8 +38,16 @@ final class ShortsModel {
     @ObservationIgnored private var round = 0
     @ObservationIgnored private var watching: Set<AnyCancellable> = []
     @ObservationIgnored private var failing: Set<AnyCancellable> = []
-    /// The short that was brought back once already.
-    @ObservationIgnored private var repaired: String?
+    /// How often this one broke off already, and the work to bring it back.
+    @ObservationIgnored private var recovery = Recovery()
+    @ObservationIgnored private var repairing: Task<Void, Never>?
+    /// New addresses, asked for as soon as the server refuses the old ones. What is loaded
+    /// already plays on meanwhile.
+    @ObservationIgnored private var renewing: (task: Task<Loaded, Error>, since: Date)?
+    /// Where it really was, also after it failed.
+    @ObservationIgnored private var seconds = 0.0
+    /// The last picture of a short that broke off, until it goes on.
+    private(set) var still: CGImage?
     var isSounding: Bool { player.timeControlStatus != .paused }
 
     private init() {
@@ -50,16 +58,21 @@ final class ShortsModel {
             guard let self, isReady != hasPicture else { return }
             if isReady { fit() }
             withAnimation(Motion.effect) { self.hasPicture = isReady }
+            if isReady { still = nil }
         }.store(in: &watching)
         NotificationCenter.default.publisher(for: AVPlayerItem.didPlayToEndTimeNotification).receive(on: RunLoop.main).sink { [weak self] message in
             // Again from the start, as people know it from Shorts.
             guard let self, message.object as? AVPlayerItem === player.currentItem, player.currentItem != nil else { return }
-            player.seek(to: .zero)
+            seconds = 0
+            player.seek(to: .zero, toleranceBefore: .zero, toleranceAfter: .zero)
             if isActive, !isPaused { player.play() }
         }.store(in: &watching)
         player.addPeriodicTimeObserver(forInterval: CMTime(value: 1, timescale: 4), queue: .main) { [weak self] time in
             MainActor.assumeIsolated {
-                guard let self, let length = self.player.currentItem?.duration.seconds, length.isFinite, length > 0 else { return }
+                guard let self, let item = self.player.currentItem, item.status == .readyToPlay else { return }
+                if time.seconds > 0 { self.seconds = time.seconds }
+                let length = item.duration.seconds
+                guard length.isFinite, length > 0 else { return }
                 self.share = min(time.seconds / length, 1)
             }
         }
@@ -154,7 +167,7 @@ final class ShortsModel {
         withAnimation(Motion.effect) { standings[id] = Standing(subscribed: mine?.subscribed ?? found.subscribed, opinion: mine?.opinion ?? found.opinion) }
     }
 
-    private func start(_ loaded: Loaded, at place: CMTime = .zero) {
+    private func start(_ loaded: Loaded, at place: Double = 0) {
         guard let new = Opened(loaded) else {
             itemProblem = "This short can't be played right now."
             return
@@ -163,35 +176,71 @@ final class ShortsModel {
         // A failed one has no time that goes on, so nobody else would notice.
         failing = []
         new.item.publisher(for: \.status).receive(on: DispatchQueue.main).sink { [weak self] status in
-            if status == .failed { self?.repair(new.item) }
+            if status == .failed { self?.repair(new.item, after: new.item.error) }
         }.store(in: &failing)
+        NotificationCenter.default.publisher(for: AVPlayerItem.newErrorLogEntryNotification, object: new.item)
+            .receive(on: DispatchQueue.main).sink { [weak self] _ in
+                if new.item.errorLog()?.events.last?.errorComment?.contains("HTTP 40") == true { self?.renew(new.item) }
+            }.store(in: &failing)
         NotificationCenter.default.publisher(for: AVPlayerItem.failedToPlayToEndTimeNotification, object: new.item)
-            .receive(on: DispatchQueue.main).sink { [weak self] _ in self?.repair(new.item) }.store(in: &failing)
-        if place.isNumeric, place.seconds > 1 { new.item.seek(to: place, completionHandler: nil) }
+            .receive(on: DispatchQueue.main).sink { [weak self] message in
+                self?.repair(new.item, after: message.userInfo?[AVPlayerItemFailedToPlayToEndTimeErrorKey] as? Error)
+            }.store(in: &failing)
+        // To the exact picture. Left to itself iOS takes one it can start with more easily, and
+        // that is some seconds earlier.
+        if place > 0.1 { new.item.seek(to: CMTime(seconds: place, preferredTimescale: 600), toleranceBefore: .zero, toleranceAfter: .zero, completionHandler: nil) }
         player.replaceCurrentItem(with: new.item)
         if asking == nil { askAccount() }
         if isActive { go() }
     }
 
-    /// The server refused it in the middle. Once it is worth asking again, as another visitor.
-    private func repair(_ broken: AVPlayerItem) {
-        guard player.currentItem === broken, let id = item?.id else { return }
+    private func fresh(_ id: String, asSomeoneElse: Bool) -> Task<Loaded, Error> {
+        Task {
+            if asSomeoneElse { await YouTube.shared.changeVisitor() } else { await YouTube.shared.forget(id) }
+            return try await YouTube.shared.player(id)
+        }
+    }
+
+    private func renew(_ broken: AVPlayerItem) {
+        guard player.currentItem === broken, let id = item?.id, repairing == nil, renewing == nil else { return }
+        PlayerModel.shared.note("short was refused, asks for new addresses")
+        renewing = (fresh(id, asSomeoneElse: true), Date())
+    }
+
+    /// It broke off in the middle. It goes on at the same picture, with new addresses.
+    private func repair(_ broken: AVPlayerItem, after error: Error?) {
+        guard player.currentItem === broken, repairing == nil, let id = item?.id else { return }
+        // One failure can be told twice.
         failing = []
-        guard repaired != id else {
-            itemProblem = "This short can't be played right now."
+        let isOffline = Problem.isOffline(error)
+        let ready = renewing.flatMap { -$0.since.timeIntervalSinceNow < 30 ? $0.task : nil }
+        renewing = nil
+        let now = broken.currentTime().seconds
+        let place = now.isFinite && now > 0 ? now : seconds
+        PlayerModel.shared.note("short broke off at \(place)")
+        guard recovery.next(isOffline: isOffline) == .again else {
+            itemProblem = isOffline ? Problem.offline.localizedDescription : "This short can't be played right now."
             return
         }
-        repaired = id
-        let place = player.currentTime()
-        opening?.cancel()
-        opening = Task {
-            await YouTube.shared.changeVisitor()
-            do {
-                let loaded = try await YouTube.shared.player(id)
+        still = opened?.still() ?? still
+        repairing = Task {
+            for turn in 0..<4 {
+                if isOffline || turn > 0 { try? await Task.sleep(for: .seconds(turn == 0 ? 1 : 2.5)) }
+                guard !Task.isCancelled else { return }
+                let answer = await ((turn == 0 ? ready : nil) ?? fresh(id, asSomeoneElse: !isOffline)).result
                 guard !Task.isCancelled, item?.id == id else { return }
-                start(loaded, at: place)
-            } catch {
-                if !Task.isCancelled, item?.id == id { itemProblem = error.localizedDescription }
+                switch answer {
+                case .success(let loaded):
+                    repairing = nil
+                    PlayerModel.shared.note("short goes on at \(place)")
+                    start(loaded, at: place)
+                    return
+                case .failure(let error):
+                    if Problem.isGone(error) || turn == 0, turn < 3 { continue }
+                    repairing = nil
+                    itemProblem = error.localizedDescription
+                    return
+                }
             }
         }
     }
@@ -248,7 +297,7 @@ final class ShortsModel {
             await YouTube.shared.changeVisitor()
             guard item?.id == id else { return }
             leave()
-            (item, repaired) = (nil, nil)
+            item = nil
             open(id)
         }
     }
@@ -256,6 +305,9 @@ final class ShortsModel {
     private func leave() {
         report()
         opening?.cancel()
+        repairing?.cancel()
+        (repairing, renewing, recovery, seconds, still) = (nil, nil, Recovery(), 0, nil)
+        failing = []
         player.replaceCurrentItem(with: nil)
         (opened, asking, itemProblem, share, hasPicture) = (nil, nil, nil, 0, false)
     }
@@ -487,7 +539,14 @@ private struct ShortPage: View {
         ZStack {
             Color.black
             Group {
-                if !(isCurrent && model.hasPicture) { Picture(address: item.thumbnail, width: width * 2) }
+                if isCurrent, !model.hasPicture, let still = model.still {
+                    // Not the preview again: that would look as if it started anew.
+                    Image(decorative: still, scale: 1).resizable()
+                        .aspectRatio(contentMode: model.surface.playerLayer.videoGravity == .resizeAspectFill ? .fill : .fit)
+                        .frame(maxWidth: .infinity, maxHeight: .infinity)
+                } else if !(isCurrent && model.hasPicture) {
+                    Picture(address: item.thumbnail, width: width * 2)
+                }
                 if isCurrent { ShortPicture() }
             }
             .clipShape(UnevenRoundedRectangle(bottomLeadingRadius: 28, bottomTrailingRadius: 28, style: .continuous))
