@@ -42,16 +42,18 @@ struct WatchScreen: View {
             if openness > 0 {
                 // In full screen it stays, out of sight and as if upright, so that it keeps its place.
                 let isTurned = isWide && !isLarge
-                let wide = isTurned ? size.height : videoWidth
+                // Also in full screen, or the list beside the video would start anew.
+                let hasTwo = isLarge && size.width > size.height * 1.05
+                let wide = isTurned ? size.height : hasTwo ? (size.width * 0.62).rounded() : size.width
                 let high = isTurned ? size.width : size.height
                 ZStack(alignment: .topLeading) {
-                    WatchPage(part: isBeside ? .about : .all)
+                    WatchPage(part: hasTwo ? .about : .all)
                         .frame(width: wide, height: max(high - insets.top - wide * 9 / 16, 0))
                         .offset(y: insets.top + wide * 9 / 16)
-                    if isBeside {
+                    if hasTwo {
                         WatchPage(part: .next)
-                            .frame(width: max(size.width - videoWidth - insets.trailing, 0), height: max(size.height - insets.top, 0))
-                            .offset(x: videoWidth, y: insets.top)
+                            .frame(width: max(size.width - wide - insets.trailing, 0), height: max(size.height - insets.top, 0))
+                            .offset(x: wide, y: insets.top)
                     }
                 }
                 .frame(width: size.width, height: size.height, alignment: .topLeading)

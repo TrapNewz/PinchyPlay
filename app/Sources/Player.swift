@@ -109,7 +109,7 @@ final class PlayerModel: NSObject {
     /// A call or an alarm stopped it, not a person.
     @ObservationIgnored private var wasInterrupted = false
     /// Keeps the app awake between two videos, when there is no sound that does.
-    @ObservationIgnored private var bridge = UIBackgroundTaskIdentifier.invalid
+    @ObservationIgnored private let awake = Awake()
     /// "Where was I?", kept here because the page is made anew when the phone turns.
     var recap: String?
     var isRecapClosed = false
@@ -309,8 +309,10 @@ final class PlayerModel: NSObject {
 
     private func loadVideo(_ id: String) async {
         do {
-            let loaded = try await YouTube.shared.player(id)
-            if !Task.isCancelled, item?.id == id { play(loaded) }
+            let new = try await YouTube.shared.player(id)
+            guard !Task.isCancelled, item?.id == id else { return }
+            // "Try again" stays in the language that was chosen for this video.
+            play(loadedVideo?.voice.flatMap { Loaded(new.reply, voice: $0) } ?? new)
         } catch {
             guard !Task.isCancelled, item?.id == id else { return }
             isWaiting = false
@@ -385,6 +387,7 @@ final class PlayerModel: NSObject {
             do {
                 try await YouTube.shared.subscribe(to: channel, on, key: Account.shared.key())
                 if let subscribedTo { Subscribed.shared.changed(subscribedTo, isSubscribed: on) }
+                ShortsModel.shared.heard(channel, isSubscribed: on)
             } catch {
                 if item?.channel?.id == channel { standing = before }
             }
@@ -598,9 +601,11 @@ final class PlayerModel: NSObject {
 
     /// The same video comes again, from here on, and paused if it was.
     private func reload() {
+        // A video that broke off is paused, too, but nobody wanted that.
+        let isBroken = repairing != nil
         stopRepairing()
         if startAt == nil, seconds > 0 { (startAt, isExact) = (seconds, true) }
-        if player.currentItem?.status == .readyToPlay { staysPaused = player.timeControlStatus == .paused }
+        if !isBroken, player.currentItem?.status == .readyToPlay { staysPaused = player.timeControlStatus == .paused }
     }
 
     /// A playlist YouTube made can have several languages, too.
@@ -627,7 +632,7 @@ final class PlayerModel: NSObject {
             guard let self, item != nil else { return }
             isPlaying = status != .paused
             note("is \(status.rawValue), waits for \(player.reasonForWaitingToPlay?.rawValue ?? "nothing"), at \(seconds)")
-            if player.currentItem != nil { isWaiting = status == .waitingToPlayAtSpecifiedRate }
+            if player.currentItem != nil { isWaiting = status == .waitingToPlayAtSpecifiedRate || repairing != nil && !staysPaused }
             if status == .playing {
                 hasEnded = false
                 startHistory()
@@ -714,16 +719,8 @@ final class PlayerModel: NSObject {
         }
     }
 
-    private func stayAwake() {
-        letGo()
-        bridge = UIApplication.shared.beginBackgroundTask { MainActor.assumeIsolated { PlayerModel.shared.letGo() } }
-    }
-
-    private func letGo() {
-        guard bridge != .invalid else { return }
-        UIApplication.shared.endBackgroundTask(bridge)
-        bridge = .invalid
-    }
+    private func stayAwake() { awake.hold() }
+    private func letGo() { awake.letGo() }
 
     private func watch(_ new: AVPlayerItem) {
         watchingItem = []
@@ -766,7 +763,7 @@ final class PlayerModel: NSObject {
             .receive(on: DispatchQueue.main)
             .sink { [weak self] _ in
                 // Known long before the loaded part has been played.
-                if new.errorLog()?.events.last?.errorComment?.contains("HTTP 40") == true { self?.renew() }
+                if self?.isLive == false, new.errorLog()?.events.last?.errorComment?.contains("HTTP 40") == true { self?.renew() }
             }
             .store(in: &watchingItem)
         #if DEBUG
@@ -786,7 +783,7 @@ final class PlayerModel: NSObject {
     /// The server refused something. New addresses are asked for at once, while there is still
     /// something to play.
     private func renew() {
-        guard let id = item?.id, problem == nil, renewing.map({ -$0.since.timeIntervalSinceNow > 15 }) ?? true else { return }
+        guard let id = item?.id, problem == nil, repairing == nil, renewing.map({ -$0.since.timeIntervalSinceNow > 15 }) ?? true else { return }
         note("was refused, asks for new addresses")
         renewing = (fresh(id, asSomeoneElse: true), Date())
     }
@@ -794,9 +791,6 @@ final class PlayerModel: NSObject {
     private func fresh(_ id: String, asSomeoneElse: Bool) -> Task<Loaded, Error> {
         let chosen = voice?.id
         return Task {
-            // Without sound iOS would freeze an app in the background.
-            let time = UIApplication.shared.beginBackgroundTask()
-            defer { if time != .invalid { UIApplication.shared.endBackgroundTask(time) } }
             if asSomeoneElse { await YouTube.shared.changeVisitor() } else { await YouTube.shared.forget(id) }
             let fresh = try await YouTube.shared.player(id)
             // Stays in the language that was chosen for this video.
@@ -813,6 +807,8 @@ final class PlayerModel: NSObject {
     private func goOn(after error: Error?) {
         // One failure can be told twice.
         watchingItem = []
+        // It was over already, and must not start again.
+        if hasEnded { staysPaused = true }
         // To the second: someone was watching right there.
         if startAt == nil, seconds > 0, !isLive { (startAt, isExact) = (seconds, true) }
         // Without the internet no other way helps, and the good one must not be used up. Often
@@ -826,30 +822,37 @@ final class PlayerModel: NSObject {
             return isOffline ? sayOffline() : giveUp()
         }
         isWaiting = true
+        let hasNewVisitor = renewing != nil
         // Old ones may be refused by now.
         let ready = renewing.flatMap { -$0.since.timeIntervalSinceNow < 15 ? $0.task : nil }
         renewing = nil
         let failed = player.currentItem
         repairing?.cancel()
+        // Without sound iOS would freeze an app in the background, until `letGo`.
+        stayAwake()
         repairing = Task {
-            let time = UIApplication.shared.beginBackgroundTask()
-            defer { if time != .invalid { UIApplication.shared.endBackgroundTask(time) } }
             for turn in 0..<6 {
                 if isOffline || turn > 0 { try? await Task.sleep(for: .seconds(turn == 0 ? 1 : 2.5)) }
                 guard !Task.isCancelled else { return }
-                let task = (turn == 0 ? ready : nil) ?? fresh(id, asSomeoneElse: isRefusal)
+                let task = (turn == 0 ? ready : nil) ?? fresh(id, asSomeoneElse: isRefusal && !(turn == 0 && hasNewVisitor))
                 let answer = await task.result
+                guard !Task.isCancelled else { return }
+                if case .failure(let error) = answer, Problem.isGone(error), turn < 5 { continue }
+                repairing = nil
                 // Something else was chosen meanwhile, and that plays already.
-                guard !Task.isCancelled, item?.id == id, player.currentItem === failed else { return }
+                guard item?.id == id, player.currentItem === failed else { return }
                 // Someone jumped in the video that broke off.
                 if startAt == nil, seconds > 0, !isLive { (startAt, isExact) = (seconds, true) }
                 switch answer {
-                case .success(let loaded): return play(loaded)
-                case .failure(let error) where Problem.isGone(error): continue
-                case .failure: return tryNextWay()
+                case .success(let loaded): play(loaded)
+                case .failure(let error) where Problem.isGone(error): sayOffline()
+                case .failure(let error):
+                    // What YouTube says helps more than our own words.
+                    if ways.isEmpty { problem = error.localizedDescription }
+                    tryNextWay()
                 }
+                return
             }
-            sayOffline()
         }
     }
 
@@ -1202,6 +1205,13 @@ final class PlayerModel: NSObject {
 final class PlayerSurface: UIView {
     override class var layerClass: AnyClass { AVPlayerLayer.self }
     var playerLayer: AVPlayerLayer { layer as! AVPlayerLayer }
+    /// It has another size.
+    var resized: () -> Void = {}
+
+    override func layoutSubviews() {
+        super.layoutSubviews()
+        resized()
+    }
 }
 
 struct PlayerPicture: UIViewRepresentable {

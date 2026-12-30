@@ -1,6 +1,6 @@
 // What to do when a video breaks off. The iPhone and the Apple TV app both use this.
 
-import Foundation
+import UIKit
 
 struct Recovery {
     enum Step { case again, giveUp }
@@ -26,5 +26,23 @@ struct Recovery {
         guard let error else { return false }
         let words = String(describing: error)
         return words.contains("HTTP 40") || words.contains("HTTP 41") || words.contains("HTTP 429")
+    }
+}
+
+/// Keeps the app awake for a moment when there is no sound that does. iOS ends apps that don't
+/// let go in time.
+@MainActor
+final class Awake {
+    private var task = UIBackgroundTaskIdentifier.invalid
+
+    func hold() {
+        letGo()
+        task = UIApplication.shared.beginBackgroundTask { MainActor.assumeIsolated { self.letGo() } }
+    }
+
+    func letGo() {
+        guard task != .invalid else { return }
+        UIApplication.shared.endBackgroundTask(task)
+        task = .invalid
     }
 }

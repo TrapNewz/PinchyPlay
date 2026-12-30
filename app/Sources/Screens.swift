@@ -206,7 +206,7 @@ struct SearchScreen: View {
     /// The last searches, on this phone only.
     private var recent: [String] { saved.split(separator: "\n").map(String.init) }
     /// Suggestions stay without the keyboard, until something is searched for.
-    private var proposes: Bool { isTyping || asked.isEmpty || !words.isEmpty && words != asked }
+    private var proposes: Bool { isTyping || asked.isEmpty || words != asked }
 
     var body: some View {
         VStack(spacing: 0) {
@@ -558,6 +558,7 @@ struct ChannelScreen: View {
             do {
                 try await YouTube.shared.subscribe(to: id, on, key: account.key())
                 PlayerModel.shared.heard(id, isSubscribed: on)
+                ShortsModel.shared.heard(id, isSubscribed: on)
                 Subscribed.shared.changed(channel, isSubscribed: on)
             } catch {
                 isSubscribed = before

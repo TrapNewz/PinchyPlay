@@ -9,7 +9,8 @@ Bug fixes only.
 - Videos no longer play the same part again and again: YouTube sometimes cut a video off after a moment, and the app came back too early, twice, and with the same visitor code. Now it goes on at the exact second and with a new code
 - "Sign in to confirm you're not a bot" on every video: that is about the same visitor code, so the app now takes a new one by itself
 - A bad visitor code is noticed before the video starts
-- When the internet is gone for a moment, the video waits and goes on
+- When the internet is gone for a moment, the video waits and goes on, also with the phone locked
+- "Search inside this video" no longer shows the words of the video before
 - A Short that breaks off comes back by itself
 - "Try again" really tries something new
 - Shorts and a video that is still loading no longer play over each other

@@ -169,7 +169,7 @@ private struct CommentsSheet: View {
                     } else if model.hasMore {
                         Loader(size: 36).frame(maxWidth: .infinity).padding(.vertical, model.items.isEmpty ? 60 : 8)
                             // Asks by itself, too: a part can have nothing new in it.
-                            .id(model.token).onAppear { model.more() }
+                            .onAppear { model.more() }.id(model.token)
                     } else if model.items.isEmpty {
                         Text("No comments yet.").font(.words).foregroundStyle(palette[.onSurfaceVariant]).frame(maxWidth: .infinity).padding(40)
                     }
@@ -257,6 +257,8 @@ private struct CommentsSheet: View {
                         let words = text.trimmingCharacters(in: .whitespacesAndNewlines)
                         Task {
                             if await model.send(words) {
+                                // Also when the sheet is closed already
+                                Drafts.all[model.video] = nil
                                 text = ""
                                 isWriting = false
                             }

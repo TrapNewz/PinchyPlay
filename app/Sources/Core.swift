@@ -75,7 +75,8 @@ struct Item: Codable, Hashable, Identifiable, Sendable {
     /// The length as a number, from "13:59:10".
     var seconds: Double? {
         guard kind == .video, let parts = length?.split(separator: ":"), parts.count > 1 else { return nil }
-        let numbers = parts.compactMap { Double($0) }
+        // Some languages have digits of their own, like "۱۲:۳۴".
+        let numbers = parts.compactMap { Double(String($0.compactMap(\.wholeNumberValue).map(String.init).joined())) }
         return numbers.count == parts.count ? numbers.reduce(0) { $0 * 60 + $1 } : nil
     }
 

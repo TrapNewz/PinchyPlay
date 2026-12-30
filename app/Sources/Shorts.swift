@@ -45,6 +45,7 @@ final class ShortsModel {
     private init() {
         surface.playerLayer.player = player
         surface.playerLayer.videoGravity = .resizeAspect
+        surface.resized = { [weak self] in self?.fit() }
         surface.playerLayer.publisher(for: \.isReadyForDisplay).receive(on: RunLoop.main).sink { [weak self] isReady in
             guard let self, isReady != hasPicture else { return }
             if isReady { fit() }
@@ -65,7 +66,7 @@ final class ShortsModel {
     }
 
     /// A tall one fills a tall screen. Where too much would be cut off it is shown whole.
-    func fit() {
+    private func fit() {
         guard let size = player.currentItem?.presentationSize, size.height > 0 else { return }
         let room = surface.bounds.size
         let ratio = size.width / size.height
@@ -272,11 +273,16 @@ final class ShortsModel {
                 try await YouTube.shared.subscribe(to: channel, on, key: Account.shared.key())
                 if let whole = pages[id]?.channel { Subscribed.shared.changed(whole, isSubscribed: on) }
                 PlayerModel.shared.heard(channel, isSubscribed: on)
-                for (other, page) in pages where page.channel?.id == channel { standings[other]?.subscribed = on }
+                heard(channel, isSubscribed: on)
             } catch {
                 standings[id] = before
             }
         }
+    }
+
+    /// Someone changed it on the channel's page or below a video.
+    func heard(_ channel: String, isSubscribed: Bool) {
+        for (id, page) in pages where page.channel?.id == channel { standings[id]?.subscribed = isSubscribed }
     }
 
     /// Counts for the history and the next Shorts, if the person has a history.
@@ -512,7 +518,6 @@ private struct ShortPage: View {
             .frame(maxHeight: .infinity, alignment: .bottom)
         }
         .foregroundStyle(.white)
-        .onChange(of: width) { if isCurrent { model.fit() } }
     }
 
     private var words: some View {

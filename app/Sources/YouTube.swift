@@ -62,7 +62,7 @@ enum Problem: LocalizedError {
         case .youtube(let words): said(words)
         // Theirs says to sign in, and that doesn't help here.
         case .stranger(let words):
-            words.lowercased().contains("bot") || words.contains("机器人")
+            ["bot", "бот", "机器人", "機器人", "ロボット", "로봇", "봇"].contains { words.lowercased().contains($0) }
                 ? said("YouTube takes this connection for a bot. Signing in doesn't change that. Turn off a VPN or change between Wi-Fi and mobile data, then try again.")
                 : words
         }
@@ -419,7 +419,12 @@ actor YouTube {
                     welcome = code
                     return loaded
                 }
-            } catch Problem.stranger where refusals < 3 {
+            } catch Problem.stranger(let words) {
+                guard refusals < 3 else {
+                    // Four visitors heard the same, so it is about the video. The good one stays.
+                    if let welcome { (visitor, visitorRequest) = (welcome, nil) }
+                    throw Problem.stranger(words)
+                }
                 // "Sign in to confirm you're not a bot" is about the visitor, and not about the account.
                 try await Task.sleep(for: .milliseconds(400))
             }
