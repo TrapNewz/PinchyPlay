@@ -275,7 +275,8 @@ actor YouTube {
     private func feed(_ ask: Ask) async throws -> Feed {
         let reply = try await send(ask)
         if ask.key == nil, visitor == nil { visitor = Core.text(rt_visitor, reply) }
-        guard let feed: Feed = Core.value(ask.key == nil ? rt_feed : rt_mine, reply) else { throw Problem.unreadable }
+        let read: Feed? = ask.key == nil ? Core.value(rt_feed, reply) : Core.value(rt_mine, reply)
+        guard let feed = read else { throw Problem.unreadable }
         if ask.key != nil { await Places.shared.hear(feed) }
         return feed
     }
