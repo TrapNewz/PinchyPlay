@@ -3,6 +3,7 @@
 
 package com.trapnewz.rusttube
 
+import android.os.Build
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.LocalActivity
 import androidx.compose.animation.AnimatedContent
@@ -159,8 +160,8 @@ fun BreakCover() {
     }
     AnimatedVisibility(ShortsBreak.isInTheWay, enter = fadeIn(), exit = fadeOut()) {
         Box(
-            // Nothing below it can be touched.
-            Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background.copy(alpha = 0.86f)).pointerInput(Unit) { detectTapGestures {} },
+            // Nothing below it can be touched. Before Android 12 nothing can be blurred, so there it hides more.
+            Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background.copy(alpha = if (Build.VERSION.SDK_INT >= 31) 0.8f else 0.97f)).pointerInput(Unit) { detectTapGestures {} },
             contentAlignment = Alignment.Center,
         ) {
             AnimatedContent(if (ShortsBreak.isInTheWay) ShortsBreak.isResting else last.rests, transitionSpec = { (fadeIn() + scaleIn(initialScale = 0.92f)) togetherWith fadeOut() }, label = "break") { rests ->

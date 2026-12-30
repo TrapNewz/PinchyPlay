@@ -73,6 +73,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.focus.focusProperties
@@ -317,7 +318,8 @@ private fun Main() {
     Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
         // Under the break nothing can be reached, not with TalkBack or a keyboard either.
         val reach = if (ShortsBreak.isInTheWay) Modifier.clearAndSetSemantics {}.focusProperties { onEnter = { cancelFocusChange() } }.focusGroup() else Modifier
-        Box(Modifier.fillMaxSize().then(reach)) {
+        val haze by animateDpAsState(if (ShortsBreak.isInTheWay) 28.dp else 0.dp, label = "haze")
+        Box(Modifier.fillMaxSize().then(reach).then(if (haze > 0.5.dp) Modifier.blur(haze) else Modifier)) {
             AnimatedContent(Router.tab to Router.page(Router.tab), transitionSpec = { (fadeIn() + scaleIn(initialScale = 0.985f)) togetherWith fadeOut() }, label = "page") { (tab, page) ->
                 Show(page, tab, room)
             }

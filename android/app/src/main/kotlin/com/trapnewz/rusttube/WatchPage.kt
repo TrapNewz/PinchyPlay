@@ -455,7 +455,7 @@ private fun Controls(fills: Boolean) = Box(Modifier.fillMaxSize()) {
             Pill(said(if (offer.isSkipped) "Skipped: %@" else "Skip: %@", name), if (offer.isSkipped) Icons.Rounded.Replay else Icons.Rounded.SkipNext) { Sponsor.answer() }
         }
     }
-    if (hasSettings) if (fills) PlaybackSide { hasSettings = false } else PlaybackSheet { hasSettings = false }
+    if (hasSettings) if (fills) PlaybackSide { hasSettings = false } else Themed(LocalContext.current) { PlaybackSheet { hasSettings = false } }
 }
 
 @Composable

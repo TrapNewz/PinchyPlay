@@ -714,7 +714,9 @@ object Playing {
         this.room = room
         this.isSeen = isSeen
         Fitting.most = when {
-            !Settings.savesInternet || heights.isEmpty() -> Int.MAX_VALUE
+            !Settings.savesInternet -> Int.MAX_VALUE
+            // YouTube's own playlist doesn't say before which ones it has: up to the next one, which is half as large again.
+            heights.isEmpty() -> if (room == 0) Int.MAX_VALUE else if (isSeen) (room * 1.6).toInt() else 480
             // Only the sound counts then. Not the very smallest, for the moment someone comes back.
             !isSeen -> heights.firstOrNull { it <= 480 } ?: heights.last()
             // A tenth less is still not to be seen.
@@ -902,7 +904,8 @@ private object Fitting : AdaptiveTrackSelection.Factory() {
         group: TrackGroup, tracks: IntArray, type: Int, meter: BandwidthMeter, checkpoints: ImmutableList<AdaptiveTrackSelection.AdaptationCheckpoint>,
     ): AdaptiveTrackSelection = object : AdaptiveTrackSelection(
         group, tracks, type, meter, DEFAULT_MIN_DURATION_FOR_QUALITY_INCREASE_MS.toLong(), DEFAULT_MAX_DURATION_FOR_QUALITY_DECREASE_MS.toLong(),
-        DEFAULT_MIN_DURATION_TO_RETAIN_AFTER_DISCARD_MS.toLong(), DEFAULT_MAX_WIDTH_TO_DISCARD, DEFAULT_MAX_HEIGHT_TO_DISCARD, DEFAULT_BANDWIDTH_FRACTION,
+        // Full screen gets sharp after these seconds, and not only once everything small has played.
+        12_000L, DEFAULT_MAX_WIDTH_TO_DISCARD, DEFAULT_MAX_HEIGHT_TO_DISCARD, DEFAULT_BANDWIDTH_FRACTION,
         DEFAULT_BUFFERED_FRACTION_TO_LIVE_EDGE_FOR_QUALITY_INCREASE, checkpoints, Clock.DEFAULT,
     ) {
         override fun canSelectFormat(format: Format, trackBitrate: Int, effectiveBitrate: Long): Boolean {
