@@ -204,6 +204,10 @@ private struct ToQueue: ViewModifier {
             content.contextMenu {
                 Button("Play next", systemImage: "text.line.first.and.arrowtriangle.forward") { PlayerModel.shared.add(item, first: true) }
                 Button("Add to queue", systemImage: "text.badge.plus") { PlayerModel.shared.add(item, first: false) }
+                if Account.shared.isSignedIn {
+                    Button("Save to Watch later", systemImage: "clock") { Saving.shared.later(item) }
+                    Button("Save to playlist", systemImage: "bookmark") { Saving.shared.open(item) }
+                }
                 if let url = URL(string: "https://youtu.be/\(item.id)") { ShareLink(item: url) }
                 if let channel = item.channel, Features.shared.isOn(.spoilers) {
                     let isSecret = Features.shared.isSecret(channel)

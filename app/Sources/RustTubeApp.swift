@@ -76,6 +76,7 @@ private struct Main: View {
     @State private var router = Router.shared
     @State private var model = PlayerModel.shared
     @State private var updates = Updates.shared
+    @State private var saving = Saving.shared
     @Environment(\.palette) private var palette
     @Environment(\.scenePhase) private var phase
 
@@ -121,7 +122,11 @@ private struct Main: View {
                     .accessibilityHidden(isLarge)
             }
         }
+        .overlay(alignment: .bottom) { SaveNotice().padding(.bottom, dock + 28) }
         .ignoresSafeArea(.keyboard, edges: .bottom)
+        .sheet(item: $saving.item) {
+            SaveSheet(item: $0).themed().presentationDetents([.medium, .large]).presentationDragIndicator(.visible).presentationCornerRadius(32)
+        }
         // Never over a large video: it waits until that is small or closed.
         .sheet(item: Binding(get: { isLarge ? nil : updates.offer }, set: { updates.offer = $0 })) {
             UpdateSheet(version: $0).themed()

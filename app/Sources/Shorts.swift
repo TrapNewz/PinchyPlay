@@ -463,6 +463,10 @@ private struct ShortPage: View {
     @State private var model = ShortsModel.shared
     @State private var account = Account.shared
     @State private var showsComments = false
+    @State private var liked: LikeBurst.Burst?
+    /// The first of maybe two taps.
+    @State private var waiting: Task<Void, Never>?
+    @State private var likedAt = Date.distantPast
     @Environment(\.palette) private var palette
 
     private var isCurrent: Bool { isShown && model.item?.id == item.id }
@@ -493,7 +497,7 @@ private struct ShortPage: View {
             LinearGradient(colors: [.clear, .black.opacity(0.7)], startPoint: .center, endPoint: .bottom)
                 .padding(.bottom, room - 8)
                 .allowsHitTesting(false)
-            Color.clear.contentShape(Rectangle()).onTapGesture { if isCurrent { model.toggle() } }
+            Color.clear.contentShape(Rectangle()).onTapGesture(coordinateSpace: .local) { place in if isCurrent { tap(at: place) } }
                 .accessibilityLabel(model.isPaused ? "Play" : "Pause")
                 .accessibilityAddTraits(.isButton)
             if isCurrent, model.isPaused {
@@ -505,6 +509,7 @@ private struct ShortPage: View {
                     .transition(.scale(scale: 0.5).combined(with: .opacity))
                     .allowsHitTesting(false)
             }
+            LikeBurst(burst: liked)
             VStack(spacing: 12) {
                 HStack(alignment: .bottom, spacing: 12) {
                     words
@@ -521,6 +526,26 @@ private struct ShortPage: View {
             .frame(maxHeight: .infinity, alignment: .bottom)
         }
         .foregroundStyle(.white)
+    }
+
+    /// Once pauses, twice likes. Pausing waits a moment for the second tap, or the sound would
+    /// stop for every like.
+    private func tap(at place: CGPoint) {
+        guard Watching.shared.likesByTap, account.isSignedIn, model.itemProblem == nil else { return model.toggle() }
+        // A third and a fourth tap mean the same.
+        if waiting != nil || -likedAt.timeIntervalSinceNow < 0.4 {
+            waiting?.cancel()
+            (waiting, likedAt) = (nil, Date())
+            liked = LikeBurst.Burst(place: place)
+            if model.standings[item.id]?.opinion != "like" { model.think("like") }
+            return
+        }
+        waiting = Task {
+            try? await Task.sleep(for: .seconds(0.24))
+            guard !Task.isCancelled else { return }
+            waiting = nil
+            if isCurrent { model.toggle() }
+        }
     }
 
     private var words: some View {

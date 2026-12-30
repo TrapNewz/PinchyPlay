@@ -14,6 +14,7 @@ pub mod json;
 pub mod plan;
 pub mod player;
 pub mod request;
+pub mod saves;
 pub mod standing;
 pub mod theme;
 pub mod votes;
@@ -184,6 +185,12 @@ functions! {
 
     /// The reply to [`request::Ask::Comment`] in, `true` out if YouTube took it.
     rt_written(input) { to(&comments::was_written(input)) }
+
+    /// The reply to [`request::Ask::Saves`] in, a list of [`saves::Save`] out.
+    rt_saves(input) { to(&saves::saves(&json::read(input)?)) }
+
+    /// The reply to [`request::Ask::Save`] in, `true` out if YouTube took it.
+    rt_saved(input) { to(&saves::was_saved(input)) }
 
     /// The reply about a video's page in, [`watch::Watch`] out.
     rt_watch(input) { to(&watch::watch(&json::read(input)?)) }

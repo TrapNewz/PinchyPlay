@@ -422,6 +422,12 @@ private struct Controls: View {
     @State private var hiding: Task<Void, Never>?
     @State private var dragged: Double?
     @State private var jump: Jump?
+    /// Set when two taps liked the video.
+    @State private var liked: LikeBurst.Burst?
+    @State private var wantsAccount = false
+    /// The controls came with a tap a moment ago. A second tap is meant for the video, and not
+    /// for a button that is under the finger now.
+    @State private var isFresh = false
     @State private var lastTap: Tap?
     @State private var level: Level?
     @State private var levelBefore = 0.0
@@ -437,8 +443,11 @@ private struct Controls: View {
         var id = UUID()
     }
 
+    /// Where two taps do what.
+    private enum Zone { case back, middle, forward }
+
     private struct Tap {
-        var isForward: Bool
+        var zone: Zone
         var time: Date
         var wasShown: Bool
     }
@@ -463,8 +472,10 @@ private struct Controls: View {
     var body: some View {
         ZStack {
             HStack(spacing: 0) {
-                side(isForward: false)
-                side(isForward: true)
+                // Jumping belongs to the sides, everything between them is the middle.
+                zone(.back).frame(width: width * 0.27)
+                zone(.middle)
+                zone(.forward).frame(width: width * 0.27)
             }
             if isWide, Watching.shared.slides {
                 HStack(spacing: 0) {
@@ -476,10 +487,12 @@ private struct Controls: View {
             // Only made invisible: an open menu would close together with its button.
             shown
                 .opacity(isVisible ? 1 : 0)
-                .allowsHitTesting(isVisible)
+                .allowsHitTesting(isVisible && !isFresh)
                 .accessibilityHidden(!isVisible)
             if model.isWaiting, model.problem == nil { Loader(size: 60).allowsHitTesting(false) }
             if let jump { ring(jump) }
+            LikeBurst(burst: liked)
+            if wantsAccount { pill("Sign in to like", "person.crop.circle").frame(maxHeight: .infinity, alignment: .top).padding(.top, 14) }
             CaptionLine(isWide: isWide, isRaised: isVisible)
             if model.isQuiet, !model.isHeld { pill("Silence", "hare.fill").frame(maxHeight: .infinity, alignment: .top).padding(.top, 14) }
             if model.isHeld { pill(Speeds.name(model.heldSpeed), "forward.fill").frame(maxHeight: .infinity, alignment: .top).padding(.top, 14) }
@@ -517,15 +530,32 @@ private struct Controls: View {
 
     /// The first tap does something at once. Waiting for a second one would make the
     /// app feel slow, so a second one takes the first back and jumps instead.
-    private func tap(_ isForward: Bool) {
-        let isSecond = lastTap.map { $0.isForward == isForward && Date().timeIntervalSince($0.time) < 0.32 } ?? false
+    private func tap(_ touched: Zone) {
+        var zone = touched
+        // Quick taps at a side can slip into the middle, and still mean the jump.
+        if zone == .middle, let jump { zone = jump.isForward ? .forward : .back }
+        let isSecond = lastTap.map { $0.zone == zone && Date().timeIntervalSince($0.time) < 0.32 } ?? false
+            && (zone != .middle || Watching.shared.likesByTap)
         guard isSecond, let last = lastTap else {
-            lastTap = Tap(isForward: isForward, time: Date(), wasShown: isShown)
+            lastTap = Tap(zone: zone, time: Date(), wasShown: isShown)
             withAnimation(Motion.effect) { isShown.toggle() }
             hideLater()
+            isFresh = isShown
+            if isFresh {
+                Task {
+                    try? await Task.sleep(for: .seconds(0.32))
+                    isFresh = false
+                }
+            }
             return
         }
-        lastTap = Tap(isForward: isForward, time: Date(), wasShown: last.wasShown)
+        lastTap = Tap(zone: zone, time: Date(), wasShown: last.wasShown)
+        guard zone != .middle else {
+            withAnimation(Motion.spatialFast) { isShown = last.wasShown }
+            hideLater()
+            return like()
+        }
+        let isForward = zone == .forward
         let before = jump?.isForward == isForward ? jump?.seconds ?? 0 : 0
         model.skip(isForward ? 10 : -10)
         let new = Jump(isForward: isForward, seconds: before + 10)
@@ -540,11 +570,26 @@ private struct Controls: View {
         }
     }
 
-    /// Half of the picture. One tap shows the controls, two jump ten seconds.
-    private func side(isForward: Bool) -> some View {
+    private func like() {
+        guard Account.shared.isSignedIn else {
+            withAnimation(Motion.spatialFast) { wantsAccount = true }
+            Task {
+                try? await Task.sleep(for: .seconds(1.6))
+                withAnimation(Motion.effect) { wantsAccount = false }
+            }
+            return
+        }
+        // Again on a liked one only shows it. Taking it back is up to the button.
+        if model.standing?.opinion != "like" { model.think("like") }
+        liked = LikeBurst.Burst()
+    }
+
+    /// A part of the picture. One tap shows the controls. Two jump ten seconds at the sides,
+    /// and like the video in the middle.
+    private func zone(_ zone: Zone) -> some View {
         Color.clear
             .contentShape(Rectangle())
-            .onTapGesture { tap(isForward) }
+            .onTapGesture { tap(zone) }
             .gesture(
                 LongPressGesture(minimumDuration: 0.5)
                     .sequenced(before: DragGesture(minimumDistance: 0))
@@ -561,7 +606,7 @@ private struct Controls: View {
         Color.clear
             .frame(width: width * 0.12)
             .contentShape(Rectangle())
-            .onTapGesture { tap(isVolume) }
+            .onTapGesture { tap(isVolume ? .forward : .back) }
             .gesture(slide(isVolume))
             .accessibilityHidden(true)
     }
@@ -609,7 +654,7 @@ private struct Controls: View {
             } else if !model.isWaiting {
                 HStack(spacing: 28) {
                     round("gobackward.10", "Back 10 seconds") { model.skip(-10) }
-                    PlayButton()
+                    PlayButton(like: like)
                     round("goforward.10", "Forward 10 seconds") { model.skip(10) }
                 }
                 .opacity(dragged == nil ? 1 : 0)
@@ -632,6 +677,15 @@ private struct Controls: View {
             round("chevron.down", "Make small", action: minimize)
             if isWide { Text(model.item.map(features.title) ?? "").font(.title2).lineLimit(1) }
             Spacer()
+            if let item = model.item {
+                // Below the video there are bigger ones, but not in full screen.
+                if isWide, Account.shared.isSignedIn { round("bookmark", "Save") { Saving.shared.open(item) } }
+                if let url = URL(string: "https://youtu.be/\(item.id)") {
+                    ShareLink(item: url) { Image(systemName: "square.and.arrow.up").font(.system(size: 18, weight: .semibold)).frame(width: 44, height: 44) }
+                        .buttonStyle(Soft(scale: 0.82))
+                        .accessibilityLabel("Share")
+                }
+            }
             if PiP.isSupported, pip.hasButton { round("pip.enter", "PiP") { pip.open() } }
             Menu {
                 Picker("Quality", selection: Binding(get: { model.limit }, set: { model.choose($0) })) {
@@ -742,10 +796,18 @@ private struct UpNext: View {
 
 /// Round while it waits to be pressed, squarer while the video plays.
 private struct PlayButton: View {
+    var like: () -> Void
     @State private var model = PlayerModel.shared
+    @State private var tapped: Date?
 
     var body: some View {
-        Button { model.toggle() } label: {
+        Button {
+            // It is in the middle of the video, too. The second tap also undoes the first.
+            let isSecond = tapped.map { -$0.timeIntervalSinceNow < 0.3 } ?? false
+            tapped = isSecond || model.hasEnded ? nil : Date()
+            model.toggle()
+            if isSecond, Watching.shared.likesByTap { like() }
+        } label: {
             Image(systemName: model.hasEnded ? "arrow.counterclockwise" : model.isPlaying ? "pause.fill" : "play.fill")
                 .font(.system(size: 28, weight: .semibold))
                 .contentTransition(.symbolEffect(.replace))
@@ -946,6 +1008,9 @@ private struct Actions: View {
                     // The address of the video and nothing else: no code that tells who shared it.
                     ShareLink(item: url) { Label("Share", systemImage: "square.and.arrow.up") }
                         .buttonStyle(MaterialButton())
+                }
+                if account.isSignedIn, let item = model.item {
+                    Button { Saving.shared.open(item) } label: { Label("Save", systemImage: "bookmark") }.buttonStyle(MaterialButton())
                 }
             }
             .glassGroup(8)

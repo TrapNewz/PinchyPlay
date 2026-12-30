@@ -74,6 +74,16 @@ pub enum Ask {
         channel: String,
         on: bool,
     },
+    /// The playlists a video can be saved in, see [`crate::saves`].
+    Saves {
+        video: String,
+    },
+    /// Puts a video into a playlist or takes it out.
+    Save {
+        video: String,
+        id: String,
+        on: bool,
+    },
     /// Writes below a video.
     Comment {
         video: String,
@@ -324,6 +334,19 @@ pub fn request(ask: &Ask, place: &Place, key: Option<&str>) -> Option<Request> {
             mine(path, json!({ "channelIds": [channel] }))
         }
 
+        Ask::Saves { video } if is_video_id(video) => mine(
+            "playlist/get_add_to_playlist",
+            json!({ "videoIds": [video] }),
+        ),
+        Ask::Save { video, id, on } if is_video_id(video) && is_id(id) => {
+            let action = if *on {
+                json!({ "action": "ACTION_ADD_VIDEO", "addedVideoId": video })
+            } else {
+                json!({ "action": "ACTION_REMOVE_VIDEO_BY_VIDEO_ID", "removedVideoId": video })
+            };
+            let change = json!({ "playlistId": id, "actions": [action] });
+            mine("browse/edit_playlist", change)
+        }
         Ask::Comment { video, text } if is_video_id(video) && !text.trim().is_empty() => {
             // Which video, as YouTube's own page writes it
             let start = [0x12, video.len() as u8];
@@ -392,6 +415,8 @@ pub fn request(ask: &Ask, place: &Place, key: Option<&str>) -> Option<Request> {
         | Ask::History { .. }
         | Ask::Like { .. }
         | Ask::Subscribe { .. }
+        | Ask::Saves { .. }
+        | Ask::Save { .. }
         | Ask::Comment { .. }
         | Ask::Standing { .. }
         | Ask::Script { .. } => None,

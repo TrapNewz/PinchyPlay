@@ -509,3 +509,47 @@ private struct Rise: ViewModifier {
             }
     }
 }
+
+/// A thumb that jumps up where someone liked a video with two taps.
+struct LikeBurst: View {
+    struct Burst: Equatable {
+        /// Nothing means the middle.
+        var place: CGPoint?
+        var turn = Double.random(in: -14...14)
+        var id = UUID()
+    }
+
+    var burst: Burst?
+    @State private var shown: Burst?
+    @Environment(\.palette) private var palette
+
+    var body: some View {
+        GeometryReader { area in
+            if let shown {
+                Image(systemName: "hand.thumbsup.fill")
+                    .font(.system(size: 76, weight: .semibold))
+                    .foregroundStyle(palette[.primary])
+                    .shadow(color: .black.opacity(0.35), radius: 14, y: 4)
+                    .rotationEffect(.degrees(shown.turn))
+                    .position(shown.place ?? CGPoint(x: area.size.width / 2, y: area.size.height / 2))
+                    .id(shown.id)
+                    .transition(.asymmetric(
+                        insertion: .scale(scale: 0.3).combined(with: .opacity),
+                        removal: .offset(y: -36).combined(with: .opacity)
+                    ))
+            }
+        }
+        .allowsHitTesting(false)
+        .accessibilityHidden(true)
+        .sensoryFeedback(.success, trigger: burst) { $1 != nil }
+        .onChange(of: burst) { _, new in
+            guard let new else { return }
+            Smooth.shared.keep()
+            withAnimation(Motion.spatialFast) { shown = new }
+            Task {
+                try? await Task.sleep(for: .seconds(0.75))
+                if shown == new { withAnimation(Motion.effect) { shown = nil } }
+            }
+        }
+    }
+}

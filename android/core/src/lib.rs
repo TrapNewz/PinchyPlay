@@ -29,6 +29,8 @@ fn function(name: &str) -> Option<Function> {
         "standing" => core::rt_standing,
         "comments" => core::rt_comments,
         "written" => core::rt_written,
+        "saves" => core::rt_saves,
+        "saved" => core::rt_saved,
         "watch" => core::rt_watch,
         "player" => core::rt_player,
         "master" => core::rt_master,

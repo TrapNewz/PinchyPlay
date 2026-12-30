@@ -494,6 +494,18 @@ actor YouTube {
         _ = try await send(Ask(ask: "subscribe", channel: channel, on: on, key: key))
     }
 
+    /// The playlists of the account, and whether the video is in them.
+    func saves(of video: String, key: String) async throws -> [Save] {
+        let reply = try await send(Ask(ask: "saves", video: video, key: key))
+        guard let all: [Save] = Core.value(rt_saves, reply) else { throw Problem.unreadable }
+        return all
+    }
+
+    func save(_ video: String, in playlist: String, _ on: Bool, key: String) async throws {
+        let reply = try await send(Ask(ask: "save", id: playlist, video: video, on: on, key: key))
+        guard Core.value(rt_saved, reply) == true else { throw Problem.youtube("YouTube didn't change the playlist.") }
+    }
+
     /// Asked for without the account, like the page of the video.
     func comments(_ token: String) async throws -> Comments {
         let reply = try await send(Ask(ask: "watchmore", token: token))

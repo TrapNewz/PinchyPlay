@@ -219,6 +219,14 @@ struct Pause: Codable, Hashable, Sendable {
     var end: Double
 }
 
+/// A playlist of the account a video can be saved in.
+struct Save: Decodable, Hashable, Identifiable, Sendable {
+    var id: String
+    var title: String
+    /// The video is in it already.
+    var has: Bool
+}
+
 struct Stream: Codable, Hashable, Sendable {
     var itag: Int
     var url: String

@@ -38,6 +38,8 @@ final class Watching {
     var holdSpeed: Double { didSet { save(holdSpeed, "holdSpeed") } }
     /// Swipes at the sides of full screen change brightness and volume.
     var slides: Bool { didSet { save(slides, "slides") } }
+    /// Two taps in the middle of a video, or anywhere on a Short, like it.
+    var likesByTap: Bool { didSet { save(likesByTap, "likesByTap") } }
     /// The tallest picture on Wi-Fi and on mobile data, 0 for automatic.
     var wifiHeight: Int { didSet { save(wifiHeight, "wifiHeight") } }
     var mobileHeight: Int { didSet { save(mobileHeight, "mobileHeight") } }
@@ -47,7 +49,7 @@ final class Watching {
 
     private init() {
         let saved = UserDefaults.standard
-        saved.register(defaults: ["showsDislikes": true, "autoplays": true, "goesOn": true, "turnsAlong": true, "usualSpeed": 1.0, "holdSpeed": 2.0, "slides": true])
+        saved.register(defaults: ["showsDislikes": true, "autoplays": true, "goesOn": true, "turnsAlong": true, "usualSpeed": 1.0, "holdSpeed": 2.0, "slides": true, "likesByTap": true])
         showsDislikes = saved.bool(forKey: "showsDislikes")
         autoplays = saved.bool(forKey: "autoplays")
         goesOn = saved.bool(forKey: "goesOn")
@@ -56,6 +58,7 @@ final class Watching {
         usualSpeed = saved.double(forKey: "usualSpeed")
         holdSpeed = saved.double(forKey: "holdSpeed")
         slides = saved.bool(forKey: "slides")
+        likesByTap = saved.bool(forKey: "likesByTap")
         wifiHeight = saved.integer(forKey: "wifiHeight")
         mobileHeight = saved.integer(forKey: "mobileHeight")
         network.pathUpdateHandler = { path in
@@ -105,6 +108,7 @@ struct WatchingPage: View {
                 toggle("Go on where you stopped", "Also after watching in YouTube's own app, with your account. Turning it off forgets all places on this iPhone.", $watching.goesOn)
                 toggle("Full screen when you turn the phone", "Also with the iPhone's rotation lock on.", $watching.turnsAlong)
                 toggle("Swipe for brightness and volume", "In full screen, at the left and the right side. Turned off, a swipe down makes the video small.", $watching.slides)
+                toggle("Double tap to like", "In the middle of a video, and anywhere on a Short. Needs your account.", $watching.likesByTap)
                 toggle("Skip silence", "Plays faster while nobody talks. Works with videos that have captions.", $features.skipsSilence)
             }
             if PiP.isSupported {
