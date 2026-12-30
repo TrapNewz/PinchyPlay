@@ -128,6 +128,9 @@ actor YouTube {
 
     private var visitor: String?
     private var visitorRequest: Task<String?, Never>?
+    /// A code can be had alone, which is quick, or with the whole start page, as a browser gets
+    /// it. Once a quick one was refused, only the other way is used.
+    private var isQuick = true
     /// The code that YouTube's video servers were asked about, see `isWelcome`.
     private var welcome: String?
     private var pages: [String: Kept<Watch>] = [:]
@@ -339,7 +342,7 @@ actor YouTube {
     /// The video servers refuse this visitor. The same one would only be refused again, and what
     /// was asked for already belongs to it, too.
     func changeVisitor() {
-        (visitor, visitorRequest, welcome) = (nil, nil, nil)
+        (visitor, visitorRequest, welcome, isQuick) = (nil, nil, nil, false)
         players = [:]
     }
 
@@ -434,6 +437,7 @@ actor YouTube {
                 try await Task.sleep(for: .milliseconds(400))
             }
             refusals += 1
+            isQuick = false
             // Another video may have changed it already.
             if visitor == code { (visitor, visitorRequest) = (nil, nil) }
         }
@@ -450,9 +454,9 @@ actor YouTube {
     /// it starts and never with the account.
     func visitorCode() async -> String? {
         if let visitor { return visitor }
-        let request = visitorRequest ?? Task {
+        let request = visitorRequest ?? Task { [isQuick] in
             // A few hundred bytes. The whole start page also has one, if this ever goes away.
-            if let reply = try? await send(Ask(ask: "visitor")), let code = Core.text(rt_visitor, reply) { return code }
+            if isQuick, let reply = try? await send(Ask(ask: "visitor")), let code = Core.text(rt_visitor, reply) { return code }
             guard let reply = try? await send(Ask(ask: "browse", id: "FEwhat_to_watch")) else { return nil }
             return Core.text(rt_visitor, reply)
         }
