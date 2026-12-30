@@ -15,7 +15,7 @@ The button "Publish" on GitHub shows the part of the current version.
 - A break from Shorts, if you want one: after as many as you choose the app asks whether to go on, and a break covers the app for some minutes. Under Shorts
 - The settings are sorted into folders that open out of their tile, with new switches for search suggestions and remembered searches
 - Tapping the open tab always goes to the top now. In long lists it often stopped halfway
-- Tap it once more at the top and new videos load. Tapping Search again opens the keyboard
+- Tap it once more at the top and new videos load
 - A button to the top far down in a list, which then brings you back to where you were
 - The crab next to the search dances. Tap it! If you want it calm: Customization, Dancing crab
 - Every new button and gesture has a switch in the settings

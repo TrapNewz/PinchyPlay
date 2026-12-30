@@ -245,8 +245,6 @@ struct SearchScreen: View {
             }
         }
         .onChange(of: isTyping) { if isTyping, router.tab != .search { isTyping = false } }
-        // A second tap on the tab: something new to search for.
-        .onChange(of: router.tops[.search]) { isTyping = true }
         .task(id: "\(proposes) \(words)") {
             guard suggests, proposes, !words.isEmpty else {
                 suggestions = []
