@@ -384,7 +384,7 @@ fun LookPage(page: Page, room: PaddingValues) = SettingsPage("Customization", pa
         }
     }
     Rows("App icon") { IconChoice() }
-    Note("Some home screens need a moment for a new icon, and some put it in a new place.")
+    Note("The new icon comes when you leave the app. Some home screens put it in a new place.")
     Rows("Tabs") {
         for ((tab, name) in listOf(Router.Tab.HOME to "Home", Router.Tab.SEARCH to "Search", Router.Tab.SUBSCRIPTIONS to "Subscriptions")) {
             SwitchRow(name, null, Router.has(tab)) { Router.set(tab, it) }

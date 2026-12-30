@@ -44,7 +44,7 @@ enum class AppIcon(val title: String, private val entry: String, val front: Int,
 
     private fun name(context: Context) = ComponentName(context, "com.trapnewz.rusttube.$entry")
 
-    fun isOn(context: Context) = when (context.packageManager.getComponentEnabledSetting(name(context))) {
+    private fun isOn(context: Context) = when (context.packageManager.getComponentEnabledSetting(name(context))) {
         PackageManager.COMPONENT_ENABLED_STATE_ENABLED -> true
         // As the app came
         PackageManager.COMPONENT_ENABLED_STATE_DEFAULT -> this == PINCHY
@@ -52,12 +52,24 @@ enum class AppIcon(val title: String, private val entry: String, val front: Int,
     }
 
     /** The new one first: without any the app would be gone from the phone for a moment. */
-    fun choose(context: Context) {
+    private fun turnOn(context: Context) {
         fun set(icon: AppIcon, isOn: Boolean) = context.packageManager.setComponentEnabledSetting(
             icon.name(context), if (isOn) PackageManager.COMPONENT_ENABLED_STATE_ENABLED else PackageManager.COMPONENT_ENABLED_STATE_DISABLED, PackageManager.DONT_KILL_APP,
         )
         set(this, true)
         for (icon in entries) if (icon != this) set(icon, false)
+    }
+
+    companion object {
+        /** What someone chose, also when the home screen doesn't have it yet. */
+        fun chosen(context: Context) = entries.firstOrNull { it.name == Settings.icon } ?: entries.firstOrNull { it.isOn(context) } ?: PINCHY
+
+        /** Android closes an app whose entry is turned off. So this waits until nobody looks and nothing plays. */
+        fun apply(context: Context) {
+            if (Playing.wantsToPlay || Playing.isInPip) return
+            val icon = chosen(context)
+            if (!icon.isOn(context)) icon.turnOn(context)
+        }
     }
 }
 
@@ -65,14 +77,13 @@ enum class AppIcon(val title: String, private val entry: String, val front: Int,
 fun IconChoice() {
     val context = LocalContext.current
     val colors = MaterialTheme.colorScheme
-    var chosen by remember { mutableStateOf(AppIcon.entries.firstOrNull { it.isOn(context) } ?: AppIcon.PINCHY) }
+    var chosen by remember { mutableStateOf(AppIcon.chosen(context)) }
     Row(Modifier.fillMaxWidth().background(colors.surfaceContainer).padding(vertical = 16.dp, horizontal = 8.dp), Arrangement.SpaceEvenly) {
         for (icon in AppIcon.entries) {
             val isOn = icon == chosen
             Column(
                 Modifier.weight(1f).semantics { selected = isOn }.soft {
-                    if (isOn) return@soft
-                    icon.choose(context)
+                    Settings.icon = icon.name
                     chosen = icon
                 },
                 horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp),

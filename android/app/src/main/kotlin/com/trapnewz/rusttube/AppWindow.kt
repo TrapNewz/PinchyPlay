@@ -243,6 +243,7 @@ class AppWindow : ComponentActivity() {
     override fun onStop() {
         super.onStop()
         Playing.fit(isSeen = false)
+        AppIcon.apply(this)
     }
 
     override fun onPictureInPictureModeChanged(isInPictureInPictureMode: Boolean, newConfig: Configuration) {

@@ -88,6 +88,8 @@ object Settings {
     /** "system", "light" or "dark" */
     var mode by Saved("mode", "system")
     var isBlack by Saved("black", false)
+    /** The name of an [AppIcon], and nothing for the one the app came with. */
+    var icon by Saved("icon", "")
 
     // Privacy
     var keepsHistory by Saved("keepsHistory", true)
