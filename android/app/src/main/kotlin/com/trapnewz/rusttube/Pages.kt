@@ -181,7 +181,7 @@ private fun SearchPage(page: Page, room: PaddingValues) {
             }
         }
         if (asked.isNotEmpty() && !isTyping) {
-            FeedList(page.list, page.scroll, PaddingValues(bottom = below), retry = { search(asked) }, refresh = { search(asked) }, more = { page.list.more("searchmore") }) {}
+            FeedList(page.list, page.scroll, PaddingValues(bottom = below), retry = { search(asked) }, refresh = { page.list.load(keeps = true) { YouTube.search(asked) } }, more = { page.list.more("searchmore") }) {}
         } else {
             LazyColumn(Modifier.imePadding(), contentPadding = PaddingValues(top = 14.dp, bottom = below)) {
                 val proposals = if (words.isBlank()) recent else suggestions
@@ -279,7 +279,9 @@ private fun ChannelPage(page: Page, channel: Channel, room: PaddingValues) {
     val scope = rememberCoroutineScope()
     var isSubscribed by remember { mutableStateOf<Boolean?>(null) }
 
-    fun load(keeps: Boolean = false) = page.list.load(keeps) { YouTube.channel(channel.id ?: throw Problem.Unreadable()).named(channel) }
+    // A link has no name of it, but the page says "@TED".
+    fun named(feed: Feed) = channel.copy(name = channel.name.ifEmpty { feed.about?.firstOrNull().orEmpty() })
+    fun load(keeps: Boolean = false) = page.list.load(keeps) { YouTube.channel(channel.id ?: throw Problem.Unreadable()).let { it.named(named(it)) } }
 
     LaunchedEffect(Unit) { if (page.list.feed.isEmpty) load() }
     LaunchedEffect(Account.round) {
@@ -296,11 +298,11 @@ private fun ChannelPage(page: Page, channel: Channel, room: PaddingValues) {
     // Changed in the player above this page
     val heard = Playing.standing?.subscribed?.takeIf { channel.id != null && Playing.item?.channel?.id == channel.id }
     LaunchedEffect(heard) { if (heard != null && isSubscribed != null) isSubscribed = heard }
-    FeedList(page.list, page.scroll, room, retry = { load() }, refresh = { load(keeps = true) }, more = { page.list.more("browsemore") { it.named(channel) } }) {
+    FeedList(page.list, page.scroll, room, retry = { load() }, refresh = { load(keeps = true) }, more = { page.list.more("browsemore") { it.named(named(page.list.feed)) } }) {
         Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Box(Modifier.fillMaxWidth()) { Back() }
             Avatar(channel, 88.dp)
-            Text(channel.name, Modifier.padding(horizontal = 24.dp), textAlign = TextAlign.Center, style = MaterialTheme.typography.headlineMedium)
+            Text(named(page.list.feed).name, Modifier.padding(horizontal = 24.dp), textAlign = TextAlign.Center, style = MaterialTheme.typography.headlineMedium)
             page.list.feed.about?.takeIf { it.isNotEmpty() }?.let {
                 Text(it.joinToString(" · "), Modifier.padding(horizontal = 24.dp), MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center, style = MaterialTheme.typography.bodyMedium)
             }
@@ -312,7 +314,7 @@ private fun ChannelPage(page: Page, channel: Channel, room: PaddingValues) {
                         try {
                             YouTube.subscribe(channel.id, !isOn, Account.key())
                             Playing.heard(channel.id, !isOn)
-                            Subscribed.changed(channel, !isOn)
+                            Subscribed.changed(named(page.list.feed), !isOn)
                         } catch (_: Problem) {
                             isSubscribed = isOn
                         }
@@ -325,9 +327,9 @@ private fun ChannelPage(page: Page, channel: Channel, room: PaddingValues) {
 
 @Composable
 private fun PlaylistPage(page: Page, item: Item, room: PaddingValues) {
-    fun load() = page.list.loadPlaylist(item.id)
+    fun load(keeps: Boolean = false) = page.list.loadPlaylist(item.id, keeps)
     LaunchedEffect(Unit) { if (page.list.feed.isEmpty) load() }
-    FeedList(page.list, page.scroll, room, isInOrder = true, retry = ::load, refresh = ::load, more = { page.list.morePlaylist() }) {
+    FeedList(page.list, page.scroll, room, isInOrder = true, retry = { load() }, refresh = { load(keeps = true) }, more = { page.list.morePlaylist() }) {
         Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Back()
             Heading(item.title, Modifier.padding(horizontal = 16.dp))

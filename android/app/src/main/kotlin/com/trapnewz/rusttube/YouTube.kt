@@ -298,6 +298,9 @@ object YouTube {
      */
     private suspend fun find(video: String): Loaded {
         var refusals = 0
+        val known = welcome
+        /** Better than nothing: it plays for a while. */
+        var last: Loaded? = null
         while (true) {
             val code = visitorCode()
             try {
@@ -307,9 +310,14 @@ object YouTube {
                     welcome = code
                     return loaded
                 }
+                last = loaded
             } catch (problem: Problem.Stranger) {
                 // "Sign in to confirm you're not a bot" is about the visitor, and not about the account.
-                if (refusals >= 3) throw problem
+                if (refusals >= 3) {
+                    // They all said the same, so it is about the video, like someone's age. The good one stays.
+                    if (known != null && welcome == known) visitor = known
+                    return last ?: throw problem
+                }
                 delay(400)
             }
             refusals++

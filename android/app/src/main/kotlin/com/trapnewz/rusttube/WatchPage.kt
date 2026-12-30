@@ -6,6 +6,7 @@ import android.app.Activity
 import android.content.Context
 import android.media.AudioManager
 import android.provider.Settings.System as PhoneSettings
+import android.view.accessibility.AccessibilityManager
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.LocalActivity
 import androidx.annotation.OptIn
@@ -304,8 +305,10 @@ private fun Controls(fills: Boolean) = Box(Modifier.fillMaxSize()) {
     val problem = Playing.problem
     // With TalkBack nobody could bring them back, so then they stay.
     val patience = LocalAccessibilityManager.current?.calculateRecommendedTimeoutMillis(3500, containsControls = true) ?: 3500
+    // From Android 10 on that is only what someone chose in the settings of the phone.
+    val phone = LocalContext.current.getSystemService(AccessibilityManager::class.java)
     LaunchedEffect(isShown, touched, Playing.isPlaying) {
-        if (isShown && Playing.isPlaying) {
+        if (isShown && Playing.isPlaying && !phone.isTouchExplorationEnabled) {
             delay(patience)
             isShown = false
         }
@@ -573,7 +576,7 @@ private fun AboutVideo(item: Item, hasNext: Boolean) {
         }
         // It takes the place of the page and never lies over the video.
         AnimatedVisibility(Playing.hasComments, enter = slideInVertically { it }, exit = slideOutVertically { it }) {
-            page?.comments?.let { CommentsPanel(item, it) { Playing.hasComments = false } }
+            page?.comments?.let { CommentsPanel(it) { Playing.hasComments = false } }
         }
         BackHandler(Playing.hasComments && Playing.isOpen && !Playing.isFull) { Playing.hasComments = false }
     }
@@ -625,7 +628,7 @@ private fun ChannelLine(channel: Channel, subscribers: String?) = Row(
 // Comments
 
 @Composable
-private fun CommentsPanel(video: Item, token: String, close: () -> Unit) {
+private fun CommentsPanel(token: String, close: () -> Unit) {
     val scope = rememberCoroutineScope()
     var count by remember { mutableStateOf<String?>(null) }
     var sorts by remember { mutableStateOf<List<CommentSort>>(emptyList()) }
@@ -716,7 +719,7 @@ private fun CommentsPanel(video: Item, token: String, close: () -> Unit) {
                 all.isEmpty() -> item { Text(said("No comments yet."), Modifier.fillMaxWidth().padding(40.dp), MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center) }
             }
         }
-        Writing(video) { all = listOf(it) + all }
+        Writing { all = listOf(it) + all }
     }
 }
 
@@ -745,8 +748,7 @@ private fun CommentRow(comment: Comment, size: Dp) {
 }
 
 @Composable
-private fun Writing(video: Item, add: (Comment) -> Unit) {
-    val scope = rememberCoroutineScope()
+private fun Writing(add: (Comment) -> Unit) {
     // Turning the phone must not throw away what someone wrote.
     var text by Playing::draft
     var isSending by remember { mutableStateOf(false) }
@@ -764,14 +766,8 @@ private fun Writing(video: Item, add: (Comment) -> Unit) {
                 val words = text.trim()
                 isSending = true
                 problem = null
-                scope.launch {
-                    try {
-                        YouTube.comment(video.id, words, Account.key())
-                        add(Comment("own ${System.nanoTime()}", said("You"), text = words, age = said("Just now")))
-                        text = ""
-                    } catch (failed: Problem) {
-                        problem = failed.message
-                    }
+                Playing.send(words) { failed ->
+                    if (failed == null) add(Comment("own ${System.nanoTime()}", said("You"), text = words, age = said("Just now"))) else problem = failed
                     isSending = false
                 }
             }, enabled = !isSending && text.isNotBlank()) {

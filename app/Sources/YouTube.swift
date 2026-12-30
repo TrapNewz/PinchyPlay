@@ -409,6 +409,8 @@ actor YouTube {
     /// them are welcome everywhere.
     private func find(_ video: String) async throws -> Loaded {
         var refusals = 0
+        /// Better than nothing: it plays for a while.
+        var last: Loaded?
         while true {
             let code = await visitorCode()
             do {
@@ -419,10 +421,12 @@ actor YouTube {
                     welcome = code
                     return loaded
                 }
+                last = loaded
             } catch Problem.stranger(let words) {
                 guard refusals < 3 else {
                     // Four visitors heard the same, so it is about the video. The good one stays.
                     if let welcome { (visitor, visitorRequest) = (welcome, nil) }
+                    if let last { return last }
                     throw Problem.stranger(words)
                 }
                 // "Sign in to confirm you're not a bot" is about the visitor, and not about the account.

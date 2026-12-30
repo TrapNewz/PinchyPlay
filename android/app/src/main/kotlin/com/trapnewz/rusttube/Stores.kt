@@ -58,9 +58,8 @@ class ListModel {
     }
 
     /** Asked for without the account first. A private one is only there with it. */
-    fun loadPlaylist(id: String) {
-        isMine = false
-        load {
+    fun loadPlaylist(id: String, keeps: Boolean = false) {
+        load(keeps) {
             val isPrivate = Item.isPrivate(id)
             val feed = if (isPrivate) null else try {
                 YouTube.playlist(id).takeIf { !it.isEmpty || !Account.isSignedIn }
@@ -69,7 +68,8 @@ class ListModel {
                 if (refused.status == 429 || refused.status >= 500 || !Account.isSignedIn) throw refused
                 null
             }
-            feed ?: YouTube.ownPlaylist(id, Account.key()).also { isMine = true }
+            isMine = feed == null
+            feed ?: YouTube.ownPlaylist(id, Account.key())
         }
     }
 

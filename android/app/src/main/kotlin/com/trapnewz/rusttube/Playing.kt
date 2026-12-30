@@ -315,7 +315,14 @@ object Playing {
     private fun fill(page: Watch) {
         val old = item ?: return
         val hasChannel = old.channel?.id != null && old.channel.avatar != null
-        item = old.copy(title = old.title.ifEmpty { page.title.orEmpty() }, channel = if (hasChannel) old.channel else page.channel ?: old.channel)
+        val new = old.copy(title = old.title.ifEmpty { page.title.orEmpty() }, channel = if (hasChannel) old.channel else page.channel ?: old.channel)
+        item = new
+        // Android's own buttons say it, too. The video plays on meanwhile.
+        player.currentMediaItem?.takeIf { it.mediaId == new.id }?.let { now ->
+            val about = now.mediaMetadata.buildUpon().setArtist(new.channel?.name)
+            if (new.title.isNotEmpty()) about.setTitle(new.title)
+            player.replaceMediaItem(0, now.buildUpon().setMediaMetadata(about.build()).build())
+        }
         askStanding()
     }
 
@@ -330,6 +337,8 @@ object Playing {
             loaded = new
             isLive = new.player.live
             length = new.player.seconds
+            // A link can name a second that is not in the video. One that broke off goes on where it was.
+            startAt = startAt?.takeIf { length <= 0 || it < length || recovery.isNeeded }
             heights = new.player.video.map { it.size }.distinct().sortedDescending()
             captions = new.player.captions
             ways = buildList {
@@ -566,6 +575,8 @@ object Playing {
             sleepsAt = 0
             return
         }
+        // Whoever is writing a comment would lose it.
+        if (hasComments && draft.isNotBlank()) return
         val next = next ?: return
         if (queue.isNotEmpty() || Settings.autoplays) {
             bridge.acquire(30_000)
@@ -682,6 +693,20 @@ object Playing {
             val isEarly = System.currentTimeMillis() - opened < 10_000
             if (item?.id != new.id || hasJumped || !Settings.goesOn || isLive || !isEarly || place <= 15 || abs(place - here) <= 10) return@launch
             if (place > here || !Places.isFresh(new.id)) if (length <= 0 || place < length * 0.95) jump(place)
+        }
+    }
+
+    /** Not a matter of the page below the video: closed meanwhile, it would look unsent and be sent twice. */
+    fun send(words: String, done: (String?) -> Unit) {
+        val item = item ?: return
+        scope.launch {
+            try {
+                YouTube.comment(item.id, words, Account.key())
+                if (this@Playing.item?.id == item.id && draft.trim() == words) draft = ""
+                done(null)
+            } catch (failed: Problem) {
+                done(failed.message.orEmpty())
+            }
         }
     }
 
