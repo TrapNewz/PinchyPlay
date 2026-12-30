@@ -384,4 +384,6 @@ extension EnvironmentValues {
     @Entry var tab: Router.Tab?
     /// How high the page below the video is, or nothing where there is no such place.
     @Entry var roomBelow: CGFloat = 0
+    /// Where a folder of the settings grows out of its tile.
+    @Entry var folders: Namespace.ID?
 }

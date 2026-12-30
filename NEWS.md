@@ -5,9 +5,11 @@ The button "Publish" on GitHub shows the part of the current version.
 ## 0.3.7
 
 - iPhone Duo: the app fills the whole screen when it is open, and leaves room for the clock and the camera at the side
-- Double tap in the middle of a video, or anywhere on a Short, to like it. The sides of a video still jump 10 seconds, a bit further out than before. A switch for it is under You, Watching
+- Double tap in the middle of a video, or anywhere on a Short, to like it. The sides of a video still jump 10 seconds, a bit further out than before. A switch for it is under Watching
 - Save a video to Watch later or to your playlists: hold a video in a list, or press Save below it. Needs your account
 - A share button on the video, also in full screen
+- A break from Shorts, if you want one: after as many as you choose the app asks whether to go on, and a break covers the app for some minutes. Under Shorts
+- The settings are sorted into folders that open out of their tile, with new switches for search suggestions and remembered searches
 - Built with the newest Xcode
 
 ## 0.3.6

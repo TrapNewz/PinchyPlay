@@ -34,9 +34,12 @@ picture shorts 12 -mode dark -shortsTab YES -tab shorts
 picture you 4 -mode dark -tab you
 picture look 5 -mode dark -tab you -page look -color violet
 picture watching 4 -mode dark -tab you -page watching
-picture sponsor 4 -mode dark -tab you -page watching -sponsorBlock YES
+picture sponsor 4 -mode dark -tab you -page sponsor -sponsorBlock YES
 picture about 4 -mode dark -tab you -page about
 picture lists 4 -mode dark -tab you -page lists
+picture shorts-rules 4 -mode dark -tab you -page shorts -breakAfter 20
+picture break-asks 7 -mode dark -breakAfter 20 -asks YES
+picture break 7 -mode dark -rest YES
 picture updates 4 -mode dark -tab you -page updates
 picture privacy 4 -mode light -tab you -page privacy
 picture glass-home 6 -mode dark -style glass

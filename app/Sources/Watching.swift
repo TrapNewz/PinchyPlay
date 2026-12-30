@@ -97,7 +97,6 @@ struct WatchingPage: View {
     @State private var watching = Watching.shared
     @State private var pip = PiP.shared
     @State private var features = Features.shared
-    @State private var sponsor = Sponsor.shared
     @Environment(\.palette) private var palette
     @Environment(\.isGlass) private var isGlass
 
@@ -116,16 +115,6 @@ struct WatchingPage: View {
                     toggle("PiP button", "A button over the video. The video then plays above your other apps.", $pip.hasButton)
                     toggle("Open PiP by itself", "When you leave the app while a video plays.", $pip.opensItself)
                 }
-            }
-            Rows(title: "SponsorBlock") {
-                toggle("SponsorBlock", "Jumps over parts that other viewers have marked.", $sponsor.isOn.animation(Motion.spatial))
-                if sponsor.isOn { ForEach(Sponsor.kinds) { kind($0) } }
-            }
-            if sponsor.isOn {
-                Text("SponsorBlock only gets four letters of a scrambled video id, so it can't tell what you watch.")
-                    .font(.small)
-                    .foregroundStyle(palette[.onSurfaceVariant])
-                    .padding(.horizontal, 16)
             }
             Rows(title: "Speed and quality") {
                 choice("Speed", $watching.usualSpeed, Speeds.all.map(Double.init)) { Speeds.name(Float($0)) }
@@ -168,6 +157,63 @@ struct WatchingPage: View {
         }
     }
 
+    private func height(_ height: Int) -> String { height == 0 ? said("Automatic") : said("Up to %lldp").replacingOccurrences(of: "%lld", with: String(height)) }
+
+    private func toggle(_ name: String, _ words: String, _ isOn: Binding<Bool>) -> some View {
+        Toggle(isOn: isOn) { Explained(name: name, words: words) }.toggleStyle(MaterialSwitch()).row(palette)
+    }
+
+    private func choice<Value: Hashable>(
+        _ name: String, _ value: Binding<Value>, _ all: [Value], _ words: @escaping (Value) -> String
+    ) -> some View {
+        ChoiceRow(name: name, value: value, all: all, words: words)
+    }
+}
+
+/// A row with a name and what is chosen. A tap opens the menu with all of it.
+struct ChoiceRow<Value: Hashable>: View {
+    var name: String
+    @Binding var value: Value
+    var all: [Value]
+    var words: (Value) -> String
+    @Environment(\.palette) private var palette
+
+    var body: some View {
+        Menu {
+            Picker(said(name), selection: $value) { ForEach(all, id: \.self) { Text(said(words($0))).tag($0) } }
+        } label: {
+            HStack {
+                Text(said(name)).font(.title2).foregroundStyle(palette[.onSurface])
+                Spacer()
+                Text(said(words(value))).font(.label).foregroundStyle(palette[.primary])
+            }
+            .row(palette)
+        }
+    }
+}
+
+struct SponsorPage: View {
+    @State private var sponsor = Sponsor.shared
+    @Environment(\.palette) private var palette
+    @Environment(\.isGlass) private var isGlass
+
+    var body: some View {
+        Page(title: "SponsorBlock") {
+            Rows(title: nil) {
+                Toggle(isOn: $sponsor.isOn.animation(Motion.spatial)) { Explained(name: "SponsorBlock", words: "Jumps over parts that other viewers have marked.") }
+                    .toggleStyle(MaterialSwitch())
+                    .row(palette)
+                if sponsor.isOn { ForEach(Sponsor.kinds) { kind($0) } }
+            }
+            if sponsor.isOn {
+                Text("SponsorBlock only gets four letters of a scrambled video id, so it can't tell what you watch.")
+                    .font(.small)
+                    .foregroundStyle(palette[.onSurfaceVariant])
+                    .padding(.horizontal, 16)
+            }
+        }
+    }
+
     private func kind(_ kind: Sponsor.Kind) -> some View {
         HStack(spacing: 12) {
             Circle().fill(kind.color).frame(width: 12, height: 12).accessibilityHidden(true)
@@ -190,26 +236,5 @@ struct WatchingPage: View {
             .accessibilityValue(said(sponsor.way(of: kind.id).name))
         }
         .row(palette)
-    }
-
-    private func height(_ height: Int) -> String { height == 0 ? said("Automatic") : said("Up to %lldp").replacingOccurrences(of: "%lld", with: String(height)) }
-
-    private func toggle(_ name: String, _ words: String, _ isOn: Binding<Bool>) -> some View {
-        Toggle(isOn: isOn) { Explained(name: name, words: words) }.toggleStyle(MaterialSwitch()).row(palette)
-    }
-
-    private func choice<Value: Hashable>(
-        _ name: String, _ value: Binding<Value>, _ all: [Value], _ words: @escaping (Value) -> String
-    ) -> some View {
-        Menu {
-            Picker(said(name), selection: value) { ForEach(all, id: \.self) { Text(said(words($0))).tag($0) } }
-        } label: {
-            HStack {
-                Text(said(name)).font(.title2).foregroundStyle(palette[.onSurface])
-                Spacer()
-                Text(said(words(value.wrappedValue))).font(.label).foregroundStyle(palette[.primary])
-            }
-            .row(palette)
-        }
     }
 }

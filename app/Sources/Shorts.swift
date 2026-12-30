@@ -122,9 +122,11 @@ final class ShortsModel {
 
     func open(_ id: String?) {
         guard let id, id != item?.id, let place = items.firstIndex(where: { $0.id == id }) else { return }
+        let isSwipe = item != nil
         leave()
         item = items[place]
         isPaused = false
+        if isSwipe { ShortsBreak.shared.swiped() }
         opening = Task {
             async let page: Void = learn(id)
             do {
@@ -192,7 +194,7 @@ final class ShortsModel {
     }
 
     private func go() {
-        guard !isPaused, player.currentItem != nil else { return }
+        guard !isPaused, !ShortsBreak.shared.isInTheWay, player.currentItem != nil else { return }
         // Two sounds at once help nobody.
         PlayerModel.shared.makeRoom()
         try? AVAudioSession.sharedInstance().setActive(true)
@@ -213,6 +215,12 @@ final class ShortsModel {
             guard !isActive, PlayerModel.shared.item == nil else { return }
             Task.detached(priority: .utility) { try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation) }
         }
+    }
+
+    /// After the question about a break.
+    func goOn() {
+        isPaused = false
+        if isActive { go() }
     }
 
     /// Somebody else wants to be heard.

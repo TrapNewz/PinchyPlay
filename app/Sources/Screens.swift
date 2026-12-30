@@ -39,6 +39,11 @@ final class Router {
         case about
         case updates
         case shorts
+        case sponsor
+        case shortsRules
+
+        /// The folders under You. They grow out of their tile.
+        static let folders: Set<Place> = [.look, .watching, .sponsor, .shortsRules, .lists, .privacy]
     }
 
     var tab = Tab.home { didSet { showDock() } }
@@ -198,6 +203,8 @@ struct SearchScreen: View {
     @State private var asked = ""
     @State private var suggestions: [String] = []
     @AppStorage("searches") private var saved = ""
+    @AppStorage("suggests") private var suggests = true
+    @AppStorage("keepsSearches") private var keepsSearches = true
     @FocusState private var isTyping: Bool
     @State private var router = Router.shared
     @Environment(\.palette) private var palette
@@ -230,7 +237,7 @@ struct SearchScreen: View {
         }
         .onChange(of: isTyping) { if isTyping, router.tab != .search { isTyping = false } }
         .task(id: "\(proposes) \(words)") {
-            guard proposes, !words.isEmpty else {
+            guard suggests, proposes, !words.isEmpty else {
                 suggestions = []
                 return
             }
@@ -280,7 +287,7 @@ struct SearchScreen: View {
     private var proposals: some View {
         ScrollView {
             LazyVStack(spacing: 0) {
-                ForEach(words.isEmpty ? recent : suggestions, id: \.self) { proposal in
+                ForEach(words.isEmpty ? recent : suggests ? suggestions : recent.filter { $0.localizedCaseInsensitiveContains(words) }, id: \.self) { proposal in
                     Button { search(proposal) } label: {
                         HStack(spacing: 16) {
                             Image(systemName: words.isEmpty ? "clock.arrow.circlepath" : "magnifyingglass")
@@ -317,7 +324,7 @@ struct SearchScreen: View {
         words = query
         asked = query
         isTyping = false
-        saved = ([query] + recent.filter { $0 != query }).prefix(12).joined(separator: "\n")
+        if keepsSearches { saved = ([query] + recent.filter { $0 != query }).prefix(12).joined(separator: "\n") }
         list.load { try await YouTube.shared.search(query) }
     }
 }

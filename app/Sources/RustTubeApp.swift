@@ -123,6 +123,7 @@ private struct Main: View {
             }
         }
         .overlay(alignment: .bottom) { SaveNotice().padding(.bottom, dock + 28) }
+        .overlay { BreakCover() }
         .ignoresSafeArea(.keyboard, edges: .bottom)
         .sheet(item: $saving.item) {
             SaveSheet(item: $0).themed().presentationDetents([.medium, .large]).presentationDragIndicator(.visible).presentationCornerRadius(32)
@@ -150,6 +151,7 @@ private struct TabPage: View {
     var isOpen: Bool
     @State private var router = Router.shared
     @State private var wasOpened = false
+    @Namespace private var folders
 
     var body: some View {
         ZStack {
@@ -158,12 +160,17 @@ private struct TabPage: View {
                     start
                         .toolbarVisibility(.hidden, for: .navigationBar)
                         .navigationDestination(for: Router.Place.self) { place in
-                            page(place).toolbarBackground(.hidden, for: .navigationBar)
+                            if Router.Place.folders.contains(place), !Motion.isOff {
+                                page(place).toolbarBackground(.hidden, for: .navigationBar).navigationTransition(.zoom(sourceID: place, in: folders))
+                            } else {
+                                page(place).toolbarBackground(.hidden, for: .navigationBar)
+                            }
                         }
                 }
             }
         }
         .environment(\.tab, tab)
+        .environment(\.folders, folders)
         .opacity(isOpen ? 1 : 0)
         .scaleEffect(isOpen || Motion.isOff ? 1 : 0.97)
         .animation(isOpen ? Motion.spatial : Motion.effect, value: isOpen)
@@ -199,6 +206,8 @@ private struct TabPage: View {
         case .about: AboutPage()
         case .updates: UpdatesPage()
         case .shorts: ShortsScreen(tab: tab, isPushed: true)
+        case .sponsor: SponsorPage()
+        case .shortsRules: ShortsPage()
         }
     }
 }
