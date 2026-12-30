@@ -14,8 +14,8 @@ android {
         applicationId = "com.trapnewz.rusttube"
         minSdk = 26
         targetSdk = 36
-        versionCode = 1
-        versionName = "0.1.0"
+        versionCode = 2
+        versionName = "0.1.1"
     }
 
     // The key is only on GitHub. Without it the app gets the usual one for trying things out.

@@ -50,8 +50,8 @@ jobs:
             echo "NEWS.md says nothing about $version."
             exit 1
           fi
-          printf 'Test version. Unofficial, not connected to YouTube or Google.\n\n**New in %s**\n%s\n' "$version" "$news" > notes.md
-          title="RustTube $version (test version)"
+          printf 'Test version. Unofficial, not connected to YouTube or Google.\n\n**For iPhone and iPad.** An Apple TV needs its own file: https://github.com/TrapNewz/RustTube-TV/releases\n\n**New in %s**\n%s\n' "$version" "$news" > notes.md
+          title="RustTube $version for iPhone and iPad (test version)"
           if gh release view feather > /dev/null 2>&1; then
             # The source code GitHub offers there has to be the one of this version.
             gh api -X PATCH "repos/$GH_REPO/git/refs/tags/feather" -f sha="$GITHUB_SHA" -F force=true > /dev/null || echo "::warning::The tag could not be moved."

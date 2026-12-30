@@ -50,6 +50,8 @@ enum Problem: LocalizedError {
     case unreadable
     case signedOut
     case youtube(String)
+    /// YouTube wants to know who asks: for its bot check, or because of someone's age.
+    case stranger(String)
 
     var errorDescription: String? {
         switch self {
@@ -58,6 +60,11 @@ enum Problem: LocalizedError {
         case .unreadable: said("YouTube sent something RustTube can't read. There may be a new version of RustTube.")
         case .signedOut: said("Sign in to see this.")
         case .youtube(let words): said(words)
+        // Theirs says to sign in, and that doesn't help here.
+        case .stranger(let words):
+            words.lowercased().contains("bot") || words.contains("机器人")
+                ? said("YouTube takes this connection for a bot. Signing in doesn't change that. Turn off a VPN or change between Wi-Fi and mobile data, then try again.")
+                : words
         }
     }
 
@@ -379,22 +386,9 @@ actor YouTube {
     private func playerTask(_ video: String) -> Task<Loaded, Error> {
         if let kept = players[video], kept.isFresh { return kept.task }
         let task = Task {
-            var loaded: Loaded
+            let loaded: Loaded
             do {
-                var code = await visitorCode()
-                loaded = try await ask(for: video, as: code)
-                // Only about a third of the visitors are welcome everywhere.
-                for _ in 0..<5 where !loaded.player.live && (code == nil || code != welcome) {
-                    guard let isWelcome = await isWelcome(loaded) else { break }
-                    if isWelcome {
-                        welcome = code
-                        break
-                    }
-                    // Another video may have changed it already.
-                    if visitor == code { (visitor, visitorRequest) = (nil, nil) }
-                    code = await visitorCode()
-                    loaded = try await ask(for: video, as: code)
-                }
+                loaded = try await find(video)
             } catch {
                 players[video] = nil
                 throw error
@@ -411,10 +405,34 @@ actor YouTube {
         return task
     }
 
+    /// Asks as another visitor when YouTube doesn't want the first one. Only about a third of
+    /// them are welcome everywhere.
+    private func find(_ video: String) async throws -> Loaded {
+        var refusals = 0
+        while true {
+            let code = await visitorCode()
+            do {
+                let loaded = try await ask(for: video, as: code)
+                if loaded.player.live || code != nil && code == welcome || refusals >= 5 { return loaded }
+                guard let isWelcome = await isWelcome(loaded) else { return loaded }
+                if isWelcome {
+                    welcome = code
+                    return loaded
+                }
+            } catch Problem.stranger where refusals < 3 {
+                // "Sign in to confirm you're not a bot" is about the visitor, and not about the account.
+                try await Task.sleep(for: .milliseconds(400))
+            }
+            refusals += 1
+            // Another video may have changed it already.
+            if visitor == code { (visitor, visitorRequest) = (nil, nil) }
+        }
+    }
+
     private func ask(for video: String, as code: String?) async throws -> Loaded {
         let reply = try await send(Ask(ask: "player", video: video, visitor: code))
         guard let new = Loaded(reply, voice: Voice.wish) else { throw Problem.unreadable }
-        if let problem = new.player.problem { throw Problem.youtube(problem) }
+        if let problem = new.player.problem { throw new.player.wants_sign_in ? Problem.stranger(problem) : Problem.youtube(problem) }
         return new
     }
 

@@ -238,6 +238,7 @@ data class Voice(val id: String, val language: String, val name: String)
 @Serializable
 data class Player(
     val problem: String? = null,
+    @SerialName("wants_sign_in") val wantsSignIn: Boolean = false,
     val title: String? = null,
     val seconds: Double = 0.0,
     val live: Boolean = false,

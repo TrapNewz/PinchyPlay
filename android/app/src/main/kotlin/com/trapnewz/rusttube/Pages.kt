@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
@@ -119,7 +120,8 @@ private var searches: List<String>
 private fun SearchPage(page: Page, room: PaddingValues) {
     var words by page::words
     var asked by page::asked
-    var isTyping by remember { mutableStateOf(false) }
+    // Coming back in the middle of a word goes on with it.
+    var isTyping by remember { mutableStateOf(words != asked) }
     var suggestions by remember { mutableStateOf<List<String>>(emptyList()) }
     var recent by remember { mutableStateOf(searches) }
     val focus = LocalFocusManager.current
@@ -181,7 +183,7 @@ private fun SearchPage(page: Page, room: PaddingValues) {
         if (asked.isNotEmpty() && !isTyping) {
             FeedList(page.list, page.scroll, PaddingValues(bottom = below), retry = { search(asked) }, refresh = { search(asked) }, more = { page.list.more("searchmore") }) {}
         } else {
-            LazyColumn(contentPadding = PaddingValues(top = 14.dp, bottom = below)) {
+            LazyColumn(Modifier.imePadding(), contentPadding = PaddingValues(top = 14.dp, bottom = below)) {
                 val proposals = if (words.isBlank()) recent else suggestions
                 items(proposals) { proposal ->
                     Row(
@@ -291,6 +293,9 @@ private fun ChannelPage(page: Page, channel: Channel, room: PaddingValues) {
         // No answer doesn't mean no.
         YouTube.standing(null, channel.id, key)?.let { isSubscribed = it.subscribed ?: false }
     }
+    // Changed in the player above this page
+    val heard = Playing.standing?.subscribed?.takeIf { channel.id != null && Playing.item?.channel?.id == channel.id }
+    LaunchedEffect(heard) { if (heard != null && isSubscribed != null) isSubscribed = heard }
     FeedList(page.list, page.scroll, room, retry = { load() }, refresh = { load(keeps = true) }, more = { page.list.more("browsemore") { it.named(channel) } }) {
         Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Box(Modifier.fillMaxWidth()) { Back() }

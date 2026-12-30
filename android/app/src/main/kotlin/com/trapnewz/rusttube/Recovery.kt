@@ -13,6 +13,7 @@ class Recovery {
 
     /** How often the internet was gone lately. */
     val lost get() = losses.size
+    val isNeeded get() = refusals.isNotEmpty() || losses.isNotEmpty()
 
     /** Whether it is worth another try. `now` is in milliseconds. */
     fun again(isOffline: Boolean, now: Long): Boolean {

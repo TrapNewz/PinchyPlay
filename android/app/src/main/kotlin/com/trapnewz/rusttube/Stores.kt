@@ -142,10 +142,12 @@ object HomeStore {
     fun load(keeps: Boolean = false) {
         if (topic == null && !hasOwn) topic = topics[0]
         val topic = topic
+        val mine = Account.round
         list.load(keeps) {
             if (topic != null) return@load YouTube.search(said(topic))
             val feed = if (Account.isSignedIn) YouTube.mine("home", Account.key()) else YouTube.basedOn(Watched.all)
-            disk.launch { runCatching { file.writeText(json.encodeToString(Feed.serializer(), feed)) } }
+            // Signed out meanwhile: what belongs to that account must not come back.
+            if (mine == Account.round) disk.launch { runCatching { file.writeText(json.encodeToString(Feed.serializer(), feed)) } }
             feed
         }
     }
