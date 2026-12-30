@@ -17,7 +17,7 @@
         android:fullBackupContent="false"
         android:enableOnBackInvokedCallback="true"
         android:icon="@mipmap/ic_launcher"
-        android:label="RustTube"
+        android:label="PinchyPlay"
         android:localeConfig="@xml/languages"
         android:supportsRtl="true"
         android:theme="@style/RustTube"
@@ -25,16 +25,12 @@
 
         <!-- Turning the phone must not start the video again. -->
         <activity
-            android:name=".MainActivity"
+            android:name=".AppWindow"
             android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboard|keyboardHidden|navigation|uiMode|density|fontScale"
             android:exported="true"
             android:launchMode="singleTask"
             android:supportsPictureInPicture="true"
             android:windowSoftInputMode="adjustResize">
-            <intent-filter>
-                <action android:name="android.intent.action.MAIN" />
-                <category android:name="android.intent.category.LAUNCHER" />
-            </intent-filter>
             <intent-filter>
                 <action android:name="android.intent.action.VIEW" />
                 <category android:name="android.intent.category.DEFAULT" />
@@ -64,6 +60,42 @@
                 <data android:mimeType="text/plain" />
             </intent-filter>
         </activity>
+
+        <!-- One for each icon, and only one is on, see Icons.kt. The first has the name the window had before, so that
+             nobody loses the app on their home screen with an update. -->
+        <activity-alias
+            android:name=".MainActivity"
+            android:enabled="true"
+            android:exported="true"
+            android:icon="@mipmap/ic_launcher"
+            android:targetActivity=".AppWindow">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".BadgeIcon"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_badge"
+            android:targetActivity=".AppWindow">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".ClawsIcon"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_claws"
+            android:targetActivity=".AppWindow">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
 
         <service
             android:name=".PlayingService"

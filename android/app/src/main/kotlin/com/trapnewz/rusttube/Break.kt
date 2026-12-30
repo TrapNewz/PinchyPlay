@@ -202,7 +202,7 @@ private fun Resting() {
     Text(said("Take a breath"), textAlign = TextAlign.Center, style = MaterialTheme.typography.headlineLarge)
     Text(clock(((ShortsBreak.to - now + 999) / 1000.0).coerceAtLeast(0.0)), color = colors.primary, style = MaterialTheme.typography.headlineLarge.copy(fontSize = 34.sp))
     Text(
-        said("Look away from the screen for a while. RustTube is back when the ring is empty."),
+        said("Look away from the screen for a while. PinchyPlay is back when the ring is empty."),
         color = colors.onSurfaceVariant, textAlign = TextAlign.Center, style = MaterialTheme.typography.bodyLarge,
     )
     HoldToEnd()

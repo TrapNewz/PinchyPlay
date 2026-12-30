@@ -1,12 +1,12 @@
-# Helping with RustTube
+# Helping with PinchyPlay
 
-Thank you for wanting to help. You don't have to be a programmer: trying the app on a real phone and [telling what broke](https://github.com/TrapNewz/RustTube-Mobile/issues) helps the most.
+Thank you for wanting to help. You don't have to be a programmer: trying the app on a real phone and [telling what broke](https://github.com/TrapNewz/PinchyPlay/issues) helps the most.
 
 ## Good first things
 
 - Test on phones we don't have: older iPhones, iPads, foldables, Android phones of every brand
 - Translations: `app/Resources/Localizable.xcstrings` (both phones) and `android/app/src/main/assets/words.json` (only Android)
-- Bugs from the [issues](https://github.com/TrapNewz/RustTube-Mobile/issues)
+- Bugs from the [issues](https://github.com/TrapNewz/PinchyPlay/issues)
 
 For something bigger, open an issue first. Then nobody works on it twice, or on something that doesn't fit.
 
@@ -30,6 +30,6 @@ Every change is read before it goes in. Only the owner of the repository publish
 
 ## Found a security problem?
 
-Please don't write it into a public issue. Use [Report a vulnerability](https://github.com/TrapNewz/RustTube-Mobile/security) instead.
+Please don't write it into a public issue. Use [Report a vulnerability](https://github.com/TrapNewz/PinchyPlay/security) instead.
 
 By contributing you agree that your work is under the [GPL-3.0](LICENSE), like the rest.

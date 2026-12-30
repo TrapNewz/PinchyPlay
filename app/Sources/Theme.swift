@@ -173,7 +173,7 @@ final class ThemeStore {
 
 /// Material 3 Expressive describes movement as springs. "Spatial" ones move and
 /// reshape things and may bounce, "effect" ones change color and never do. The
-/// numbers are the ones in RustTube's extension.
+/// numbers are the ones in PinchyPlay's extension.
 @MainActor
 enum Motion {
     static var spatialFast: Animation { spatial(expressive: (0.6, 800), calm: (0.9, 1400)) }

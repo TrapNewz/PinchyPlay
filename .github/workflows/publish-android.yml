@@ -44,12 +44,12 @@ jobs:
           # Read whole first: "grep -q" stops early, and that would count as a mistake of aapt2.
           facts=$("$tools/aapt2" dump badging files/RustTube.apk 2> /dev/null || true)
           if [ "$(from)" != "$source" ] || [[ "$facts" != *"versionName='$version'"* ]]; then
-            echo "::error title=Not ready yet::RustTube $version for Android is not built yet. Nothing was changed. Try again when the build is done."
+            echo "::error title=Not ready yet::PinchyPlay $version for Android is not built yet. Nothing was changed. Try again when the build is done."
             exit 1
           fi
           # Phones only take updates that are signed with the same key as before.
           if [[ "$("$tools/apksigner" verify --print-certs files/RustTube.apk)" != *"CN=RustTube"* ]]; then
-            echo "::error title=The key is missing::This build is not signed with RustTube's own key (secret ANDROID_KEY). Nothing was changed."
+            echo "::error title=The key is missing::This build is not signed with the app's own key (secret ANDROID_KEY). Nothing was changed."
             exit 1
           fi
           news=$(awk -v wanted="## $version" '/^## / {on = ($0 == wanted); next} on' android/NEWS.md)
@@ -58,14 +58,16 @@ jobs:
             exit 1
           fi
           printf 'Test version for Android 8 and newer. Unofficial, not connected to YouTube or Google.\n\n**New in %s**\n%s\n' "$version" "$news" > notes.md
-          title="RustTube $version for Android (test version)"
+          title="PinchyPlay $version for Android (test version)"
+          # Inside the build it still has the name the app had first.
+          cp files/RustTube.apk files/PinchyPlay.apk
           if gh release view android > /dev/null 2>&1; then
             # The source code GitHub offers there has to be the one of this version.
             gh api -X PATCH "repos/$GH_REPO/git/refs/tags/android" -f sha="$GITHUB_SHA" -F force=true > /dev/null || echo "::warning::The tag could not be moved."
-            gh release upload android files/RustTube.apk --clobber
+            gh release upload android files/PinchyPlay.apk --clobber
             gh release edit android --title "$title" --notes-file notes.md
           else
-            gh release create android files/RustTube.apk --prerelease --target "$GITHUB_SHA" --title "$title" --notes-file notes.md
+            gh release create android files/PinchyPlay.apk --prerelease --target "$GITHUB_SHA" --title "$title" --notes-file notes.md
           fi
           # Last, so that nobody is told about a version that can't be loaded yet.
           # The other button may have changed main since this one was pressed.
@@ -79,3 +81,5 @@ jobs:
             git commit -qm "Tell the Android app about $version"
             git push -q origin HEAD:main || echo "::warning title=The list is old::The app is public, but android.json could not be changed."
           fi
+          # The file of the last version with the old name. Nothing points at it anymore.
+          gh release delete-asset android RustTube.apk --yes > /dev/null 2>&1 || true

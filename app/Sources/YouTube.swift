@@ -57,7 +57,7 @@ enum Problem: LocalizedError {
         switch self {
         case .offline: said("No connection to YouTube. Check your internet and try again.")
         case .refused(let status): String(localized: "YouTube did not answer the way it should (\(status)).")
-        case .unreadable: said("YouTube sent something RustTube can't read. There may be a new version of RustTube.")
+        case .unreadable: said("YouTube sent something PinchyPlay can't read. There may be a new version of PinchyPlay.")
         case .signedOut: said("Sign in to see this.")
         case .youtube(let words): said(words)
         // Theirs says to sign in, and that doesn't help here.
@@ -485,7 +485,7 @@ actor YouTube {
         return new
     }
 
-    /// YouTube hands every visitor a code. RustTube asks for a new one each time
+    /// YouTube hands every visitor a code. PinchyPlay asks for a new one each time
     /// it starts and never with the account.
     func visitorCode() async -> String? {
         if let visitor { return visitor }

@@ -1,6 +1,9 @@
 What is new in each Android version. The Publish button and the popup in the app show it.
 
-## 0.3.8
+## 0.3.9
+- **RustTube is now PinchyPlay!** The crab got a name, and so did the app. It is the same app: your settings, your account and your updates stay
+- A new icon in Google's Material style. Under Customization you can choose between three. They have a dark version, for home screens that support it
+- Pinchy got a new shell, also when it dances
 - Subscriptions show the newest videos first. YouTube mixes in what it finds "most relevant", so the app sorts them by itself. If you like YouTube's order more: Home and search, Newest first
 
 ## 0.3.7

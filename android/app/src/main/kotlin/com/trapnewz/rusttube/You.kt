@@ -143,7 +143,7 @@ fun YouPage(page: Page, room: PaddingValues) = SettingsPage("You", page, room, h
         }
     }
     Rows("App") {
-        row("About RustTube", Icons.Rounded.Info, Place.About, "Code and thanks")
+        row("About PinchyPlay", Icons.Rounded.Info, Place.About, "Code and thanks")
     }
     if (Account.isSignedIn) Pill(said("Sign out")) { Account.signOut() }
 }
@@ -225,7 +225,7 @@ private fun SignIn() {
         Text(said("Sign in with Google"), style = MaterialTheme.typography.headlineSmall)
         when (val state = Account.state) {
             is Account.State.Code -> {
-                Text(said("Type this code in on Google's page. RustTube never sees your password."), textAlign = TextAlign.Center, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(said("Type this code in on Google's page. PinchyPlay never sees your password."), textAlign = TextAlign.Center, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 Text(
                     state.code.user, Modifier.clip(RoundedCornerShape(20.dp)).background(MaterialTheme.colorScheme.primaryContainer).padding(horizontal = 24.dp, vertical = 16.dp),
                     MaterialTheme.colorScheme.onPrimaryContainer, fontSize = 32.sp, fontFamily = FontFamily.Monospace,
@@ -321,7 +321,7 @@ fun ShortsPage(page: Page, room: PaddingValues) = SettingsPage("Shorts", page, r
             ChoiceRow("How long a break is", null, listOf(1, 5, 10, 15, 30, 60), Settings.breakMinutes, title = ShortsBreak::name) { Settings.breakMinutes = it }
         }
     }
-    if (ShortsBreak.isOn) Note("After that many Shorts RustTube asks if you want to go on. If you take the break, the app is covered until it is over.")
+    if (ShortsBreak.isOn) Note("After that many Shorts PinchyPlay asks if you want to go on. If you take the break, the app is covered until it is over.")
 }
 
 @Composable
@@ -382,6 +382,8 @@ fun LookPage(page: Page, room: PaddingValues) = SettingsPage("Customization", pa
             SwitchRow("Black", "Real black instead of dark grey. Saves battery on screens that turn black pixels off.", Settings.isBlack) { Settings.isBlack = it }
         }
     }
+    Rows("App icon") { IconChoice() }
+    Note("Some home screens need a moment for a new icon, and some put it in a new place.")
     Rows("Tabs") {
         for ((tab, name) in listOf(Router.Tab.HOME to "Home", Router.Tab.SEARCH to "Search", Router.Tab.SUBSCRIPTIONS to "Subscriptions")) {
             SwitchRow(name, null, Router.has(tab)) { Router.set(tab, it) }
@@ -417,15 +419,15 @@ fun PrivacyPage(page: Page, room: PaddingValues) = SettingsPage("Privacy", page,
         }
     }
     Rows("Never sent") {
-        fact("Reports about how you use the app", "YouTube's own app reports what you tap, scroll past and look at. RustTube has no such reports.")
+        fact("Reports about how you use the app", "YouTube's own app reports what you tap, scroll past and look at. PinchyPlay has no such reports.")
         fact("Ads and ad tracking", "Ads are never asked for, so nobody measures whether you saw one.")
-        fact("Cookies", "None are kept. YouTube gets a new visitor code each time RustTube starts.")
+        fact("Cookies", "None are kept. YouTube gets a new visitor code each time PinchyPlay starts.")
         fact("Your account, where it isn't needed", "Searching and loading videos happen without your name. Only whether you like a video and are subscribed is asked with it, and without a history only for the channel.")
     }
     Rows("Other services that are asked") {
         fact("Return YouTube Dislike", "Counts the dislikes. It gets the id of each video you open, but not your name. You can turn it off under Watching.")
         fact("SponsorBlock", "Only when you turn it on under Watching. It gets four letters of a scrambled video id, so it can't tell what you watch, and sees your internet address.")
-        fact("GitHub", "Is asked once a day whether there is a new version. It sees your internet address, as every website does. You can turn it off under About RustTube.")
+        fact("GitHub", "Is asked once a day whether there is a new version. It sees your internet address, as every website does. You can turn it off under About PinchyPlay.")
     }
     Rows("Good to know") {
         fact("What YouTube still sees", "Your internet address, as every website does, and with an account what you like, subscribe to and watch. Return YouTube Dislike sees your internet address, too.")
@@ -433,7 +435,7 @@ fun PrivacyPage(page: Page, room: PaddingValues) = SettingsPage("Privacy", page,
 }
 
 @Composable
-fun AboutPage(page: Page, room: PaddingValues) = SettingsPage("About RustTube", page, room) {
+fun AboutPage(page: Page, room: PaddingValues) = SettingsPage("About PinchyPlay", page, room) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
 
@@ -444,7 +446,7 @@ fun AboutPage(page: Page, room: PaddingValues) = SettingsPage("About RustTube", 
     Row(horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.CenterVertically) {
         Crab(72.dp)
         Column {
-            Text("RustTube ${Updates.mine}", style = MaterialTheme.typography.titleLarge)
+            Text("PinchyPlay ${Updates.mine}", style = MaterialTheme.typography.titleLarge)
             Text(said("Unofficial. Not connected to YouTube or Google."), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
         }
     }
@@ -452,7 +454,7 @@ fun AboutPage(page: Page, room: PaddingValues) = SettingsPage("About RustTube", 
         SettingRow(said("Check for updates"), Updates.words, action = { scope.launch { Updates.check() } })
         SwitchRow("Tell me about updates", "Looks once a day and shows each new version once.", Settings.tellsUpdates) { Settings.tellsUpdates = it }
     }
-    Rows("On GitHub") { link("RustTube Mobile", "This app. Open source, GPL-3.0", "https://github.com/TrapNewz/RustTube-Mobile") }
+    Rows("On GitHub") { link("PinchyPlay", "This app. Open source, GPL-3.0", "https://github.com/TrapNewz/PinchyPlay") }
     Rows("Thanks to") {
         link("Opaline by verback2308", "Showed how to play videos and sign in. GPL-3.0", "https://github.com/verback2308/Opaline")
         link("SponsorBlock", "Its community marks the parts to skip. CC BY-NC-SA 4.0", "https://sponsor.ajay.app")

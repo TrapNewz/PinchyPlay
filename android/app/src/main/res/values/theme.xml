@@ -1,5 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <color name="icon_pinchy">#5C1900</color>
+    <color name="icon_badge">#FFEDE6</color>
+    <color name="icon_claws">#FFB59A</color>
     <color name="start">#FAFAFA</color>
     <!-- What is seen until the app draws for the first time -->
     <style name="RustTube" parent="Theme.Start">

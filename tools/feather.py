@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Writes feather.json, the source that Feather, AltStore and SideStore can add.
 
-tools/feather.py <RustTube.ipa> <folder> [<what is new>]
+tools/feather.py <PinchyPlay.ipa> <folder> [<what is new>]
 
 The Publish button does this by itself and puts the file into this repository.
 Without words of its own it takes the first lines about this version from NEWS.md.
@@ -13,9 +13,9 @@ import zipfile
 from datetime import datetime, timezone
 from pathlib import Path
 
-HOME = "https://github.com/TrapNewz/RustTube-Mobile"
-IPA = f"{HOME}/releases/download/feather/RustTube.ipa"
-ICON = "https://raw.githubusercontent.com/TrapNewz/RustTube-Mobile/main/app/Assets.xcassets/AppIcon.appiconset/light.png"
+HOME = "https://github.com/TrapNewz/PinchyPlay"
+IPA = f"{HOME}/releases/download/feather/PinchyPlay.ipa"
+ICON = "https://raw.githubusercontent.com/TrapNewz/PinchyPlay/main/app/Assets.xcassets/AppIcon.appiconset/light.png"
 
 ipa, out = Path(sys.argv[1]), Path(sys.argv[2])
 with zipfile.ZipFile(ipa) as archive:
@@ -41,15 +41,15 @@ version = {
     "minOSVersion": about["MinimumOSVersion"],
 }
 source = {
-    "name": "RustTube",
+    "name": "PinchyPlay",
     "identifier": "com.trapnewz.rusttube.source",
-    "subtitle": "Test versions of RustTube",
+    "subtitle": "Test versions of PinchyPlay",
     "iconURL": ICON,
     "website": HOME,
     "tintColor": "#e5482d",
     "apps": [
         {
-            "name": "RustTube",
+            "name": "PinchyPlay",
             "bundleIdentifier": about["CFBundleIdentifier"],
             "developerName": "TrapNewz",
             "subtitle": "A fast video app, open source",

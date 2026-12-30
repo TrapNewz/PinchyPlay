@@ -1,4 +1,4 @@
-// What RustTube can do beyond YouTube: words that are filtered out, channels without
+// What PinchyPlay can do beyond YouTube: words that are filtered out, channels without
 // spoilers, folders for subscriptions, and what it remembers for each channel. All of it
 // stays on this phone, and each part can be turned off.
 
@@ -299,7 +299,7 @@ struct ShortsPage: View {
                 }
             }
             if rest.isOn {
-                Text("After that many swipes RustTube asks if you want to go on. If you take the break, the app is covered until it is over.")
+                Text("After that many swipes PinchyPlay asks if you want to go on. If you take the break, the app is covered until it is over.")
                     .font(.small)
                     .foregroundStyle(palette[.onSurfaceVariant])
                     .padding(.horizontal, 16)

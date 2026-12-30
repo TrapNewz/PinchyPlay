@@ -1,4 +1,4 @@
-// Account, look, privacy and what RustTube is made of. Each topic has a page of
+// Account, look, privacy and what PinchyPlay is made of. Each topic has a page of
 // its own, so nothing turns into one long list.
 
 import SwiftUI
@@ -31,7 +31,7 @@ struct YouScreen: View {
                 }
                 Rows(title: "App") {
                     row("Updates", "arrow.down.circle", .updates, String(localized: "Version \(Updates.mine)"))
-                    row("About RustTube", "info.circle", .about, "Code and thanks")
+                    row("About PinchyPlay", "info.circle", .about, "Code and thanks")
                 }
                 if account.isSignedIn {
                     Button("Sign out") { account.signOut() }.buttonStyle(MaterialButton())
@@ -173,7 +173,7 @@ private struct SignInSheet: View {
 
     private func show(_ code: SignInCode) -> some View {
         VStack(spacing: 20) {
-            Text("Type this code in on Google's page. RustTube never sees your password.")
+            Text("Type this code in on Google's page. PinchyPlay never sees your password.")
                 .font(.words)
                 .foregroundStyle(palette[.onSurfaceVariant])
                 .multilineTextAlignment(.center)
@@ -249,7 +249,7 @@ struct Explained: View {
 private struct IconChoice: View {
     /// The name of the icon in the app, and what people read. Nothing is the usual one.
     private static let all: [(id: String?, name: String)] = [
-        (nil, "Crab"), ("Night", "Night"), ("Ocean", "Ocean"), ("Coral", "Coral"), ("Mono", "Black and white"), ("Play", "Play button"),
+        (nil, "Pinchy"), ("Badge", "Badge"), ("Claws", "Claws up"),
     ]
 
     @State private var chosen = UIApplication.shared.alternateIconName
@@ -263,7 +263,7 @@ private struct IconChoice: View {
                     let isOn = icon.id == chosen
                     Button { choose(icon.id) } label: {
                         VStack(spacing: 8) {
-                            Image("Icon-\(icon.id ?? "Crab")")
+                            Image("Icon-\(icon.id ?? "Pinchy")")
                                 .resizable()
                                 .frame(width: 64, height: 64)
                                 .clipShape(RoundedRectangle(cornerRadius: 15, style: .continuous))
@@ -286,6 +286,8 @@ private struct IconChoice: View {
             }
         }
         .frame(maxWidth: .infinity)
+        // An icon of an earlier version is gone.
+        .task { if let chosen, !Self.all.contains(where: { $0.id == chosen }) { choose(nil) } }
     }
 
     private func choose(_ name: String?) {
@@ -505,9 +507,9 @@ struct PrivacyPage: View {
                 Task { await Pictures.shared.forget() }
             }
             Rows(title: "Never sent") {
-                fact("Reports about how you use the app", "YouTube's own app reports what you tap, scroll past and look at. RustTube has no such reports.")
+                fact("Reports about how you use the app", "YouTube's own app reports what you tap, scroll past and look at. PinchyPlay has no such reports.")
                 fact("Ads and ad tracking", "Ads are never asked for, so nobody measures whether you saw one.")
-                fact("Cookies", "None are kept. YouTube gets a new visitor code each time RustTube starts.")
+                fact("Cookies", "None are kept. YouTube gets a new visitor code each time PinchyPlay starts.")
                 fact("Your account, where it isn't needed", "Searching and loading videos happen without your name. Only whether you like a video and are subscribed is asked with it, and without a history only for the channel.")
             }
             Rows(title: "Someone else who is asked") {
@@ -532,17 +534,17 @@ struct AboutPage: View {
     @Environment(\.palette) private var palette
 
     var body: some View {
-        Page(title: "About RustTube") {
+        Page(title: "About PinchyPlay") {
             HStack(spacing: 16) {
                 Image("Crab").resizable().scaledToFit().frame(width: 72).accessibilityHidden(true)
-                Explained(name: "RustTube \(Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "")", words: "Unofficial. Not connected to YouTube or Google.")
+                Explained(name: "PinchyPlay \(Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "")", words: "Unofficial. Not connected to YouTube or Google.")
             }
             Rows(title: "On GitHub") {
-                link("RustTube", "This app. Open source, GPL-3.0", "https://github.com/TrapNewz/RustTube-Mobile")
+                link("PinchyPlay", "This app. Open source, GPL-3.0", "https://github.com/TrapNewz/PinchyPlay")
             }
             Rows(title: "When a video doesn't play well") {
                 Button {
-                    UIPasteboard.general.string = "RustTube \(Updates.mine), iOS \(UIDevice.current.systemVersion)\n" + PlayerModel.shared.diary.joined(separator: "\n")
+                    UIPasteboard.general.string = "PinchyPlay \(Updates.mine), iOS \(UIDevice.current.systemVersion)\n" + PlayerModel.shared.diary.joined(separator: "\n")
                     withAnimation(Motion.effect) { wasCopied = true }
                 } label: {
                     HStack {

@@ -17,8 +17,8 @@ object Updates {
     @Serializable
     data class Version(val version: String, val news: String = "")
 
-    private const val LIST = "https://raw.githubusercontent.com/TrapNewz/RustTube-Mobile/main/android.json"
-    const val PAGE = "https://github.com/TrapNewz/RustTube-Mobile/releases/tag/android"
+    private const val LIST = "https://raw.githubusercontent.com/TrapNewz/PinchyPlay/main/android.json"
+    const val PAGE = "https://github.com/TrapNewz/PinchyPlay/releases/tag/android"
 
     var mine = ""
         private set

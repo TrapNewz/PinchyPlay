@@ -1,4 +1,4 @@
-// The person's YouTube account. Signing in happens on Google's own page: RustTube
+// The person's YouTube account. Signing in happens on Google's own page: PinchyPlay
 // shows a code to type in there and never sees the password.
 
 import Foundation

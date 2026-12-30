@@ -48,7 +48,7 @@ private const val BOT = "YouTube takes this connection for a bot. " +
 sealed class Problem(words: String) : Exception(words) {
     class Offline : Problem(said("No connection to YouTube. Check your internet and try again."))
     class Refused(val status: Int) : Problem(said("YouTube did not answer the way it should (%lld).", status))
-    class Unreadable : Problem(said("YouTube sent something RustTube can't read. There may be a new version of RustTube."))
+    class Unreadable : Problem(said("YouTube sent something PinchyPlay can't read. There may be a new version of PinchyPlay."))
     class SignedOut : Problem(said("Sign in to see this."))
     class FromYouTube(words: String) : Problem(said(words))
 
@@ -415,7 +415,7 @@ object YouTube {
         return Core.run("pieces", Core.joined(phone(loaded.voice, "itag" to itag, "reply" to loaded.reply.size), loaded.reply, index(stream)))
     }
 
-    /** YouTube hands every visitor a code. RustTube asks for a new one each time it starts and never with the account. */
+    /** YouTube hands every visitor a code. PinchyPlay asks for a new one each time it starts and never with the account. */
     private suspend fun visitorCode(): String? = visitor ?: visitorLock.withLock {
         visitor ?: ((if (isQuick) codeFrom("visitor") else null) ?: codeFrom("browse", "id" to "FEwhat_to_watch")).also { visitor = it }
     }

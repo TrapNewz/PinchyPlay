@@ -397,7 +397,7 @@ private fun Controls(fills: Boolean) = Box(Modifier.fillMaxSize()) {
                     Playing.isOpen = false
                 }
                 Text(if (fills) title() else "", Modifier.weight(1f), Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.titleMedium)
-                val activity = LocalActivity.current as? MainActivity
+                val activity = LocalActivity.current as? AppWindow
                 if (Settings.sharesOnVideo) Playing.item?.let { item -> Round(Icons.Rounded.Share, "Share") { activity?.share("https://youtu.be/${item.id}") } }
                 if (activity?.hasPip == true && Settings.hasPipButton) Round(Icons.Rounded.PictureInPictureAlt, "PiP") { activity.enterPip() }
                 Round(Icons.Rounded.SettingsIcon, "Playback settings") { hasSettings = true }

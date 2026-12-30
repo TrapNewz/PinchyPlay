@@ -1,10 +1,10 @@
 # All YouTube tweaks in one
 
-What YTKACE, YouTube Plus, YouMod, uYouEnhanced, YouTube-X, YouPiP, YTUHD, Return YouTube Dislike and Opaline can do, and what RustTube makes of it. None of their code is in here: tweaks change Google's app, RustTube is an app of its own.
+What YTKACE, YouTube Plus, YouMod, uYouEnhanced, YouTube-X, YouPiP, YTUHD, Return YouTube Dislike and Opaline can do, and what PinchyPlay makes of it. None of their code is in here: tweaks change Google's app, PinchyPlay is an app of its own.
 
 ## There already
 
-| Feature | Known from | In RustTube |
+| Feature | Known from | In PinchyPlay |
 | --- | --- | --- |
 | No ads in videos, lists and Shorts | all | Never asked for, so nothing has to be blocked |
 | Background play | all | Part of the app |
@@ -14,7 +14,7 @@ What YTKACE, YouTube Plus, YouMod, uYouEnhanced, YouTube-X, YouPiP, YTUHD, Retur
 
 ## Group 1: while watching
 
-| Feature | Known from | In RustTube |
+| Feature | Known from | In PinchyPlay |
 | --- | --- | --- |
 | Dislikes | Return YouTube Dislike | |
 | Chapters and captions | YouTube, YTKACE | |
@@ -35,7 +35,7 @@ Hide AI channels, mixes, live videos, playables and members-only videos. Pure bl
 
 ## Not taken over
 
-- **Cleaning up Google's app**, a large part of all settings: Premium prompts, Cast, Clip, Thanks, Remix, end screens, watermarks, surveys, update prompts. RustTube never had them.
+- **Cleaning up Google's app**, a large part of all settings: Premium prompts, Cast, Clip, Thanks, Remix, end screens, watermarks, surveys, update prompts. PinchyPlay never had them.
 - **Repairs of Google's app:** playback fixes, version tricks, sign-in fixes for changed apps.
 - **Pretending to be Premium.**
 - **Downloads** are not in the app. The owner decided this. SponsorBlock is part of the app since 0.3.4 (`app/Sources/Sponsor.swift`), off until someone turns it on.

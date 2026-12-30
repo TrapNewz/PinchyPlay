@@ -1,18 +1,18 @@
 <img src="app/Assets.xcassets/Crab.imageset/crab.png" width="96" alt="A crab with a play button for a body">
 
-# RustTube Mobile
+# PinchyPlay
 
-An open source app for watching YouTube on your phone, in Google's Material style. The part that does the thinking is written in Rust, and every RustTube app shares it.
+An open source app for watching YouTube on your phone, in Google's Material style. The part that does the thinking is written in Rust, and every PinchyPlay app shares it.
 
-Unofficial. Not connected to YouTube or Google.
+Unofficial. Not connected to YouTube or Google. Its name was RustTube until version 0.3.7.
 
 | Device | Needs | Get it |
 | --- | --- | --- |
 | **iPhone and iPad** | iOS 18 or newer | [Install](#iphone-and-ipad) |
 | **Android** | Android 8 or newer | [Install](#android) |
-| **Apple TV** | tvOS 18 or newer | [RustTube TV](https://github.com/TrapNewz/RustTube-TV) |
+| **Apple TV** | tvOS 18 or newer | [PinchyPlay TV](https://github.com/TrapNewz/PinchyPlay-TV) |
 
-> **Early version.** Expect bugs, and please [report them](https://github.com/TrapNewz/RustTube-Mobile/issues).
+> **Early version.** Expect bugs, and please [report them](https://github.com/TrapNewz/PinchyPlay/issues).
 
 <p>
   <img src="docs/pictures/home.jpg" width="32%" alt="Home with recommendations and videos to go on with">
@@ -22,7 +22,7 @@ Unofficial. Not connected to YouTube or Google.
 
 ## What it does
 
-This is about the iPhone app. The Android app is new and starts smaller: no Shorts tab, folders, time mix or second captions yet. It can play up to 3× as fast.
+This is about the iPhone app. The Android app is a bit smaller: no Shorts tab, folders, time mix or second captions yet.
 
 - **Your YouTube:** recommendations, subscriptions with the pictures of your channels, playlists, Watch later, likes and history. Or no account at all
 - **Keeps playing** with the screen off, or above other apps (PiP)
@@ -31,7 +31,7 @@ This is about the iPhone app. The Android app is new and starts smaller: no Shor
 - **SponsorBlock:** jumps over paid parts and more, off until you turn it on
 - **Finding things:** search inside a video for a word, a mix that fits the time you have, folders for subscriptions
 - **Captions** in two languages at once
-- **Your look:** Material or Liquid Glass, eight colors, light, dark and black, six app icons, and movement you can calm down
+- **Your look:** Material or Liquid Glass, eight colors, light, dark and black, three app icons for light and dark, and movement you can calm down
 - **Less tracking:** no usage reports, no ads and no ad tracking, no cookies. [What YouTube still sees](docs/DESIGN.md#privacy)
 - English, French and Chinese
 
@@ -48,22 +48,22 @@ For iOS 18 or newer. It is not in the App Store, so it has to be sideloaded.
 1. In Feather, open **Sources** and add this repo:
 
    ```
-   https://raw.githubusercontent.com/TrapNewz/RustTube-Mobile/main/feather.json
+   https://raw.githubusercontent.com/TrapNewz/PinchyPlay/main/feather.json
    ```
 
-2. Get RustTube from it, sign and install. New versions show up there by themselves.
+2. Get PinchyPlay from it, sign and install. New versions show up there by themselves.
 
 **Other tools**
 
 - **AltStore or SideStore:** add the same address as a source.
-- **Anything else:** download `RustTube.ipa` from the [releases](https://github.com/TrapNewz/RustTube-Mobile/releases). It is not signed, your tool does that.
+- **Anything else:** download `PinchyPlay.ipa` from the [releases](https://github.com/TrapNewz/PinchyPlay/releases). It is not signed, your tool does that.
 
 ### Android
 
-1. Download `RustTube.apk` from the [Android release](https://github.com/TrapNewz/RustTube-Mobile/releases/tag/android) with your phone.
+1. Download `PinchyPlay.apk` from the [Android release](https://github.com/TrapNewz/PinchyPlay/releases/tag/android) with your phone.
 2. Open it. Android asks once whether your browser may install apps: allow it.
 
-The app looks once a day for a newer version and tells you. To open YouTube links with it: Android's settings, Apps, RustTube, "Open by default".
+The app looks once a day for a newer version and tells you. To open YouTube links with it: Android's settings, Apps, PinchyPlay, "Open by default".
 
 ## Build it yourself
 

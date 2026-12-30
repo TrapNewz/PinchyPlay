@@ -1,4 +1,4 @@
-//! RustTube's core. It decides what to ask YouTube, reads the replies, builds
+//! PinchyPlay's core. It decides what to ask YouTube, reads the replies, builds
 //! the playlists for Apple's player and works out the colours. It never touches
 //! the network or the disk itself, so all of it can be tested anywhere.
 //!
