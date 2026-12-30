@@ -812,13 +812,14 @@ final class PlayerModel: NSObject {
                 self?.goOn(after: message.userInfo?[AVPlayerItemFailedToPlayToEndTimeErrorKey] as? Error)
             }
             .store(in: &watchingItem)
-        NotificationCenter.default.publisher(for: AVPlayerItem.newErrorLogEntryNotification, object: new)
-            .receive(on: DispatchQueue.main)
-            .sink { [weak self] _ in
+        for sign in Recovery.signs {
+            NotificationCenter.default.publisher(for: sign, object: new).receive(on: DispatchQueue.main).sink { [weak self] _ in
+                guard let self, player.currentItem === new, !isLive, Recovery.isRefused(new) else { return }
                 // Known long before the loaded part has been played.
-                if self?.isLive == false, new.errorLog()?.events.last?.errorComment?.contains("HTTP 40") == true { self?.renew() }
-            }
-            .store(in: &watchingItem)
+                renew()
+                if wasReady, player.timeControlStatus == .waitingToPlayAtSpecifiedRate || sign == AVPlayerItem.playbackStalledNotification { takeOver(new) }
+            }.store(in: &watchingItem)
+        }
         #if DEBUG
         for name in [AVPlayerItem.newErrorLogEntryNotification, AVPlayerItem.newAccessLogEntryNotification, AVPlayerItem.playbackStalledNotification] {
             NotificationCenter.default.publisher(for: name, object: new).receive(on: DispatchQueue.main).sink { [weak self] _ in
@@ -833,10 +834,19 @@ final class PlayerModel: NSObject {
         #endif
     }
 
+    /// Nothing is left to play, and the next part was refused. Before Apple's player goes back.
+    private func takeOver(_ dry: AVPlayerItem) {
+        let now = dry.currentTime().seconds
+        if startAt == nil, !isJumping, now.isFinite { seconds = max(seconds, now) }
+        note("ran dry after a refusal, at \(seconds)")
+        player.pause()
+        goOn(after: nil)
+    }
+
     /// The server refused something. New addresses are asked for at once, while there is still
     /// something to play.
     private func renew() {
-        guard let id = item?.id, problem == nil, repairing == nil, renewing.map({ -$0.since.timeIntervalSinceNow > 15 }) ?? true else { return }
+        guard let id = item?.id, problem == nil, repairing == nil, renewing.map({ -$0.since.timeIntervalSinceNow > Recovery.patience }) ?? true else { return }
         note("was refused, asks for new addresses")
         renewing = (fresh(id, asSomeoneElse: true), Date())
     }
@@ -877,7 +887,7 @@ final class PlayerModel: NSObject {
         isWaiting = true
         let hasNewVisitor = renewing != nil
         // Old ones may be refused by now.
-        let ready = renewing.flatMap { -$0.since.timeIntervalSinceNow < 15 ? $0.task : nil }
+        let ready = renewing.flatMap { -$0.since.timeIntervalSinceNow < Recovery.patience ? $0.task : nil }
         renewing = nil
         let failed = player.currentItem
         repairing?.cancel()

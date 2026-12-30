@@ -178,10 +178,17 @@ final class ShortsModel {
         new.item.publisher(for: \.status).receive(on: DispatchQueue.main).sink { [weak self] status in
             if status == .failed { self?.repair(new.item, after: new.item.error) }
         }.store(in: &failing)
-        NotificationCenter.default.publisher(for: AVPlayerItem.newErrorLogEntryNotification, object: new.item)
-            .receive(on: DispatchQueue.main).sink { [weak self] _ in
-                if new.item.errorLog()?.events.last?.errorComment?.contains("HTTP 40") == true { self?.renew(new.item) }
+        for sign in Recovery.signs {
+            NotificationCenter.default.publisher(for: sign, object: new.item).receive(on: DispatchQueue.main).sink { [weak self] _ in
+                guard let self, player.currentItem === new.item, Recovery.isRefused(new.item) else { return }
+                renew(new.item)
+                let isDry = player.timeControlStatus == .waitingToPlayAtSpecifiedRate || sign == AVPlayerItem.playbackStalledNotification
+                guard isDry, new.item.status == .readyToPlay else { return }
+                // Before Apple's player goes back.
+                player.pause()
+                repair(new.item, after: nil)
             }.store(in: &failing)
+        }
         NotificationCenter.default.publisher(for: AVPlayerItem.failedToPlayToEndTimeNotification, object: new.item)
             .receive(on: DispatchQueue.main).sink { [weak self] message in
                 self?.repair(new.item, after: message.userInfo?[AVPlayerItemFailedToPlayToEndTimeErrorKey] as? Error)
@@ -213,7 +220,7 @@ final class ShortsModel {
         // One failure can be told twice.
         failing = []
         let isOffline = Problem.isOffline(error)
-        let ready = renewing.flatMap { -$0.since.timeIntervalSinceNow < 30 ? $0.task : nil }
+        let ready = renewing.flatMap { -$0.since.timeIntervalSinceNow < Recovery.patience ? $0.task : nil }
         renewing = nil
         let now = broken.currentTime().seconds
         let place = now.isFinite && now > 0 ? now : seconds
