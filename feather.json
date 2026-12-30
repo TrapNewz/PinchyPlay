@@ -18,12 +18,12 @@
       "screenshotURLs": [],
       "versions": [
         {
-          "version": "0.3.6",
-          "buildVersion": "10",
-          "date": "2026-12-30T07:13:55Z",
-          "localizedDescription": "- Videos no longer play the same part again and again: YouTube sometimes cut a video off after a moment, and the app came back too early, twice, and with the same visitor code. Now it goes on at the exact second and with a new code\n- \"Sign in to confirm you're not a bot\" on every video: that is about the same visitor code, so the app now takes a new one by itself\n- A bad visitor code is noticed before the video starts\n- When the internet is gone for a moment, the video waits and goes on, also with the phone locked\n- \"Search inside this video\" no longer shows the words of the video before\n- A Short that breaks off comes back by itself\n- \"Try again\" really tries something new\n- Shorts and a video that is still loading no longer play over each other\n- And more",
+          "version": "0.3.7",
+          "buildVersion": "11",
+          "date": "2026-12-30T18:39:32Z",
+          "localizedDescription": "- iPhone Duo: the app fills the whole screen when it is open, and leaves room for the clock and the camera at the side\n- Double tap in the middle of a video, or anywhere on a Short, to like it. The sides of a video still jump 10 seconds, a bit further out than before. There is a switch under Watching and one under Shorts\n- Save a video to Watch later or to your playlists: hold a video in a list, or press Save below it. Needs your account\n- A share button on the video, also in full screen\n- New playback settings: every row shows what is chosen, a quality says how much data it takes, a speed how long the rest takes, and the sleep timer when it stops\n- Uses much less internet: with automatic quality a video is as sharp as your screen can show and not more, a video you only listen to loads a small picture, and less is loaded ahead. Choose 4K yourself and you always get it. A switch is under Watching\n- Starts a bit faster: YouTube is only asked for what the app needs\n- Speeds up to 5\u00d7. Above 2\u00d7 only a few pictures a second are shown, the sound stays whole\n- And more",
           "downloadURL": "https://github.com/TrapNewz/RustTube-Mobile/releases/download/feather/RustTube.ipa",
-          "size": 3117986,
+          "size": 3436273,
           "minOSVersion": "18.0"
         }
       ],
@@ -31,11 +31,11 @@
         "entitlements": [],
         "privacy": {}
       },
-      "version": "0.3.6",
-      "versionDate": "2026-12-30T07:13:55Z",
-      "versionDescription": "- Videos no longer play the same part again and again: YouTube sometimes cut a video off after a moment, and the app came back too early, twice, and with the same visitor code. Now it goes on at the exact second and with a new code\n- \"Sign in to confirm you're not a bot\" on every video: that is about the same visitor code, so the app now takes a new one by itself\n- A bad visitor code is noticed before the video starts\n- When the internet is gone for a moment, the video waits and goes on, also with the phone locked\n- \"Search inside this video\" no longer shows the words of the video before\n- A Short that breaks off comes back by itself\n- \"Try again\" really tries something new\n- Shorts and a video that is still loading no longer play over each other\n- And more",
+      "version": "0.3.7",
+      "versionDate": "2026-12-30T18:39:32Z",
+      "versionDescription": "- iPhone Duo: the app fills the whole screen when it is open, and leaves room for the clock and the camera at the side\n- Double tap in the middle of a video, or anywhere on a Short, to like it. The sides of a video still jump 10 seconds, a bit further out than before. There is a switch under Watching and one under Shorts\n- Save a video to Watch later or to your playlists: hold a video in a list, or press Save below it. Needs your account\n- A share button on the video, also in full screen\n- New playback settings: every row shows what is chosen, a quality says how much data it takes, a speed how long the rest takes, and the sleep timer when it stops\n- Uses much less internet: with automatic quality a video is as sharp as your screen can show and not more, a video you only listen to loads a small picture, and less is loaded ahead. Choose 4K yourself and you always get it. A switch is under Watching\n- Starts a bit faster: YouTube is only asked for what the app needs\n- Speeds up to 5\u00d7. Above 2\u00d7 only a few pictures a second are shown, the sound stays whole\n- And more",
       "downloadURL": "https://github.com/TrapNewz/RustTube-Mobile/releases/download/feather/RustTube.ipa",
-      "size": 3117986
+      "size": 3436273
     }
   ],
   "news": []
