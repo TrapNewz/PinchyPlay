@@ -61,6 +61,18 @@ jobs:
           title="PinchyPlay $version for Android (test version)"
           # Inside the build it still has the name the app had first.
           cp files/RustTube.apk files/PinchyPlay.apk
+          # The version from before stays, for whoever has trouble with the new one. Only that one.
+          old=$(jq -r .version android.json 2> /dev/null || true)
+          if [[ "$old" =~ ^[0-9.]+$ ]] && [ "$old" != "$version" ]; then
+            mkdir -p files/old
+            if gh release download android --pattern PinchyPlay.apk --dir files/old --clobber; then
+              mv files/old/PinchyPlay.apk "files/old/PinchyPlay-$old.apk"
+              gh release upload android "files/old/PinchyPlay-$old.apk" --clobber || echo "::warning::$old could not be kept."
+              for name in $(gh release view android --json assets --jq '.assets[].name' | grep -E '^PinchyPlay-[0-9.]+\.apk$' | grep -vxF "PinchyPlay-$old.apk" || true); do
+                gh release delete-asset android "$name" --yes || true
+              done
+            fi
+          fi
           if gh release view android > /dev/null 2>&1; then
             # The source code GitHub offers there has to be the one of this version.
             gh api -X PATCH "repos/$GH_REPO/git/refs/tags/android" -f sha="$GITHUB_SHA" -F force=true > /dev/null || echo "::warning::The tag could not be moved."

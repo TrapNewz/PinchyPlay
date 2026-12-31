@@ -54,6 +54,18 @@ jobs:
           title="PinchyPlay $version for iPhone and iPad (test version)"
           # Inside the build it still has the name the app had first.
           cp files/RustTube.ipa files/PinchyPlay.ipa
+          # The version from before stays, for whoever has trouble with the new one. Only that one.
+          old=$(jq -r '.apps[0].version' feather.json 2> /dev/null || true)
+          if [[ "$old" =~ ^[0-9.]+$ ]] && [ "$old" != "$version" ]; then
+            mkdir -p files/old
+            if gh release download feather --pattern PinchyPlay.ipa --dir files/old --clobber; then
+              mv files/old/PinchyPlay.ipa "files/old/PinchyPlay-$old.ipa"
+              gh release upload feather "files/old/PinchyPlay-$old.ipa" --clobber || echo "::warning::$old could not be kept."
+              for name in $(gh release view feather --json assets --jq '.assets[].name' | grep -E '^PinchyPlay-[0-9.]+\.ipa$' | grep -vxF "PinchyPlay-$old.ipa" || true); do
+                gh release delete-asset feather "$name" --yes || true
+              done
+            fi
+          fi
           if gh release view feather > /dev/null 2>&1; then
             # The source code GitHub offers there has to be the one of this version.
             gh api -X PATCH "repos/$GH_REPO/git/refs/tags/feather" -f sha="$GITHUB_SHA" -F force=true > /dev/null || echo "::warning::The tag could not be moved."
