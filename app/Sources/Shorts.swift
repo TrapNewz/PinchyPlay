@@ -23,7 +23,11 @@ final class ShortsModel {
     /// How far it is, from 0 to 1.
     private(set) var share = 0.0
 
-    @ObservationIgnored let surface = PlayerSurface()
+    @ObservationIgnored private(set) var surface = PlayerSurface()
+    /// Behind it, with the first picture of the next one.
+    @ObservationIgnored private var spareSurface = PlayerSurface()
+    /// Both of them. It moves into the page that is open.
+    @ObservationIgnored let stage = UIView()
     /// One plays, the other one has the next short ready.
     @ObservationIgnored private var player = AVPlayer()
     @ObservationIgnored private var spare = AVPlayer()
@@ -69,25 +73,34 @@ final class ShortsModel {
         var id: String
         var opened: Opened
         var loaded: Loaded
-        var first: Int?
+        /// The height that was chosen then, 0 for automatic.
+        var chosen: Int
     }
 
     private func time(_ words: String) { PlayerModel.shared.note("short, \(Int(-openedAt.timeIntervalSinceNow * 1000)) ms: \(words)") }
 
     private init() {
-        surface.playerLayer.player = player
-        surface.playerLayer.videoGravity = .resizeAspect
-        surface.resized = { [weak self] in
-            self?.fit()
-            self?.fitToLimit()
+        for (one, its) in [(surface, player), (spareSurface, spare)] {
+            one.playerLayer.player = its
+            one.playerLayer.videoGravity = .resizeAspect
+            one.frame = stage.bounds
+            one.autoresizingMask = [.flexibleWidth, .flexibleHeight]
+            stage.addSubview(one)
+            one.resized = { [weak self, weak one] in
+                guard let self, one === surface else { return }
+                fit()
+                fitToLimit()
+            }
+            one.playerLayer.publisher(for: \.isReadyForDisplay).receive(on: RunLoop.main).sink { [weak self, weak one] isReady in
+                guard let self, one === surface else { return }
+                shows(isReady)
+            }.store(in: &watching)
         }
+        spareSurface.isHidden = true
         sharpness.note = { PlayerModel.shared.note("short " + $0) }
         sharpness.missed = { [weak self] in self?.insist() }
         watch(player)
         watch(spare)
-        surface.playerLayer.publisher(for: \.isReadyForDisplay).receive(on: RunLoop.main).sink { [weak self] isReady in
-            self?.shows(isReady)
-        }.store(in: &watching)
         NotificationCenter.default.publisher(for: AVPlayerItem.didPlayToEndTimeNotification).receive(on: RunLoop.main).sink { [weak self] message in
             // Again from the start, as people know it from Shorts.
             guard let self, message.object as? AVPlayerItem === player.currentItem, player.currentItem != nil else { return }
@@ -283,7 +296,7 @@ final class ShortsModel {
             // It must not play by itself.
             spare.pause()
             spare.replaceCurrentItem(with: new.item)
-            buffered = Buffered(id: next, opened: new, loaded: loaded, first: first)
+            buffered = Buffered(id: next, opened: new, loaded: loaded, chosen: wish.chosen)
         }
     }
 
@@ -324,7 +337,7 @@ final class ShortsModel {
         let first = self.first(of: loaded, wish)
         // Not after it broke off, and only with the same addresses.
         let ready = buffered.flatMap { ready in
-            ready.id == item?.id && ready.first == first && ready.loaded.reply == loaded.reply && place == 0 && !insists
+            ready.id == item?.id && ready.chosen == wish.chosen && ready.loaded.reply == loaded.reply && place == 0 && !insists
                 && ready.opened.item.status != .failed && !Recovery.isRefused(ready.opened.item) ? ready.opened : nil
         }
         guard let new = ready ?? Opened(loaded, first: first, only: insists && wish.chosen > 0 ? wish.chosen : nil) else {
@@ -336,6 +349,7 @@ final class ShortsModel {
             time("was ready")
             buffered = nil
             (player, spare) = (spare, player)
+            (surface, spareSurface) = (spareSurface, surface)
         } else {
             dropBuffered()
         }
@@ -364,13 +378,10 @@ final class ShortsModel {
         if place > 0.1 { new.item.seek(to: CMTime(seconds: place, preferredTimescale: 600), toleranceBefore: .zero, toleranceAfter: .zero, completionHandler: nil) }
         sharpness.follow(new.item, in: player, loaded.player, isOurs: new.isOurs, wish: wish)
         if ready != nil {
-            surface.playerLayer.player = player
+            (surface.isHidden, spareSurface.isHidden) = (false, true)
             measured(new.item.presentationSize)
             // The layer doesn't tell again what it knows already.
-            Task {
-                try? await Task.sleep(for: .milliseconds(50))
-                if player.currentItem === new.item { shows(surface.playerLayer.isReadyForDisplay) }
-            }
+            shows(surface.playerLayer.isReadyForDisplay)
         } else {
             player.replaceCurrentItem(with: new.item)
         }
@@ -919,10 +930,10 @@ private struct ShortPicture: UIViewRepresentable {
     func makeUIView(context: Context) -> UIView {
         let view = UIView()
         view.isUserInteractionEnabled = false
-        let surface = ShortsModel.shared.surface
-        surface.frame = view.bounds
-        surface.autoresizingMask = [.flexibleWidth, .flexibleHeight]
-        view.addSubview(surface)
+        let stage = ShortsModel.shared.stage
+        stage.frame = view.bounds
+        stage.autoresizingMask = [.flexibleWidth, .flexibleHeight]
+        view.addSubview(stage)
         return view
     }
 

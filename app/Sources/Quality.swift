@@ -38,7 +38,10 @@ enum Quality {
     static func first(of player: Player, most: Int? = nil) -> Stream? {
         // Who loads early doesn't know the screen yet. It is hardly ever another one than before.
         let most = most ?? known.withLock { $0.most }
-        let small = most > 0 ? min(most, 480) : 480
+        // Sharp from the start where the internet was fast enough for it the last time.
+        let isFast = player.video.first { $0.size == 720 }.map { speed > 3 * Double($0.bitrate + (player.audio?.bitrate ?? 0)) } ?? false
+        let usual = isFast ? 720 : 480
+        let small = most > 0 ? min(most, usual) : usual
         let size = isOurs ? Core.answer(Now(player, speed: speed, most: most))?.size : small
         return player.video.first { $0.size <= size ?? small } ?? player.video.last
     }
@@ -198,8 +201,12 @@ final class Sharpness {
 
     func stop() {
         looking?.cancel()
+        if let memory, memory.measured {
+            Quality.speed = memory.speed
+        } else if let item, case let speed = speed(item), speed > 0 {
+            Quality.speed = speed
+        }
         (looking, watching, item) = (nil, nil, nil)
-        if let memory, memory.measured { Quality.speed = memory.speed }
         memory = nil
     }
 
@@ -220,6 +227,7 @@ final class Sharpness {
 
     private func look() {
         guard let item else { return }
+        if memory == nil { Quality.keep(most: wish.most) }
         guard isLed, let video, let answer = ask(item, video) else {
             return set(item, size: wish.chosen > 0 ? wish.chosen : wish.most, ahead: wish.ahead)
         }
@@ -229,7 +237,6 @@ final class Sharpness {
 
     private func ask(_ item: AVPlayerItem, _ video: Player) -> Quality.Answer? {
         var now = Quality.Now(video, speed: Quality.speed, most: wish.most)
-        if memory == nil { Quality.keep(most: wish.most) }
         let events = item.accessLog()?.events ?? []
         // Everything since the start of the video
         let sum = (

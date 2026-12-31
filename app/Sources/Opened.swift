@@ -25,6 +25,8 @@ final class Opened {
             let asset = AVURLAsset(url: URL(string: "rusttube://stream/master.m3u8")!, options: options)
             asset.resourceLoader.setDelegate(playlists, queue: .global(qos: .userInitiated))
             item = AVPlayerItem(asset: asset)
+            // Its index is there already. Left to itself iOS takes another one, and has to wait for that.
+            item.startsOnFirstEligibleVariant = true
         } else if let url = (video.hls ?? video.simple).flatMap({ URL(string: $0) }) {
             item = AVPlayerItem(asset: AVURLAsset(url: url, options: options))
         } else {
@@ -78,15 +80,25 @@ final class Playlists: NSObject, AVAssetResourceLoaderDelegate, @unchecked Senda
 
     init(_ loaded: Loaded) { self.loaded = loaded }
 
+    #if DEBUG
+    private let born = Date()
+    #endif
+
     func resourceLoader(
         _ loader: AVAssetResourceLoader, shouldWaitForLoadingOfRequestedResource request: AVAssetResourceLoadingRequest
     ) -> Bool {
         guard let url = request.request.url, url.scheme == "rusttube" else { return false }
         let name = url.deletingPathExtension().lastPathComponent
         nonisolated(unsafe) let request = request
+        #if DEBUG
+        let asked = Int(-born.timeIntervalSinceNow * 1000)
+        #endif
         Task {
             do {
                 let list = try await playlist(name)
+                #if DEBUG
+                FileHandle.standardError.write(Data("[list] \(name) after \(Int(-born.timeIntervalSinceNow * 1000)) ms, asked at \(asked)\n".utf8))
+                #endif
                 request.contentInformationRequest?.contentType = "public.m3u-playlist"
                 request.contentInformationRequest?.contentLength = Int64(list.count)
                 request.contentInformationRequest?.isByteRangeAccessSupported = false

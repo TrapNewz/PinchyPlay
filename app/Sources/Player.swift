@@ -533,8 +533,8 @@ final class PlayerModel: NSObject {
         if let video = loadedVideo?.player { playlists?.first = isByHand ? limit : Quality.first(of: video, most: wish.most)?.size }
         sharpness.follow(next, in: player, loadedVideo?.player, isOurs: isOurs, wish: wish)
         watch(next)
-        try? AVAudioSession.sharedInstance().setCategory(.playback, mode: .moviePlayback)
-        try? AVAudioSession.sharedInstance().setActive(true)
+        // Its index is there already. Left to itself iOS takes another one, and has to wait for that.
+        next.startsOnFirstEligibleVariant = isOurs
         (isJumping, wasReady) = (false, false)
         let isRestart = isExact
         if let startAt, startAt > 0 {
@@ -545,6 +545,9 @@ final class PlayerModel: NSObject {
         }
         player.replaceCurrentItem(with: next)
         note("opens another way, \(ways.count) left, from \(startAt ?? 0)")
+        // It loads meanwhile: iOS can take a while for this.
+        try? AVAudioSession.sharedInstance().setCategory(.playback, mode: .moviePlayback)
+        try? AVAudioSession.sharedInstance().setActive(true)
         if staysPaused { player.pause() } else { go(patiently: isRestart) }
     }
 
