@@ -36,7 +36,7 @@ The core never touches the network or the disk. It turns questions into requests
 | `core/src/feed.rs`, `watch.rs` | Lists and the page below a video |
 | `core/src/player.rs`, `hls.rs` | Picks streams, writes playlists for Apple's player |
 | `core/src/account.rs` | Signing in with a code, history |
-| `core/src/theme.rs` | Colors, the same as in the [Firefox extension](https://github.com/TrapNewz/RustTube) |
+| `core/src/theme.rs` | Colors, the same as in the [Firefox extension](https://github.com/TrapNewz/PinchyPlay-Firefox) |
 | `core/src/lib.rs` | The functions Swift calls. Bytes in, bytes out |
 | `app/Sources/YouTube.swift` | Sends requests, remembers replies, starts loading early |
 | `app/Sources/Player.swift` | Plays, also in the background |
