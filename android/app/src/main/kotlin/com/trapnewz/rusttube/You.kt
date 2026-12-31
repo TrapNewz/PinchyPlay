@@ -13,6 +13,7 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -82,6 +83,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.heading
@@ -362,16 +364,24 @@ fun LookPage(page: Page, room: PaddingValues) = SettingsPage("Customization", pa
                 val colors = if (isDark) choice.dark else choice.light
                 val isOn = Settings.color == choice.id
                 Column(Modifier.width(78.dp).soft { Settings.color = choice.id }, horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Box(
-                        Modifier.size(56.dp).clip(if (isOn) RoundedCornerShape(18.dp) else CircleShape).background(Colors.parse(colors["primary"])),
-                        contentAlignment = Alignment.Center,
-                    ) { if (isOn) Icon(Icons.Rounded.Check, null, tint = Colors.parse(colors["on-primary"])) }
+                    val (front, back) = Colors.parse(colors["on-primary"]) to Colors.parse(colors["primary"])
+                    val edge = if (isOn) RoundedCornerShape(18.dp) else CircleShape
+                    if (choice.isAlwaysBlack) {
+                        // Half white and half black. One of them is always as bright or as dark as what is behind.
+                        Box(
+                            Modifier.size(56.dp).clip(edge).background(Brush.horizontalGradient(0.5f to back, 0.5f to front))
+                                .border(1.dp, MaterialTheme.colorScheme.outline, edge),
+                            contentAlignment = Alignment.Center,
+                        ) { if (isOn) Icon(Icons.Rounded.Check, null, Modifier.clip(CircleShape).background(back).padding(3.dp), front) }
+                    } else {
+                        Box(Modifier.size(56.dp).clip(edge).background(back), contentAlignment = Alignment.Center) { if (isOn) Icon(Icons.Rounded.Check, null, tint = front) }
+                    }
                     Text(said(choice.name), textAlign = TextAlign.Center, style = MaterialTheme.typography.labelSmall)
                 }
             }
         }
     }
-    Rows("Light or dark") {
+    if (Colors.isAlwaysBlack(Settings.color)) Note("Always black, day and night. The other colors can be light, too.") else Rows("Light or dark") {
         ChoiceRow("Light or dark", null, listOf("system", "light", "dark"), Settings.mode, title = {
             when (it) {
                 "light" -> said("Light")

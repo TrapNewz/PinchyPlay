@@ -21,10 +21,21 @@ pub enum Color {
     Green,
     Violet,
     Mocha,
+    /// White buttons on black, without any colour.
+    Mono,
     /// Follows the thumbnail of the video that is playing.
     Video,
     /// The colour in [`Settings::custom`].
     Custom,
+}
+
+impl Color {
+    /// Black day and night: it would not be itself on white. The apps then leave out
+    /// the choice between light and dark.
+    #[must_use]
+    pub fn is_always_black(self) -> bool {
+        self == Self::Mono
+    }
 }
 
 /// The two colours that are not fixed, as `#rrggbb`.
@@ -59,7 +70,12 @@ pub fn theme(settings: &Settings) -> String {
     };
     let choices: Vec<_> = CHOICES
         .iter()
-        .map(|(color, name)| json!({ "id": color, "name": name, "light": named(*color, false), "dark": named(*color, true) }))
+        .map(|(color, name)| {
+            json!({
+                "id": color, "name": name, "always_black": color.is_always_black(),
+                "light": named(*color, false), "dark": named(*color, true),
+            })
+        })
         .collect();
     json!({
         "light": named(settings.color, false),
@@ -72,13 +88,14 @@ pub fn theme(settings: &Settings) -> String {
 /// Shown when a picture has no colour worth using.
 const FALLBACK: u32 = 0x42_85f4;
 
-pub const CHOICES: [(Color, &str); 8] = [
+pub const CHOICES: [(Color, &str); 9] = [
     (Color::Blue, "Blue"),
     (Color::Red, "Red"),
     (Color::Yellow, "Yellow"),
     (Color::Green, "Green"),
     (Color::Violet, "Violet"),
     (Color::Mocha, "Mocha"),
+    (Color::Mono, "Black and white"),
     (Color::Video, "From the video"),
     (Color::Custom, "Your own"),
 ];
@@ -88,7 +105,7 @@ pub type Palette = Vec<(&'static str, Rgb)>;
 
 pub fn palette(settings: &Settings, color: Color, dark: bool) -> Palette {
     let mut palette = grey(settings, color, dark);
-    if dark && settings.black {
+    if dark && settings.black && !color.is_always_black() {
         for (name, color) in &mut palette {
             // What lies higher stays a bit lighter, or nobody would see where a card ends.
             let part = match *name {
@@ -109,6 +126,7 @@ pub fn palette(settings: &Settings, color: Color, dark: bool) -> Palette {
 fn grey(settings: &Settings, color: Color, dark: bool) -> Palette {
     let seed = match color {
         Color::Mocha => return mocha(dark),
+        Color::Mono => return mono(),
         Color::Blue => 0x42_85f4,
         Color::Red => 0xea_4335,
         Color::Yellow => 0xfb_bc05,
@@ -173,6 +191,32 @@ fn mocha(dark: bool) -> Palette {
     ]
 }
 
+/// Black and white, and greys for what lies between. The same for light and dark. What
+/// has to be seen first is white: buttons, chosen things, switches.
+fn mono() -> Palette {
+    let grey = |light| Rgb::new(light, light, light);
+    vec![
+        ("primary", grey(0xff)),
+        ("on-primary", grey(0x00)),
+        ("primary-container", grey(0x33)),
+        ("on-primary-container", grey(0xff)),
+        ("secondary-container", grey(0x3a)),
+        ("on-secondary-container", grey(0xff)),
+        ("tertiary", grey(0xb3)),
+        ("surface", grey(0x00)),
+        ("surface-low", grey(0x0d)),
+        ("surface-container", grey(0x14)),
+        ("surface-high", grey(0x1f)),
+        ("surface-highest", grey(0x2b)),
+        ("on-surface", grey(0xff)),
+        ("on-surface-variant", grey(0xbd)),
+        ("outline", grey(0x8a)),
+        ("outline-variant", grey(0x3a)),
+        ("inverse-surface", grey(0xff)),
+        ("inverse-on-surface", grey(0x00)),
+    ]
+}
+
 fn parse(hex: &str) -> u32 {
     u32::from_str_radix(hex.trim_start_matches('#'), 16).unwrap_or(FALLBACK)
 }
@@ -227,7 +271,8 @@ mod tests {
                     ..Settings::default()
                 };
                 let p = palette(&settings, color, dark);
-                assert_eq!(get(&p, "surface") == Rgb::new(0, 0, 0), black, "{name}");
+                let is_black = black || color.is_always_black();
+                assert_eq!(get(&p, "surface") == Rgb::new(0, 0, 0), is_black, "{name}");
                 for (text, behind) in [
                     ("on-surface", "surface"),
                     ("on-surface", "surface-highest"),
@@ -260,6 +305,41 @@ mod tests {
         for (color, _) in CHOICES {
             assert_eq!(names(color), names(Color::Blue));
         }
+    }
+
+    #[test]
+    fn black_and_white_has_no_colour_and_no_light_side() {
+        let usual = palette(&Settings::default(), Color::Mono, true);
+        for (name, c) in &usual {
+            assert!(c.red == c.green && c.green == c.blue, "{name} is no grey");
+        }
+        assert_eq!(get(&usual, "primary"), Rgb::new(255, 255, 255));
+        assert_eq!(get(&usual, "on-primary"), Rgb::new(0, 0, 0));
+        for (dark, black) in [(false, false), (false, true), (true, true)] {
+            let settings = Settings {
+                black,
+                ..Settings::default()
+            };
+            assert_eq!(palette(&settings, Color::Mono, dark), usual);
+        }
+    }
+
+    #[test]
+    fn the_apps_hear_which_choice_is_always_black() {
+        let wish: Settings =
+            serde_json::from_str(r##"{"color":"mono","custom":"#00897b","video":"#4285f4"}"##)
+                .unwrap();
+        let answer: serde_json::Value = serde_json::from_str(&theme(&wish)).unwrap();
+        assert_eq!(answer["light"], answer["dark"]);
+        assert_eq!(answer["dark"]["surface"], "#000000");
+        let black: Vec<_> = answer["choices"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .filter(|c| c["always_black"] == true)
+            .map(|c| &c["id"])
+            .collect();
+        assert_eq!(black, ["mono"]);
     }
 
     #[test]

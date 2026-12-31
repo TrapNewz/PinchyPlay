@@ -51,7 +51,7 @@ private struct Themed: ViewModifier {
     @Environment(\.colorScheme) private var scheme
 
     func body(content: Content) -> some View {
-        let isDark = theme.mode == .system ? scheme == .dark : theme.mode == .dark
+        let isDark = theme.isDark(on: scheme)
         let palette = isDark ? theme.dark : theme.light
         // The clock is above a black video then, so its letters have to be bright.
         // Left to itself, iOS sees to that on its own.
@@ -63,7 +63,7 @@ private struct Themed: ViewModifier {
             .environment(\.isGlass, theme.style == .glass)
             .environment(\.frost, theme.frost)
             .tint(palette[.primary])
-            .preferredColorScheme(theme.mode == .system ? nil : theme.mode == .dark || isBright ? .dark : .light)
+            .preferredColorScheme(isBright ? .dark : theme.wished)
     }
 }
 

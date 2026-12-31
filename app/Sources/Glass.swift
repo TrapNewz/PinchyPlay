@@ -104,7 +104,7 @@ struct Ground: View {
         ZStack {
             palette[.surface]
             // Black means black.
-            if isGlass, !(scheme == .dark && theme.isBlack) {
+            if isGlass, !theme.isBlack(in: scheme) {
                 glow(palette[.primary], 0.38, UnitPoint(x: 0.05, y: 0.02), 420)
                 glow(palette[.tertiary], 0.32, UnitPoint(x: 1, y: 0.38), 380)
                 glow(palette[.primaryContainer], 0.55, UnitPoint(x: 0.1, y: 0.95), 460)
