@@ -243,7 +243,7 @@ struct WatchingPage: View {
                 choice("Quality on Wi-Fi", $watching.wifiHeight, [0, 2160, 1440, 1080, 720, 480, 360], Self.height)
                 choice("Quality on mobile data", $watching.mobileHeight, [0, 1080, 720, 480, 360, 240, 144], Self.height)
                 toggle("Save internet", "With automatic quality: as sharp as the screen can show and not more, and less with the screen off. A quality you choose yourself is always loaded.", $watching.fitsScreen)
-                toggle("Start sooner", "The video you will most likely tap is prepared already, and the start of the next Short is loaded. Uses a little more internet.", $watching.startsSooner)
+                toggle("Start sooner", "The start of the video you will most likely tap and of the next Short is loaded already. Uses more internet, on mobile data only for Shorts.", $watching.startsSooner)
                 toggle("Quick quality", "Automatic quality starts as sharp as your internet allowed last time, and gets sharper at once when the internet gets faster. Turned off, the player chooses alone. Counts from the next video on.", $watching.leadsQuality)
                 toggle("Remember for each channel", "A channel keeps the speed and captions you choose while watching it.", features.toggle(.habits))
                 if features.isOn(.habits), !features.habits.isEmpty {
