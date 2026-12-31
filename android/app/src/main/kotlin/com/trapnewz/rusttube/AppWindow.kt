@@ -103,6 +103,7 @@ class App : Application() {
         HomeStore.open(this)
         Playing.open(this)
         Updates.open(this)
+        Probe.run()
     }
 
     override fun onConfigurationChanged(newConfig: Configuration) {
