@@ -594,9 +594,7 @@ final class PlayerModel: NSObject {
     func preload(_ new: Item, _ loaded: Loaded) {
         let video = loaded.player
         guard item == nil, held?.id != new.id || held?.loaded.reply != loaded.reply, !video.live, !video.video.isEmpty, video.audio != nil,
-              UIApplication.shared.applicationState == .active, surface.playerLayer.player != nil else {
-            return note("loads nothing ahead, \(item == nil ? "nothing" : "another") is open, \(held == nil ? "nothing" : "one") waits")
-        }
+              UIApplication.shared.applicationState == .active, surface.playerLayer.player != nil else { return }
         let playlists = Playlists(loaded)
         let first = Quality.first(of: video, most: Watching.shared.usualLimit)?.size
         playlists.first = first
@@ -1123,6 +1121,7 @@ final class PlayerModel: NSObject {
         // Once somebody stays with a video: the first one below it is what they most likely tap.
         if hasPicture, isOpen, -opened.timeIntervalSinceNow > 3, Ahead.isAllowed, let next, !next.live, early != next.id {
             early = next.id
+            guard Ahead.shared.mayAsk(for: next.id) else { return }
             Task { await YouTube.shared.lookAhead(next.id) }
         }
         guard length > 40, length - seconds < 25, let next, prepared != next.id,

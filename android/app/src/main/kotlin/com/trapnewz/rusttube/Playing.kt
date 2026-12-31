@@ -620,7 +620,7 @@ object Playing {
         if (hasPicture && isOpen && System.currentTimeMillis() - opened > 3000 && Ahead.isAllowed) {
             next?.takeIf { it.id != early && !it.live }?.let {
                 early = it.id
-                YouTube.prepare(it.id, withPage = false)
+                if (Ahead.mayAsk(it.id)) YouTube.prepare(it.id, withPage = false)
             }
         }
         if (length < 40 || length - seconds > 25 || loops || sleepsAt == -1L) return

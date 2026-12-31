@@ -4,7 +4,7 @@ The button "Publish" on GitHub shows the part of the current version.
 
 ## 0.4.2
 
-- Videos start sooner: the one you will most likely tap is prepared before you tap it. On the iPhone its first seconds are loaded on Wi-Fi, and so is the start of the next Short. A switch is under Watching: Start sooner
+- Videos start sooner: the one you will most likely tap is prepared before you tap it. On the iPhone its first seconds are loaded on Wi-Fi, and so is the start of the next Short. So that YouTube has less reason to refuse the app, it asks for twenty videos in ten minutes at most this way. A switch is under Watching: Start sooner
 - When YouTube refuses the app, for example with a VPN, you are told at once. Before, the app asked four times first, and again for every swipe in Shorts
 - Another network or another VPN server: the app tries the video again by itself
 - The message on a Short no longer lies over the like button

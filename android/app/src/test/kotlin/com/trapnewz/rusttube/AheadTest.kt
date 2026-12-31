@@ -43,4 +43,12 @@ class AheadTest {
         cards.shows("a", false)
         assertNull(cards.next(0))
     }
+
+    @Test
+    fun `twenty in ten minutes at most, whoever scrolls on`() {
+        val cards = Cards()
+        repeat(20) { assertEquals(true, cards.mayAsk("$it", it * 1000L)) }
+        assertEquals(false, cards.mayAsk("another", 30_000))
+        assertEquals(true, cards.mayAsk("another", 601_000))
+    }
 }

@@ -23,8 +23,20 @@ class Cards {
         if (isShown) seen.add(video)
     }
 
-    /** The one to prepare now. It counts as asked for. They are kept for an hour, see `Kept` in YouTube.kt. */
-    fun next(now: Long): String? = seen.take(2).firstOrNull { video -> asked[video]?.let { now - it > 3_000_000 } ?: true }?.also { asked[it] = now }
+    /** The one to prepare now. It counts as asked for. */
+    fun next(now: Long): String? = seen.take(2).firstOrNull { mayAsk(it, now) }
+
+    /**
+     * Once for each video while its answer is kept, see `Kept` in YouTube.kt. Whoever scrolls for a long time would ask
+     * YouTube for more videos than anybody watches, and that is what a bot looks like. So there are twenty in ten
+     * minutes at most. A tap always asks.
+     */
+    fun mayAsk(video: String, now: Long): Boolean {
+        asked.values.removeAll { now - it > 3_000_000 }
+        if (video in asked || asked.values.count { now - it < 600_000 } >= 20) return false
+        asked[video] = now
+        return true
+    }
 }
 
 object Ahead {
@@ -33,6 +45,8 @@ object Ahead {
     private var waiting: Job? = null
     private lateinit var power: PowerManager
     private lateinit var network: ConnectivityManager
+
+    fun mayAsk(video: String) = cards.mayAsk(video, SystemClock.elapsedRealtime())
 
     fun open(context: Context) {
         power = context.getSystemService(PowerManager::class.java)
