@@ -9,6 +9,7 @@
 pub mod account;
 pub mod comments;
 pub mod feed;
+pub mod fresh;
 pub mod hls;
 pub mod json;
 pub mod newest;
@@ -258,6 +259,12 @@ functions! {
             .collect();
         to(&feed::mix(&feeds, &watched))
     }
+
+    /// [`fresh::Watched`] in, the videos [`rt_mix`] should start from out.
+    rt_starts(input) { to(&fresh::starts(from(input)?)) }
+
+    /// [`fresh::Shown`] in, [`fresh::Fresh`] out.
+    rt_fresh(input) { to(&fresh::fresh(from(input)?)) }
 
     /// The reply of the search box in, a list of suggestions out.
     rt_suggestions(input) { to(&request::suggestions(input)) }

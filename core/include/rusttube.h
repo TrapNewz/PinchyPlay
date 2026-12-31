@@ -38,6 +38,8 @@ RTBytes rt_player(const uint8_t *_Nullable data, size_t len);
 RTBytes rt_master(const uint8_t *_Nullable data, size_t len);
 RTBytes rt_pieces(const uint8_t *_Nullable data, size_t len);
 RTBytes rt_mix(const uint8_t *_Nullable data, size_t len);
+RTBytes rt_starts(const uint8_t *_Nullable data, size_t len);
+RTBytes rt_fresh(const uint8_t *_Nullable data, size_t len);
 RTBytes rt_suggestions(const uint8_t *_Nullable data, size_t len);
 RTBytes rt_visitor(const uint8_t *_Nullable data, size_t len);
 RTBytes rt_theme(const uint8_t *_Nullable data, size_t len);

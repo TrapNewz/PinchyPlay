@@ -327,13 +327,17 @@ actor YouTube {
     /// Recommendations without an account: what YouTube would play after the
     /// last few videos, worked out on the phone.
     func basedOn(_ watched: [String]) async throws -> Feed {
-        let replies = await withTaskGroup(of: Data?.self) { group in
-            for video in watched.prefix(4) {
-                group.addTask { try? await self.send(Ask(ask: "watch", video: video)) }
+        struct Wish: Encodable {
+            var watched: [String]
+            var chance = UInt64.random(in: 0...UInt64.max)
+        }
+        let starts: [String] = (try? JSONEncoder().encode(Wish(watched: watched))).flatMap { Core.value(rt_starts, $0) } ?? []
+        let replies = await withTaskGroup(of: (Int, Data?).self) { group in
+            for (place, video) in starts.enumerated() {
+                group.addTask { (place, try? await self.send(Ask(ask: "watch", video: video))) }
             }
-            return await group.reduce(into: [Data]()) { all, reply in
-                if let reply { all.append(reply) }
-            }
+            // The list goes on with the first one, whichever came first.
+            return await group.reduce(into: [(Int, Data?)]()) { $0.append($1) }.sorted { $0.0 < $1.0 }.compactMap { $0.1 }
         }
         // Something else was wanted meanwhile. That is no missing connection.
         try Task.checkCancellation()
@@ -345,6 +349,21 @@ actor YouTube {
         }
         guard let feed: Feed = Core.value(rt_mix, input) else { throw Problem.unreadable }
         return feed
+    }
+
+    struct Sorted: Decodable, Sendable {
+        var feed: Feed
+        /// How many of them nobody has seen yet.
+        var new: Int
+    }
+
+    /// What was on the screen already goes behind the others.
+    func sorted(_ feed: Feed, seen: [String]) -> Sorted? {
+        struct Shown: Encodable {
+            var feed: Feed
+            var seen: [String]
+        }
+        return (try? JSONEncoder().encode(Shown(feed: feed, seen: seen))).flatMap { Core.value(rt_fresh, $0) }
     }
 
     // MARK: Videos

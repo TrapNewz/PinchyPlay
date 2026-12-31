@@ -231,6 +231,8 @@ struct FeedList<Top: View>: View {
     var filters = false
     /// The next part didn't come.
     var hasStopped = false
+    /// A card came onto the screen.
+    var saw: (Item) -> Void = { _ in }
     var retry: () -> Void
     var more: () -> Void
     @ViewBuilder var top: Top
@@ -273,7 +275,10 @@ struct FeedList<Top: View>: View {
                                         if item.kind == .channel { SmallCard(item: item) } else { LargeCard(item: item, width: width) }
                                     }
                                     .rises(place)
-                                    .onAppear { if item.id == last { more() } }
+                                    .onAppear {
+                                        saw(item)
+                                        if item.id == last { more() }
+                                    }
                                 }
                             }
                             .padding(.horizontal, 16)
@@ -330,7 +335,10 @@ struct FeedList<Top: View>: View {
             ScrollView(.horizontal) {
                 LazyHStack(spacing: 10) {
                     ForEach(block.items) { item in
-                        if item.kind == .short { ShortCard(item: item) } else { SmallCard(item: item).frame(width: 320) }
+                        Group {
+                            if item.kind == .short { ShortCard(item: item) } else { SmallCard(item: item).frame(width: 320) }
+                        }
+                        .onAppear { saw(item) }
                     }
                 }
                 .scrollTargetLayout()

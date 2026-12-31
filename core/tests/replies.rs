@@ -202,6 +202,8 @@ fn mixed_lists_take_turns_without_what_was_watched() {
     let mixed = mix(&[one, two], &["wwwwwwwwwww".to_owned()]);
     assert_eq!(ids(&mixed), ["aaaaaaaaaaa", "ccccccccccc", "bbbbbbbbbbb"]);
     assert!(mix(&[], &[]).blocks.is_empty());
+    let longer = Feed::of(mixed.blocks[0].items.clone(), Some("next".into()));
+    assert_eq!(mix(&[mixed, longer], &[]).more.as_deref(), Some("next"));
 }
 
 #[test]

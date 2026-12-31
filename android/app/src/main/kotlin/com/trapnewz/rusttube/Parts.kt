@@ -369,6 +369,8 @@ fun FeedList(
     retry: () -> Unit,
     refresh: () -> Unit,
     more: () -> Unit,
+    /** A card came onto the screen. */
+    saw: (Item) -> Unit = {},
     top: @Composable () -> Unit,
 ) {
     val feed = list.feed
@@ -393,6 +395,11 @@ fun FeedList(
                 val whole: androidx.compose.foundation.lazy.grid.LazyGridItemSpanScope.() -> GridItemSpan = { GridItemSpan(maxLineSpan) }
                 item("top", whole, "top") { top() }
                 if (!isEmpty) {
+                    // There is still something to see, but it is not new.
+                    val problem = list.problem
+                    if (problem != null && !feed.isEmpty) {
+                        item("problem", whole) { Text(problem, Modifier.padding(horizontal = 20.dp), MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall) }
+                    }
                     for ((place, block) in blocks.withIndex()) {
                         val title = block.title ?: if (block.items.firstOrNull()?.kind == Kind.SHORT) "Shorts" else null
                         if (title != null) {
@@ -403,11 +410,15 @@ fun FeedList(
                         if (block.layout == Layout.SHELF) {
                             item("shelf $place", whole, "shelf") {
                                 LazyRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                                    items(block.items, { "${it.kind} ${it.id}" }) { if (it.kind == Kind.SHORT) ShortCard(it, order) else Box(Modifier.width(280.dp)) { LargeCard(it, order) } }
+                                    items(block.items, { "${it.kind} ${it.id}" }) {
+                                        LaunchedEffect(it.id) { saw(it) }
+                                        if (it.kind == Kind.SHORT) ShortCard(it, order) else Box(Modifier.width(280.dp)) { LargeCard(it, order) }
+                                    }
                                 }
                             }
                         } else {
                             items(block.items, { "$place ${it.kind} ${it.id}" }, contentType = { it.kind }) {
+                                LaunchedEffect(it.id) { saw(it) }
                                 Box(Modifier.padding(horizontal = if (columns == 1) 16.dp else 8.dp)) { if (it.kind == Kind.CHANNEL) SmallCard(it, order) else LargeCard(it, order) }
                             }
                         }

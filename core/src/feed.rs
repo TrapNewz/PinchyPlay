@@ -43,29 +43,33 @@ pub struct Item {
     pub watched: Option<u64>,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum Layout {
     /// One below the other.
+    #[default]
     List,
     /// Side by side, to be swiped.
     Shelf,
 }
 
-#[derive(Debug, Clone, PartialEq, Serialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct Block {
     pub title: Option<String>,
+    #[serde(default)]
     pub layout: Layout,
+    #[serde(default)]
     pub items: Vec<Item>,
 }
 
-#[derive(Debug, Default, PartialEq, Serialize)]
+#[derive(Debug, Default, PartialEq, Serialize, Deserialize)]
 pub struct Feed {
+    #[serde(default)]
     pub blocks: Vec<Block>,
     /// Ask with this for the rest.
     pub more: Option<String>,
     /// What the page says about itself: "@TED", "28.1M subscribers", "5.9K videos".
-    #[serde(skip_serializing_if = "Vec::is_empty")]
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub about: Vec<String>,
 }
 
@@ -689,7 +693,7 @@ pub fn flat(feed: Feed) -> Feed {
 
 /// Several lists into one, taking turns, without repeats and without videos in
 /// `watched`. This is the home page of someone who is not signed in: what
-/// YouTube would play after the last few videos.
+/// YouTube would play after the last few videos. It goes on with the first list.
 pub fn mix(feeds: &[Feed], watched: &[String]) -> Feed {
     let mut seen: HashSet<&str> = watched.iter().map(String::as_str).collect();
     let mut lists: Vec<_> = feeds
@@ -724,6 +728,7 @@ pub fn mix(feeds: &[Feed], watched: &[String]) -> Feed {
     };
     Feed {
         blocks,
+        more: feeds.iter().find_map(|f| f.more.clone()),
         ..Feed::default()
     }
 }

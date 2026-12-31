@@ -37,6 +37,8 @@ fn function(name: &str) -> Option<Function> {
         "master" => core::rt_master,
         "pieces" => core::rt_pieces,
         "mix" => core::rt_mix,
+        "starts" => core::rt_starts,
+        "fresh" => core::rt_fresh,
         "suggestions" => core::rt_suggestions,
         "visitor" => core::rt_visitor,
         "theme" => core::rt_theme,

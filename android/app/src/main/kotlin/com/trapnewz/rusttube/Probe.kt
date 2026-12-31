@@ -58,41 +58,28 @@ object Probe {
 
     fun run() = CoroutineScope(Dispatchers.IO).launch {
         val ids = LinkedHashSet<String>()
-        var channel = "UCAuUUnT6oDeKwE6v1NGQxug"
-        for (video in listOf("jNQXAC9IVRw", "dQw4w9WgXcQ")) {
-            web("next $video", "next?prettyPrint=false", "\"videoId\":\"$video\"")?.let { reply ->
-                say(kinds(reply))
-                val cards = all(reply, "lockupViewModel")
-                cards.take(4).forEach { say("card ${pictures(it)}") }
-                if (video == "jNQXAC9IVRw") cards.firstOrNull()?.let { say("raw $it".take(6000)) }
-                cards.forEach { card -> (card as? JsonObject)?.get("contentId")?.let { ids += it.toString().trim('"') } }
-                say("ids ${cards.map { (it as? JsonObject)?.get("contentId") }}")
-                say("tokens ${all(reply, "continuationCommand").size}")
-            }
+        web("next", "next?prettyPrint=false", "\"videoId\":\"jNQXAC9IVRw\"")?.let { reply ->
+            all(reply, "lockupViewModel").forEach { card -> (card as? JsonObject)?.get("contentId")?.let { ids += it.toString().trim('"') } }
         }
-        web("search", "search?prettyPrint=false", "\"query\":\"cats\"")?.let { reply ->
+        for (id in ids.take(12) + listOf("jNQXAC9IVRw", "dQw4w9WgXcQ")) {
+            val names = listOf("vi/$id/hq720.jpg", "vi_webp/$id/hq720.webp", "vi_webp/$id/maxresdefault.webp", "vi/$id/sddefault.jpg", "vi_webp/$id/sddefault.webp", "vi_webp/$id/hqdefault.webp")
+            say("$id " + names.joinToString { it.substringAfter("$id/") + " " + size("https://i.ytimg.com/$it") })
+        }
+        val fields = listOf(
+            "contents/twoColumnWatchNextResults/results/results/contents/videoSecondaryInfoRenderer/owner/videoOwnerRenderer(title,thumbnail)",
+            "contents/twoColumnWatchNextResults/results/results/contents/videoSecondaryInfoRenderer/owner/videoOwnerRenderer(thumbnail,navigationEndpoint/browseEndpoint/browseId)",
+            "contents.twoColumnWatchNextResults.results.results.contents.videoSecondaryInfoRenderer.owner.videoOwnerRenderer.thumbnail",
+        )
+        for (one in fields) web("owner $one", "next?prettyPrint=false&fields=$one", "\"videoId\":\"dQw4w9WgXcQ\"")?.let { say(it.toString().take(1500)) }
+        for (kind in listOf("s68", "s176", "s240", "s900")) say("$kind ${size("https://yt3.googleusercontent.com/ytc/AIdro_koIFcCOrvh0KThLNOiazAIDu6hcs8bjkGNwe1f6A_OYm8=$kind-c-k-c0x00ffffff-no-rj")}")
+        // Home for televisions without anybody, and a video's page there: is the channel named in the menu?
+        tv("tv next", "next?prettyPrint=false", "\"videoId\":\"dQw4w9WgXcQ\"")?.let { reply ->
+            say("menus " + all(reply, "tileRenderer").take(6).joinToString { tile -> all(tile, "browseId").toString() })
+        }
+        tv("tv music", "browse?prettyPrint=false", "\"browseId\":\"FEtopics_music\"")?.let { reply ->
             say(kinds(reply))
-            (all(reply, "videoRenderer") + all(reply, "lockupViewModel")).take(3).forEach { say("card ${pictures(it)}") }
-        }
-        for ((name, path, extra) in listOf(
-            Triple("tv home", "browse?prettyPrint=false", "\"browseId\":\"FEwhat_to_watch\""),
-            Triple("tv topics", "browse?prettyPrint=false", "\"browseId\":\"FEtopics\""),
-            Triple("tv search", "search?prettyPrint=false", "\"query\":\"cats\""),
-            Triple("tv next", "next?prettyPrint=false", "\"videoId\":\"dQw4w9WgXcQ\""),
-            Triple("tv channel", "browse?prettyPrint=false", "\"browseId\":\"$channel\""),
-        )) {
-            tv(name, path, extra)?.let { reply ->
-                say(kinds(reply))
-                val tiles = all(reply, "tileRenderer")
-                tiles.take(4).forEach { say("tile ${pictures(it)}") }
-                tiles.firstOrNull { "TILE_CONTENT_TYPE_VIDEO" in it.toString() }?.let { say("raw $it".take(6000)) }
-            }
-        }
-        for (fields in listOf("metadata/channelMetadataRenderer/avatar", "metadata.channelMetadataRenderer.avatar", "header", "metadata", "microformat")) {
-            web("channel fields=$fields", "browse?prettyPrint=false&fields=$fields", "\"browseId\":\"$channel\"")?.let { say(it.toString().take(1500)) }
-        }
-        for (id in ids.take(14) + listOf("jNQXAC9IVRw", "dQw4w9WgXcQ", "AAAAAAAAAAA")) {
-            say("$id hq720 ${size("https://i.ytimg.com/vi/$id/hq720.jpg")}, max ${size("https://i.ytimg.com/vi/$id/maxresdefault.jpg")}, sd ${size("https://i.ytimg.com/vi/$id/sddefault.jpg")}, hq ${size("https://i.ytimg.com/vi/$id/hqdefault.jpg")}")
+            all(reply, "tileRenderer").take(3).forEach { say("tile ${pictures(it)} ${all(it, "browseId")}") }
+            all(reply, "tileRenderer").firstOrNull()?.let { say("raw $it".take(3000)) }
         }
         say("== end")
     }
