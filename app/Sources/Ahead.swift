@@ -22,6 +22,9 @@ final class Ahead {
         waiting = Task {
             // Whoever still scrolls doesn't tap.
             try? await Task.sleep(for: .milliseconds(600))
+            #if DEBUG
+            FileHandle.standardError.write(Data("[ahead] \(seen.map { "\($0.item.id) \(String(describing: $0.tab))" }), tab \(Router.shared.tab), useful \(isUseful)\n".utf8))
+            #endif
             for (place, item) in seen.filter({ $0.tab == Router.shared.tab }).map(\.item).prefix(2).enumerated() {
                 guard !Task.isCancelled, isUseful else { return }
                 await YouTube.shared.lookAhead(item.id)

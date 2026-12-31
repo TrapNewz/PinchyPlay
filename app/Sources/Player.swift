@@ -553,6 +553,7 @@ final class PlayerModel: NSObject {
             next = AVPlayerItem(asset: AVURLAsset(url: url, options: [AVURLAssetHTTPUserAgentKey: YouTube.agent]))
         }
         held = nil
+        if !player.allowsExternalPlayback { player.allowsExternalPlayback = true }
         next.audioTimePitchAlgorithm = .spectral
         speak(next)
         let wish = sharpnessWish()
@@ -593,9 +594,9 @@ final class PlayerModel: NSObject {
     func preload(_ new: Item, _ loaded: Loaded) {
         let video = loaded.player
         guard item == nil, held?.id != new.id || held?.loaded.reply != loaded.reply, !video.live, !video.video.isEmpty, video.audio != nil,
-              UIApplication.shared.applicationState == .active, surface.playerLayer.player != nil,
-              // A television would show it.
-              !AVAudioSession.sharedInstance().currentRoute.outputs.contains(where: { $0.portType == .airPlay }) else { return }
+              UIApplication.shared.applicationState == .active, surface.playerLayer.player != nil else {
+            return note("loads nothing ahead, \(item == nil ? "nothing" : "another") is open, \(held == nil ? "nothing" : "one") waits")
+        }
         let playlists = Playlists(loaded)
         let first = Quality.first(of: video, most: Watching.shared.usualLimit)?.size
         playlists.first = first
@@ -606,7 +607,10 @@ final class PlayerModel: NSObject {
         let place = Places.shared.start(of: new)
         if let place, place > 0 { Self.begin(next, at: place, isExact: false) }
         player.pause()
+        // Not on a television.
+        player.allowsExternalPlayback = false
         player.replaceCurrentItem(with: next)
+        note("loads the start of a card at \(first ?? 0)p")
         held = Held(id: new.id, loaded: loaded, playlists: playlists, item: next, startAt: place)
     }
 
@@ -846,8 +850,6 @@ final class PlayerModel: NSObject {
             // Headphones were pulled out, and iOS paused. It must not go on aloud by itself.
             let reason = message.userInfo?[AVAudioSessionRouteChangeReasonKey] as? UInt
             if reason == AVAudioSession.RouteChangeReason.oldDeviceUnavailable.rawValue, self?.item != nil { self?.staysPaused = true }
-            // It could be a television now, and what is only loaded isn't for that.
-            if self?.item == nil { self?.drop() }
         }.store(in: &watching)
         center.publisher(for: UIApplication.didEnterBackgroundNotification).sink { [weak self] _ in
             guard let self else { return }
