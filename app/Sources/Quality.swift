@@ -39,9 +39,9 @@ enum Quality {
         // Who loads early doesn't know the screen yet. It is hardly ever another one than before.
         let most = most ?? known.withLock { $0.most }
         // Sharp from the start where the internet was fast enough for it the last time.
-        let isFast = player.video.first { $0.size == 720 }.map { speed > 3 * Double($0.bitrate + (player.audio?.bitrate ?? 0)) } ?? false
-        let usual = isFast ? 720 : 480
-        let small = most > 0 ? min(most, usual) : usual
+        let (known, sound) = (speed, player.audio?.bitrate ?? 0)
+        let quick = player.video.first { $0.size <= (most > 0 ? most : 720) && known > 3 * Double($0.bitrate + sound) }?.size ?? 0
+        let small = max(quick, most > 0 ? min(most, 480) : 480)
         let size = isOurs ? Core.answer(Now(player, speed: speed, most: most))?.size : small
         return player.video.first { $0.size <= size ?? small } ?? player.video.last
     }
