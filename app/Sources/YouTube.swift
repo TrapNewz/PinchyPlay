@@ -96,7 +96,9 @@ struct Loaded: Sendable {
     struct Phone: Encodable {
         var av1 = YouTube.av1
         var voice: String?
-        var tallest: Int?
+        /// For the list of qualities, see `Wish` in core/src/hls.rs.
+        var first: Int?
+        var only: Int?
         var itag: Int?
         var reply: Int?
     }
@@ -219,9 +221,6 @@ actor YouTube {
         indexes[stream.url] = task
         return task
     }
-
-    /// The one the player starts with, see `START` in core/src/hls.rs.
-    private func first(of player: Player) -> Stream? { player.video.first { $0.size <= 480 } ?? player.video.last }
 
     /// Part of a file.
     func bytes(of address: String, from first: Int, to last: Int) async throws -> Data {
@@ -459,7 +458,7 @@ actor YouTube {
             }
             let player = loaded.player
             if !player.live {
-                if let video = first(of: player) { _ = indexTask(video) }
+                if let video = Quality.first(of: player) { _ = indexTask(video) }
                 if let sound = player.audio { _ = indexTask(sound) }
             }
             return loaded

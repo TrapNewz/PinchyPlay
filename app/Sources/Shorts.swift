@@ -26,8 +26,14 @@ final class ShortsModel {
     @ObservationIgnored let surface = PlayerSurface()
     @ObservationIgnored private let player = AVPlayer()
     @ObservationIgnored private var opened: Opened?
+    @ObservationIgnored private let sharpness = Sharpness()
+    @ObservationIgnored private var loaded: Loaded?
+    /// Nothing but the chosen height is loaded, see `insist`.
+    @ObservationIgnored private var insists = false
     /// Every quality this short has.
     private(set) var streams: [Stream] = []
+    /// What is on the screen right now, like 1080.
+    private(set) var shownHeight: Int?
     @ObservationIgnored private var opening: Task<Void, Never>?
     @ObservationIgnored private var asking: Task<HistoryAddresses?, Never>?
     @ObservationIgnored private var play = ""
@@ -55,7 +61,18 @@ final class ShortsModel {
     private init() {
         surface.playerLayer.player = player
         surface.playerLayer.videoGravity = .resizeAspect
-        surface.resized = { [weak self] in self?.fit() }
+        surface.resized = { [weak self] in
+            self?.fit()
+            self?.fitToLimit()
+        }
+        sharpness.note = { PlayerModel.shared.note("short " + $0) }
+        sharpness.missed = { [weak self] in self?.insist() }
+        player.publisher(for: \.currentItem?.presentationSize).receive(on: RunLoop.main).sink { [weak self] size in
+            guard let self else { return }
+            let lines = size.map { Int(min($0.width, $0.height)) } ?? 0
+            let height = lines > 0 ? streams.map(\.size).min { abs($0 - lines) < abs($1 - lines) } : nil
+            if height != shownHeight { withAnimation(Motion.effect) { self.shownHeight = height } }
+        }.store(in: &watching)
         surface.playerLayer.publisher(for: \.isReadyForDisplay).receive(on: RunLoop.main).sink { [weak self] isReady in
             guard let self, isReady != hasPicture else { return }
             if isReady { fit() }
@@ -169,20 +186,63 @@ final class ShortsModel {
         withAnimation(Motion.effect) { standings[id] = Standing(subscribed: mine?.subscribed ?? found.subscribed, opinion: mine?.opinion ?? found.opinion) }
     }
 
-    /// How sharp the short may get. It changes while it plays, nothing starts anew.
-    func fitToLimit(_ next: AVPlayerItem? = nil) {
-        guard let item = next ?? player.currentItem else { return }
-        let height = Watching.shared.shortsHeight
-        Quality.limit(item, to: Quality.side(height > 0 ? height : nil, streams))
+    /// The height that is chosen, or the next smaller one this short has. Nothing for automatic.
+    var chosenHeight: Int? {
+        let wanted = Watching.shared.shortsHeight
+        guard wanted > 0 else { return nil }
+        return streams.map(\.size).filter { $0 <= wanted }.max() ?? streams.map(\.size).min()
+    }
+
+    /// The screen, or what someone wants, is another one. It changes while the short plays.
+    func fitToLimit() {
+        guard player.currentItem != nil else { return }
+        let new = wish()
+        guard insists, new.chosen != sharpness.wish.chosen else { return sharpness.change(new) }
+        // The list of this one has nothing else.
+        insists = false
+        startAgain()
+    }
+
+    /// The internet looks too slow for the height that was chosen, see `PlayerModel.insist`.
+    private func insist() {
+        guard !insists else { return }
+        insists = true
+        startAgain()
+    }
+
+    private func startAgain() {
+        guard let loaded, repairing == nil else { return }
+        still = opened?.still() ?? still
+        start(loaded, at: seconds)
+    }
+
+    private func wish() -> Sharpness.Wish {
+        // A short is over soon, and most of them are left before that.
+        let ahead = Watching.shared.fitsScreen ? 20.0 : 0
+        if let chosenHeight { return Sharpness.Wish(chosen: chosenHeight, ahead: ahead) }
+        // Mobile data can have a limit for everything.
+        var most = Watching.shared.usualLimit ?? 0
+        if Watching.shared.fitsScreen, !streams.isEmpty {
+            // It fills the screen, so its short side is as wide as that. A tenth less isn't seen.
+            let screen = Turning.screen
+            let wide = min(screen.bounds.width, screen.bounds.height) * screen.scale
+            let sizes = streams.map(\.size).sorted()
+            let useful = sizes.first { Double($0) >= wide * 0.9 } ?? sizes[sizes.count - 1]
+            most = most > 0 ? min(most, useful) : useful
+        }
+        return Sharpness.Wish(most: most, ahead: ahead, saves: Watching.shared.isMobile && Watching.shared.fitsScreen)
     }
 
     private func start(_ loaded: Loaded, at place: Double = 0) {
-        guard let new = Opened(loaded) else {
+        self.loaded = loaded
+        streams = loaded.player.video
+        let wish = self.wish()
+        let first = wish.chosen > 0 ? wish.chosen : Quality.first(of: loaded.player, most: wish.most)?.size
+        guard let new = Opened(loaded, first: first, only: insists && wish.chosen > 0 ? wish.chosen : nil) else {
             itemProblem = "This short can't be played right now."
             return
         }
         opened = new
-        streams = loaded.player.video
         // A failed one has no time that goes on, so nobody else would notice.
         failing = []
         new.item.publisher(for: \.status).receive(on: DispatchQueue.main).sink { [weak self] status in
@@ -206,7 +266,7 @@ final class ShortsModel {
         // To the exact picture. Left to itself iOS takes one it can start with more easily, and
         // that is some seconds earlier.
         if place > 0.1 { new.item.seek(to: CMTime(seconds: place, preferredTimescale: 600), toleranceBefore: .zero, toleranceAfter: .zero, completionHandler: nil) }
-        fitToLimit(new.item)
+        sharpness.follow(new.item, in: player, loaded.player, isOurs: new.isOurs, wish: wish)
         player.replaceCurrentItem(with: new.item)
         if asking == nil { askAccount() }
         if isActive { go() }
@@ -326,7 +386,9 @@ final class ShortsModel {
         repairing?.cancel()
         (repairing, renewing, recovery, seconds, still) = (nil, nil, Recovery(), 0, nil)
         failing = []
+        sharpness.stop()
         player.replaceCurrentItem(with: nil)
+        (streams, loaded, insists) = ([], nil, false)
         (opened, asking, itemProblem, share, hasPicture) = (nil, nil, nil, 0, false)
     }
 
@@ -685,11 +747,28 @@ private struct ShortPage: View {
                 button("text.bubble", "Comments", "Comments") { showsComments = true }
                     .commentsSheet($showsComments, video: item.id, token: page?.comments)
             }
+            if isCurrent, !model.streams.isEmpty { quality.transition(.scale(scale: 0.5).combined(with: .opacity)) }
             if let url = URL(string: "https://youtube.com/shorts/\(item.id)") {
                 ShareLink(item: url) { label("square.and.arrow.up", "Share") }.buttonStyle(Soft(scale: 0.85))
             }
         }
         .glassGroup(14)
+    }
+
+    /// Counts for every Short from here on: whoever swipes doesn't want to choose again each time.
+    private var quality: some View {
+        let shown = model.shownHeight.map { "\($0)p" }
+        return Menu {
+            Picker("Quality", selection: Binding { model.chosenHeight ?? 0 } set: { Watching.shared.shortsHeight = $0 }) {
+                Text(said("Automatic") + (model.chosenHeight == nil ? shown.map { " · " + $0 } ?? "" : "")).tag(0)
+                ForEach(model.streams.map(\.size).reduce(into: [Int]()) { if !$0.contains($1) { $0.append($1) } }, id: \.self) { Text(verbatim: "\($0)p").tag($0) }
+            }
+        } label: {
+            label("slider.horizontal.3", shown ?? "Quality").contentTransition(.numericText())
+        }
+        .buttonStyle(Soft(scale: 0.85))
+        .accessibilityLabel("Quality")
+        .accessibilityValue(shown ?? said("Automatic"))
     }
 
     private func button(_ icon: String, _ words: String?, _ name: String, action: @escaping () -> Void) -> some View {

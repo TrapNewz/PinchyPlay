@@ -829,6 +829,29 @@
         }
       }
     },
+    "Automatic quality starts as sharp as your internet allowed last time, and gets sharper at once when the internet gets faster. Turned off, the player chooses alone. Counts from the next video on.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Automatic quality starts as sharp as your internet allowed last time, and gets sharper at once when the internet gets faster. Turned off, the player chooses alone. Counts from the next video on."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "La qualité automatique commence aussi nette que ta connexion le permettait la dernière fois, et devient plus nette tout de suite quand la connexion s'améliore. Désactivé, le lecteur choisit tout seul. Compte à partir de la prochaine vidéo."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "自动画质一开始就按你上次网速所允许的清晰度播放，网速变快时立即变得更清晰。关闭后完全由播放器选择。从下一个视频开始生效。"
+          }
+        }
+      }
+    },
     "Autoplay": {
       "extractionState": "manual",
       "localizations": {
@@ -5084,6 +5107,29 @@
         }
       }
     },
+    "Quality of Shorts": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Quality of Shorts"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Qualité des Shorts"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Shorts 画质"
+          }
+        }
+      }
+    },
     "Quality on Wi-Fi": {
       "extractionState": "manual",
       "localizations": {
@@ -5149,6 +5195,29 @@
           "stringUnit": {
             "state": "translated",
             "value": "队列"
+          }
+        }
+      }
+    },
+    "Quick quality": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Quick quality"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Qualité rapide"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "快速画质"
           }
         }
       }
@@ -8070,6 +8139,29 @@
           "stringUnit": {
             "state": "translated",
             "value": "你停在了 %@。看看前面内容的简短回顾。"
+          }
+        }
+      }
+    },
+    "Your internet is too slow for it, %@p right now": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Your internet is too slow for it, %@p right now"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ta connexion est trop lente pour ça, %@p en ce moment"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "你的网速不够，目前为 %@p"
           }
         }
       }

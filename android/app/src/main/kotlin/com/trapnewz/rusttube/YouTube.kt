@@ -408,8 +408,7 @@ object YouTube {
                 val loaded = find(video)
                 val player = loaded.player
                 if (!player.live) {
-                    // The one the player starts with, see `START` in core/src/hls.rs.
-                    (player.video.firstOrNull { it.size <= 480 } ?: player.video.lastOrNull())?.let(::indexTask)
+                    Quality.first(player)?.let(::indexTask)
                     player.audio?.let(::indexTask)
                 }
                 loaded
@@ -429,7 +428,7 @@ object YouTube {
 
     /** One of the playlists the player asks for: the list of qualities, or the pieces of one stream. */
     suspend fun playlist(name: String, loaded: Loaded): ByteArray? {
-        val itag = name.toIntOrNull() ?: return Core.run("master", Core.joined(phone(loaded.voice), loaded.reply))
+        val itag = name.toIntOrNull() ?: return Core.run("master", Core.joined(phone(loaded.voice, "first" to Quality.first(loaded.player)?.size), loaded.reply))
         val stream = (loaded.player.video + listOfNotNull(loaded.player.audio)).firstOrNull { it.itag == itag } ?: return null
         return Core.run("pieces", Core.joined(phone(loaded.voice, "itag" to itag, "reply" to loaded.reply.size), loaded.reply, index(stream)))
     }

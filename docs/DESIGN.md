@@ -36,16 +36,18 @@ The core never touches the network or the disk. It turns questions into requests
 | `core/src/feed.rs`, `watch.rs` | Lists and the page below a video |
 | `core/src/fresh.rs`, `pictures.rs` | What is new on the home page comes first, and which size of a picture to load |
 | `core/src/player.rs`, `hls.rs` | Picks streams, writes playlists for Apple's player |
+| `core/src/quality.rs` | How sharp a video may be right now, from the speed of the internet and what is loaded |
 | `core/src/account.rs` | Signing in with a code, history |
 | `core/src/theme.rs` | Colors, the same as in the [Firefox extension](https://github.com/TrapNewz/PinchyPlay-Firefox) |
 | `core/src/glow.rs` | Ambient mode: the light around a video on a black page |
 | `core/src/lib.rs` | The functions Swift calls. Bytes in, bytes out |
 | `app/Sources/YouTube.swift` | Sends requests, remembers replies, starts loading early |
 | `app/Sources/Player.swift` | Plays, also in the background |
+| `app/Sources/Quality.swift` | Tells the core what it sees and sets its answer as a limit, for videos and Shorts. Its automatic choice is off at first: Apple's player beat an earlier rule, and this one is not measured yet. A quality chosen by hand always goes through here |
 | `app/Sources/WatchScreen.swift` | The large player, the small one and everything between |
 | `app/Sources/Ambient.swift` | Takes a tiny picture of the video every two seconds for that light, while someone sees it |
 | `app/Sources/Parts.swift`, `Theme.swift` | Material parts and springs |
-| `Core`, `Account`, `YouTube`, `Stores`, `Places`, `Opened`, `Pictures`, `Theme` in `app/Sources`, and `app/Resources` | Also used by [PinchyPlay TV](https://github.com/TrapNewz/PinchyPlay-TV), which has this repository as a folder |
+| `Core`, `Account`, `YouTube`, `Stores`, `Places`, `Opened`, `Pictures`, `Quality`, `Theme` in `app/Sources`, and `app/Resources` | Also used by [PinchyPlay TV](https://github.com/TrapNewz/PinchyPlay-TV), which has this repository as a folder |
 
 ## Why it is fast
 

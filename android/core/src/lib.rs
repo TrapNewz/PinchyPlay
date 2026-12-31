@@ -35,6 +35,7 @@ fn function(name: &str) -> Option<Function> {
         "watch" => core::rt_watch,
         "player" => core::rt_player,
         "master" => core::rt_master,
+        "quality" => core::rt_quality,
         "pieces" => core::rt_pieces,
         "pictures" => core::rt_pictures,
         "logo" => core::rt_logo,

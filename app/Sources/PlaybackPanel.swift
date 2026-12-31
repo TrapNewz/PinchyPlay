@@ -133,7 +133,7 @@ struct PlaybackPanel: View {
     }
 
     private var quality: String {
-        if let limit = model.limit { return "\(limit)p" }
+        if let limit = model.limit { return model.isTooSlow ? "\(limit)p · \(model.shownHeight ?? 0)p" : "\(limit)p" }
         return model.shownHeight.map { said("Automatic") + " · \($0)p" } ?? said("Automatic")
     }
 
@@ -218,7 +218,8 @@ struct PlaybackPanel: View {
             return [Choice(id: "0", name: said("Automatic"), words: now, isOn: model.limit == nil) { model.choose(Int?.none) }]
                 + model.heights.map { height in
                     let cost = model.cost(of: height)
-                    let words = cost.map { cost in
+                    let isTooSlow = model.isTooSlow && model.limit == height
+                    let words = isTooSlow ? String(localized: "Your internet is too slow for it, \(String(model.shownHeight ?? 0))p right now") : cost.map { cost in
                         let data = String(localized: "About \(cost.megabytes) MB a minute")
                         return cost.fps > 30 ? data + " · \(cost.fps) fps" : data
                     }

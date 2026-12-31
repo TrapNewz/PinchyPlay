@@ -50,6 +50,13 @@ object Settings {
     var holdSpeed by Saved("holdSpeed", 2f)
     /** The tallest picture, 0 for automatic. */
     var height by Saved("height", 0)
+    /** The same for Shorts. */
+    var shortsHeight by Saved("shortsHeight", 0)
+    /** The core chooses the automatic quality, and not Android's player. From the next video on. */
+    var leadsQuality by Saved("leadsQuality", true)
+    /** Bits in a second, as they were the last time. */
+    var wifiSpeed by Saved("wifiSpeed", 0)
+    var mobileSpeed by Saved("mobileSpeed", 0)
     var voice by Saved("voice", "original")
     /** Goes on above other apps when someone leaves the app. */
     var opensPip by Saved("opensPip", true)
