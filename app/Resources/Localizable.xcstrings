@@ -4969,6 +4969,29 @@
         }
       }
     },
+    "Quality of Shorts": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Quality of Shorts"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Qualité des Shorts"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Shorts 画质"
+          }
+        }
+      }
+    },
     "Quality on Wi-Fi": {
       "extractionState": "manual",
       "localizations": {

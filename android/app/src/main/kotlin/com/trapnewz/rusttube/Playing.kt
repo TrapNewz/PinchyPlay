@@ -218,8 +218,8 @@ object Playing {
         }
 
         override fun onPlaybackStateChanged(state: Int) {
-            // Idle is what `stop` leaves behind, while the next video loads already.
             if (state == MediaPlayer.STATE_BUFFERING && isPlaying && SystemClock.elapsedRealtime() - jumped > 1000) Quality.stalls++
+            // Idle is what `stop` leaves behind, while the next video loads already.
             if (state != MediaPlayer.STATE_IDLE) isWaiting = state == MediaPlayer.STATE_BUFFERING
             if (state == MediaPlayer.STATE_READY) {
                 wasReady = true
@@ -237,8 +237,8 @@ object Playing {
         override fun onVideoSizeChanged(size: VideoSize) {
             if (size.width <= 0 || size.height <= 0) return
             ratio = size.width * size.pixelWidthHeightRatio / size.height
-            // A film with black strips cut off has fewer lines than its name says.
             Trial.note { "shows ${size.width}x${size.height}, ${player.totalBufferedDuration / 1000} s are loaded" }
+            // A film with black strips cut off has fewer lines than its name says.
             shownHeight = loaded?.player?.video?.firstOrNull { it.width == size.width && it.height == size.height }?.size ?: minOf(size.width, size.height)
         }
 
