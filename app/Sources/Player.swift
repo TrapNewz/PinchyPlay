@@ -43,6 +43,8 @@ final class PlayerModel: NSObject {
     private(set) var limit: Int?
     /// Chosen for this video, and not only the limit from the settings.
     private(set) var isByHand = false
+    /// The chosen height needs more than the internet has.
+    private(set) var isTooSlow = false
     @ObservationIgnored private let sharpness = Sharpness()
     /// Nothing but that height is loaded, see `insist`.
     @ObservationIgnored private var insists = false
@@ -164,6 +166,10 @@ final class PlayerModel: NSObject {
         surface.resized = { [weak self] in self?.fitToScreen() }
         sharpness.note = { [weak self] in self?.note($0) }
         sharpness.missed = { [weak self] in self?.insist() }
+        sharpness.isTooSlow = { [weak self] isTooSlow in
+            guard let self, isTooSlow != self.isTooSlow else { return }
+            self.isTooSlow = isTooSlow
+        }
         player.allowsExternalPlayback = true
         // Left to itself it would take the language of the phone, and so a dub.
         player.appliesMediaSelectionCriteriaAutomatically = false
@@ -210,7 +216,7 @@ final class PlayerModel: NSObject {
         resumed = startAt.flatMap { $0 > 120 ? $0 : nil }
         (staysPaused, loops, isExact) = (false, false, false)
         askAccount(new.id)
-        (limit, isByHand, insists) = (Watching.shared.usualLimit, false, false)
+        (limit, isByHand, insists, isTooSlow) = (Watching.shared.usualLimit, false, false, false)
         speed = Float(Features.shared.habit(for: new.channel)?.speed ?? Watching.shared.usualSpeed)
         Sponsor.shared.open(new.live ? nil : new.id)
         load(new)
@@ -642,7 +648,7 @@ final class PlayerModel: NSObject {
     /// Changes while it plays, nothing is loaded again.
     func choose(_ height: Int?) {
         guard height != limit || isByHand != (height != nil) else { return }
-        (limit, isByHand) = (height, height != nil)
+        (limit, isByHand, isTooSlow) = (height, height != nil, false)
         note("\(height.map { "\($0)p" } ?? "automatic") was chosen")
         guard insists else { return fitToScreen() }
         // The list of this one has nothing else.
@@ -650,8 +656,8 @@ final class PlayerModel: NSObject {
         startAgain()
     }
 
-    /// The internet looks too slow for the height that was chosen. Then the video starts again
-    /// with nothing else to choose from, from the same second.
+    /// Apple's player finds the internet too slow for the height that was chosen. Then the video
+    /// starts again with nothing else to choose from, from the same second.
     private func insist() {
         guard isByHand, !insists else { return }
         insists = true

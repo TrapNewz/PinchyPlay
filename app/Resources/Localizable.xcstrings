@@ -8005,6 +8005,29 @@
         }
       }
     },
+    "Your internet is too slow for it, %@p right now": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Your internet is too slow for it, %@p right now"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ta connexion est trop lente pour ça, %@p en ce moment"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "你的网速不够，目前为 %@p"
+          }
+        }
+      }
+    },
     "YouTube account": {
       "extractionState": "manual",
       "localizations": {

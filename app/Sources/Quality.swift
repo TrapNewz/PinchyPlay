@@ -141,6 +141,8 @@ final class Sharpness {
     /// Apple's player only takes a limit, and stays below it when it finds the internet too slow.
     /// Whoever chose a height wants to see it all the same, and then only a new start helps.
     var missed: () -> Void = {}
+    /// The internet can't carry the chosen height at all. It would stop more than it plays.
+    var isTooSlow: (Bool) -> Void = { _ in }
 
     /// Before the item goes into the player.
     func follow(_ item: AVPlayerItem, in player: AVPlayer, _ video: Player?, isOurs: Bool, wish: Wish) {
@@ -173,16 +175,28 @@ final class Sharpness {
         return video.video.first { $0.itag == itag }?.size ?? 0
     }
 
+    /// Bits in a second as Apple's player measured them, 0 if it didn't yet.
+    private func speed(_ item: AVPlayerItem) -> Double {
+        item.accessLog()?.events.last { $0.numberOfBytesTransferred > 100_000 && $0.observedBitrate > 0 }?.observedBitrate ?? 0
+    }
+
     private func checkChoice() {
         guard isOurs, wish.chosen > 0, let item, item.status == .readyToPlay, let video else { return since = nil }
         let loads = self.loads(item, video)
-        guard loads > 0, loads < wish.chosen else { return since = nil }
+        guard loads > 0 else { return since = nil }
+        guard loads < wish.chosen, let wanted = video.video.first(where: { $0.size <= wish.chosen }), loads < wanted.size else {
+            since = nil
+            return isTooSlow(false)
+        }
         guard let since else { return since = Date() }
         // It takes half a second when nothing is in the way.
         guard -since.timeIntervalSinceNow > 3 else { return }
         self.since = nil
-        note("loads \(loads)p and not \(wish.chosen)p")
-        missed()
+        let speed = self.speed(item)
+        let isHopeless = speed > 0 && speed < 0.6 * Double(wanted.bitrate + (video.audio?.bitrate ?? 0))
+        note("loads \(loads)p and not \(wanted.size)p, at \(Int(speed / 1000)) kbit/s")
+        isTooSlow(isHopeless)
+        if !isHopeless { missed() }
     }
 
     func stop() {
@@ -235,7 +249,7 @@ final class Sharpness {
         if memory != nil {
             // Apple's player knows best how fast it is, but as a mean over a longer time. Pictures and
             // sound come together, so what is counted here looks slower than it was: only a fall counts.
-            let known = events.last { $0.numberOfBytesTransferred > 100_000 && $0.observedBitrate > 0 }?.observedBitrate ?? 0
+            let known = speed(item)
             let (bytes, took) = (sum.bytes - counted.bytes, sum.took - counted.took)
             let latest = bytes > 100_000 && took > 0 ? bytes * 8 / took : known
             now.speed = latest < known / 2 ? latest : known
