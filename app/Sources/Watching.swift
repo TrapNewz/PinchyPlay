@@ -90,6 +90,7 @@ final class Watching {
         }
     }
     @ObservationIgnored private let network = NWPathMonitor()
+    @ObservationIgnored private var route = Route()
 
     private init() {
         let saved = UserDefaults.standard
@@ -133,9 +134,18 @@ final class Watching {
         leadsQuality = Quality.isOurs
         network.pathUpdateHandler = { path in
             let isMobile = path.isExpensive
-            Task { @MainActor in Watching.shared.isMobile = isMobile }
+            // The first one is used. The others only wait, but a VPN always counts.
+            let interfaces = Set(path.availableInterfaces.enumerated().filter { $0.offset == 0 || $0.element.type == .other }.map { $0.element.name })
+            let gateways = Set(path.gateways.map { "\($0)" })
+            let isThere = path.status == .satisfied
+            Task { @MainActor in
+                Watching.shared.isMobile = isMobile
+                guard Watching.shared.route.isAnother(interfaces, gateways: gateways, isThere: isThere) else { return }
+                await YouTube.shared.networkChanged()
+            }
         }
-        network.start(queue: .global(qos: .utility))
+        // One after the other, or "gone" could come after "back".
+        network.start(queue: DispatchQueue(label: "network", qos: .utility))
     }
 
     private func save(_ value: Any, _ key: String) { UserDefaults.standard.set(value, forKey: key) }

@@ -8833,25 +8833,25 @@
         }
       }
     },
-    "YouTube takes this connection for a bot. Signing in doesn't change that. Turn off a VPN or change between Wi-Fi and mobile data, then try again.": {
+    "YouTube refuses PinchyPlay on this connection. That happens a lot with a VPN: another server can help.": {
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "YouTube takes this connection for a bot. Signing in doesn't change that. Turn off a VPN or change between Wi-Fi and mobile data, then try again."
+            "value": "YouTube refuses PinchyPlay on this connection. That happens a lot with a VPN: another server can help."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "YouTube prend cette connexion pour un robot. Se connecter n'y change rien. Désactive ton VPN ou passe du Wi-Fi aux données mobiles, puis réessaie."
+            "value": "YouTube refuse PinchyPlay sur cette connexion. Ça arrive souvent avec un VPN : un autre serveur peut aider."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "YouTube 将此网络连接视为机器人，登录也无济于事。请关闭 VPN，或在 Wi-Fi 与移动数据之间切换，然后重试。"
+            "value": "YouTube 拒绝 PinchyPlay 使用此网络连接。使用 VPN 时经常会这样，换一个服务器可能有帮助。"
           }
         }
       }
