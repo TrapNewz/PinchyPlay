@@ -115,6 +115,12 @@ final class Router {
         return Tab.allCases.first { !hidden.contains($0) && ($0 != .shorts || UserDefaults.standard.bool(forKey: "shortsTab")) } ?? .you
     }
 
+    /// Another profile starts at the start, and not on a page the last one had open.
+    func leaveProfile() {
+        (paths, tops) = ([:], [:])
+        tab = Router.first
+    }
+
     var tabs: [Tab] { Tab.allCases.filter { has($0) } }
 
     func has(_ tab: Tab) -> Bool { tab == .shorts ? hasShorts : !hiddenTabs.contains(tab) }
@@ -241,16 +247,15 @@ struct SearchScreen: View {
     @State private var words = ""
     @State private var asked = ""
     @State private var suggestions: [String] = []
-    @AppStorage("searches") private var saved = ""
+    @State private var searches = Searches.shared
     @AppStorage("suggests") private var suggests = true
-    @AppStorage("keepsSearches") private var keepsSearches = true
     @FocusState private var isTyping: Bool
     @State private var router = Router.shared
     @Environment(\.palette) private var palette
     @Environment(\.bottomRoom) private var bottomRoom
 
     /// The last searches, on this phone only.
-    private var recent: [String] { saved.split(separator: "\n").map(String.init) }
+    private var recent: [String] { searches.all }
     /// Suggestions stay without the keyboard, until something is searched for.
     private var proposes: Bool { isTyping || asked.isEmpty || words != asked }
 
@@ -340,7 +345,7 @@ struct SearchScreen: View {
                     .buttonStyle(Soft())
                 }
                 if words.isEmpty, !recent.isEmpty {
-                    Button("Clear searches") { withAnimation(Motion.spatial) { saved = "" } }
+                    Button("Clear searches") { withAnimation(Motion.spatial) { searches.clear() } }
                         .buttonStyle(MaterialButton())
                         .padding(.top, 12)
                 }
@@ -363,7 +368,7 @@ struct SearchScreen: View {
         words = query
         asked = query
         isTyping = false
-        if keepsSearches { saved = ([query] + recent.filter { $0 != query }).prefix(12).joined(separator: "\n") }
+        searches.add(query)
         list.load { try await YouTube.shared.search(query) }
     }
 }
@@ -487,8 +492,9 @@ struct MineScreen: View {
         looked = 0
         asked = Date()
         if page == "subscriptions" { Subscribed.shared.load(again: keeps) }
+        let session = Account.shared.session
         list.load(keeps: keeps) { [page] in
-            let key = try await Account.shared.key()
+            let key = try await session.key()
             return page == "playlists" ? try await YouTube.shared.playlists(key: key) : try await YouTube.shared.mine(page, key: key)
         }
     }
@@ -601,7 +607,7 @@ struct ChannelScreen: View {
 
     private func learn() async {
         isSubscribed = nil
-        guard account.isSignedIn, let id = channel.id, let key = try? await account.key() else { return }
+        guard account.isSignedIn, let id = channel.id, let key = try? await account.session.key() else { return }
         let found = await YouTube.shared.standing(nil, channel: id, key: key)
         if !Task.isCancelled { withAnimation(Motion.effect) { isSubscribed = found?.subscribed } }
     }
@@ -610,9 +616,11 @@ struct ChannelScreen: View {
         guard let id = channel.id else { return }
         let before = isSubscribed
         isSubscribed = on
+        let session = account.session
         Task {
             do {
-                try await YouTube.shared.subscribe(to: id, on, key: account.key())
+                try await YouTube.shared.subscribe(to: id, on, key: session.key())
+                guard session === account.session else { return }
                 PlayerModel.shared.heard(id, isSubscribed: on)
                 ShortsModel.shared.heard(id, isSubscribed: on)
                 Subscribed.shared.changed(channel, isSubscribed: on)

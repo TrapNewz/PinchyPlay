@@ -149,6 +149,8 @@ actor YouTube {
     private var pages: [String: Kept<Watch>] = [:]
     private var players: [String: Kept<Loaded>] = [:]
     private var stamp: Int?
+    /// Counts the profiles, so that a late answer for the last one is dropped.
+    private var round = 0
 
     /// A reply on its way or here already, so that two parts of the app never
     /// ask for the same thing twice.
@@ -299,15 +301,16 @@ actor YouTube {
             var feed: Feed
             var held: [Item]
         }
+        let mine = round
         let reply = try await send(ask)
         guard let new: Newest = Core.value(rt_newest, Core.joined(["held": before], reply)) else { throw Problem.unreadable }
-        if let more = new.feed.more {
+        if let more = new.feed.more, mine == round {
             held.removeAll { $0.token == more }
             held.append((more, new.held))
         }
         // Lists that nobody read to the end
         if held.count > 30 { held.removeFirst() }
-        await Places.shared.hear(new.feed)
+        await Places.shared.hear(new.feed, with: ask.key)
         return new.feed
     }
 
@@ -334,11 +337,12 @@ actor YouTube {
     }
 
     private func feed(_ ask: Ask) async throws -> Feed {
+        let mine = round
         let reply = try await send(ask)
-        if ask.key == nil, visitor == nil { visitor = Core.text(rt_visitor, reply) }
+        if ask.key == nil, visitor == nil, mine == round { visitor = Core.text(rt_visitor, reply) }
         let read: Feed? = ask.key == nil ? Core.value(rt_feed, reply) : Core.value(rt_mine, reply)
         guard let feed = read else { throw Problem.unreadable }
-        if ask.key != nil { await Places.shared.hear(feed) }
+        if ask.key != nil { await Places.shared.hear(feed, with: ask.key) }
         return feed
     }
 
@@ -437,6 +441,15 @@ actor YouTube {
             players[video] = nil
             throw error
         }
+    }
+
+    /// Another profile is open. YouTube gets a new visitor, and nothing the last one had loaded is
+    /// left. The rest after a refusal goes on: it is about the connection, and changing profiles
+    /// must not be a way around it.
+    func changeProfile() {
+        round += 1
+        (visitor, visitorRequest, welcome) = (nil, nil, nil)
+        (pages, players, indexes, held) = ([:], [:], [:], [])
     }
 
     /// The video servers refuse this visitor. The same one would only be refused again, and what

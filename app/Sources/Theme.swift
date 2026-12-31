@@ -77,7 +77,13 @@ final class ThemeStore {
     /// `#rrggbb`, for "Your own".
     var custom: String { didSet { save(custom, "custom"); paint() } }
     /// `#rrggbb`, from the thumbnail of the video that is playing.
-    var video: String { didSet { save(video, "video"); if color == "video" { paint() } } }
+    var video: String {
+        didSet {
+            // It could tell what somebody watched.
+            if Profiles.shared.drawer.isKept { save(video, "video") }
+            if color == "video" { paint() }
+        }
+    }
     var mode: Mode { didSet { save(mode.rawValue, "mode") } }
     /// Dark is really black then.
     var isBlack: Bool { didSet { UserDefaults.standard.set(isBlack, forKey: "black"); paint() } }
@@ -123,6 +129,9 @@ final class ThemeStore {
     }
 
     private func save(_ value: String, _ key: String) { UserDefaults.standard.set(value, forKey: key) }
+
+    /// Another profile doesn't wear the colors of the last one's video.
+    func forgetVideo() { video = "#4285f4" }
 
     private func paint() {
         let painted = Self.paint(color: color, custom: custom, video: video, black: isBlack)

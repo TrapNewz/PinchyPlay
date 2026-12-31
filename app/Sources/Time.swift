@@ -34,7 +34,8 @@ final class TimeModel {
         all = home
         mix()
         var mine: [Item] = []
-        if Account.shared.isSignedIn, let key = try? await Account.shared.key(), let feed = try? await YouTube.shared.mine("subscriptions", key: key) {
+        let session = Account.shared.session
+        if Account.shared.isSignedIn, let key = try? await session.key(), let feed = try? await YouTube.shared.mine("subscriptions", key: key) {
             mine = videos(feed)
         }
         if home.isEmpty, mine.isEmpty, let feed = try? await YouTube.shared.search(HomeStore.topics[0]) { mine = videos(feed) }

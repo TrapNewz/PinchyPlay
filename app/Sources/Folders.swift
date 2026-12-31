@@ -136,7 +136,7 @@ private struct FolderSheet: View {
         // Also those someone isn't subscribed to anymore, or nobody could take them out.
         if channels.isEmpty { channels = folder.channels }
         do {
-            let key = try await Account.shared.key()
+            let key = try await Account.shared.session.key()
             var feed = try await YouTube.shared.mine("channels", key: key)
             for _ in 0..<30 {
                 add(feed)

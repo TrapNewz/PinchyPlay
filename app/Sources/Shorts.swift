@@ -162,12 +162,13 @@ final class ShortsModel {
         isLoading = true
         problem = nil
         let mine = round
+        let session = Account.shared.session
         Task {
             defer { if mine == round { isLoading = false } }
             do {
                 var added = 0
                 for _ in 0..<3 where added < 3 {
-                    let key = Account.shared.isSignedIn ? try? await Account.shared.key() : nil
+                    let key = Account.shared.isSignedIn ? try? await session.key() : nil
                     let feed = try await YouTube.shared.shorts(token, after: token == nil ? items.last?.id : nil, key: key)
                     guard mine == round else { return }
                     let known = Set(items.map(\.id))
@@ -191,6 +192,12 @@ final class ShortsModel {
         leave()
         dropBuffered()
         (items, item, token, isLoading, standings) = ([], nil, nil, false, [:])
+    }
+
+    /// Another profile is open.
+    func leaveProfile() {
+        startAnew()
+        (pages, problem) = ([:], nil)
     }
 
     /// Starts with one from a list, and goes on with what fits to it.
@@ -230,12 +237,13 @@ final class ShortsModel {
     }
 
     private func learn(_ id: String) async {
-        if pages[id] == nil, let page = try? await YouTube.shared.page(id) { withAnimation(Motion.effect) { pages[id] = page } }
-        guard Account.shared.isSignedIn, standings[id]?.subscribed == nil, let key = try? await Account.shared.key() else { return }
+        let session = Account.shared.session
+        if pages[id] == nil, let page = try? await YouTube.shared.page(id), session === Account.shared.session { withAnimation(Motion.effect) { pages[id] = page } }
+        guard session === Account.shared.session, Account.shared.isSignedIn, standings[id]?.subscribed == nil, let key = try? await session.key() else { return }
         // Without a history YouTube doesn't get to know which one is open.
         let found = await YouTube.shared.standing(Account.shared.keepsHistory ? id : nil, channel: pages[id]?.channel?.id, key: key)
         // Someone can have liked it before the answer came.
-        guard let found else { return }
+        guard let found, session === Account.shared.session else { return }
         let mine = standings[id]
         withAnimation(Motion.effect) { standings[id] = Standing(subscribed: mine?.subscribed ?? found.subscribed, opinion: mine?.opinion ?? found.opinion) }
     }
@@ -531,11 +539,12 @@ final class ShortsModel {
         guard let id = item?.id else { return }
         let before = standings[id]
         withAnimation(Motion.spatialFast) { standings[id] = Standing(subscribed: before?.subscribed, opinion: opinion) }
+        let session = Account.shared.session
         Task {
             do {
-                try await YouTube.shared.like(id, opinion, key: Account.shared.key())
+                try await YouTube.shared.like(id, opinion, key: session.key())
             } catch {
-                standings[id] = before
+                if session === Account.shared.session { standings[id] = before }
             }
         }
     }
@@ -544,14 +553,16 @@ final class ShortsModel {
         guard let id = item?.id, let channel = pages[id]?.channel?.id else { return }
         let before = standings[id]
         withAnimation(Motion.spatialFast) { standings[id] = Standing(subscribed: on, opinion: before?.opinion) }
+        let session = Account.shared.session
         Task {
             do {
-                try await YouTube.shared.subscribe(to: channel, on, key: Account.shared.key())
+                try await YouTube.shared.subscribe(to: channel, on, key: session.key())
+                guard session === Account.shared.session else { return }
                 if let whole = pages[id]?.channel { Subscribed.shared.changed(whole, isSubscribed: on) }
                 PlayerModel.shared.heard(channel, isSubscribed: on)
                 heard(channel, isSubscribed: on)
             } catch {
-                standings[id] = before
+                if session === Account.shared.session { standings[id] = before }
             }
         }
     }
@@ -566,8 +577,9 @@ final class ShortsModel {
         guard let id = item?.id, Account.shared.isSignedIn, Account.shared.keepsHistory else { return }
         let play = String((0..<16).map { _ in "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-_".randomElement()! })
         self.play = play
+        let session = Account.shared.session
         asking = Task {
-            guard let key = try? await Account.shared.key(), let addresses = await YouTube.shared.historyAddresses(id, key: key) else { return nil }
+            guard let key = try? await session.key(), let addresses = await YouTube.shared.historyAddresses(id, key: key) else { return nil }
             await YouTube.shared.report(addresses.started, play: play, from: 0, seconds: 0, started: true, key: key)
             return addresses
         }
@@ -577,8 +589,9 @@ final class ShortsModel {
         let seconds = player.currentTime().seconds
         guard let asking, Account.shared.keepsHistory, seconds.isFinite, seconds > 1 else { return }
         let play = play
+        let session = Account.shared.session
         Task {
-            guard let addresses = await asking.value, let key = try? await Account.shared.key() else { return }
+            guard let addresses = await asking.value, let key = try? await session.key() else { return }
             await YouTube.shared.report(addresses.progress, play: play, from: 0, seconds: seconds, started: false, key: key)
         }
     }

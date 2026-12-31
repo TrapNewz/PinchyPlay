@@ -14,7 +14,7 @@ final class Watching {
     var goesOn: Bool {
         didSet {
             save(goesOn, "goesOn")
-            if !goesOn { Places.shared.forget() }
+            if !goesOn { Profiles.shared.forgetPlaces() }
         }
     }
     /// Full screen follows how the phone is held, unless its rotation lock is on.

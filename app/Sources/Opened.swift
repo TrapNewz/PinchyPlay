@@ -45,26 +45,29 @@ final class Opened {
     }
 }
 
-/// The last few videos, kept on this phone only. Without an account they are
+/// The last few videos of a profile, kept on this phone only. Without an account they are
 /// what the recommendations are made from.
+@MainActor
 enum Watched {
+    private static var drawer: Drawer { Profiles.shared.drawer }
+
     static var isKept: Bool {
-        get { UserDefaults.standard.object(forKey: "keepsWatched") as? Bool ?? true }
+        get { drawer.bool("keepsWatched", usual: true) }
         set {
-            UserDefaults.standard.set(newValue, forKey: "keepsWatched")
+            drawer.set(newValue, "keepsWatched")
             if !newValue { clear() }
         }
     }
 
-    static var all: [String] { UserDefaults.standard.stringArray(forKey: "watched") ?? [] }
+    static var all: [String] { drawer.value("watched") as? [String] ?? [] }
 
     static func add(_ video: String) {
         guard isKept else { return }
         let rest = all.filter { $0 != video }
-        UserDefaults.standard.set(Array(([video] + rest).prefix(30)), forKey: "watched")
+        drawer.set(Array(([video] + rest).prefix(30)), "watched")
     }
 
-    static func clear() { UserDefaults.standard.removeObject(forKey: "watched") }
+    static func clear() { drawer.set(nil, "watched") }
 }
 
 /// Answers Apple's player when it asks for a playlist. The core writes them; the
