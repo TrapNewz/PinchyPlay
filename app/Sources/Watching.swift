@@ -95,6 +95,8 @@ final class Watching {
     }
     @ObservationIgnored private let network = NWPathMonitor()
     @ObservationIgnored private var route = Route()
+    @ObservationIgnored private var moving: Task<Void, Never>?
+    @ObservationIgnored private var hasMoved = false
 
     private init() {
         let saved = UserDefaults.standard
@@ -147,13 +149,35 @@ final class Watching {
             Task { @MainActor in
                 (Watching.shared.isMobile, Watching.shared.isSaving) = (isMobile, isSaving)
                 guard Watching.shared.route.isAnother(interfaces, gateways: gateways, isThere: isThere) else { return }
-                await YouTube.shared.networkChanged()
-                PlayerModel.shared.networkChanged()
-                ShortsModel.shared.networkChanged()
+                Watching.shared.moved()
             }
+        }
+        // The VPN is switched in Control Center or in its own app, while this one isn't active.
+        NotificationCenter.default.addObserver(forName: UIApplication.didBecomeActiveNotification, object: nil, queue: .main) { _ in
+            MainActor.assumeIsolated { Watching.shared.tryAgain() }
         }
         // One after the other, or "gone" could come after "back".
         network.start(queue: DispatchQueue(label: "network", qos: .utility))
+    }
+
+    /// A VPN tells many small steps while it connects. Only the last one counts.
+    private func moved() {
+        moving?.cancel()
+        moving = Task {
+            try? await Task.sleep(for: .seconds(1))
+            guard !Task.isCancelled else { return }
+            await YouTube.shared.networkChanged()
+            hasMoved = true
+            tryAgain()
+        }
+    }
+
+    /// What shows a problem since the last network is tried once.
+    private func tryAgain() {
+        guard hasMoved, UIApplication.shared.applicationState == .active else { return }
+        hasMoved = false
+        PlayerModel.shared.networkChanged()
+        ShortsModel.shared.networkChanged()
     }
 
     private func save(_ value: Any, _ key: String) { UserDefaults.standard.set(value, forKey: key) }

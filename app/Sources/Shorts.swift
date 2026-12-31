@@ -165,6 +165,7 @@ final class ShortsModel {
                     if new.isEmpty, token == nil { break }
                 }
                 if items.isEmpty { problem = "YouTube has no Shorts right now." }
+                bufferNext()
             } catch {
                 if mine == round, items.isEmpty { problem = error.localizedDescription }
             }
@@ -264,7 +265,7 @@ final class ShortsModel {
     /// The start of the next one, as soon as this one plays. YouTube isn't asked for more: the
     /// addresses are there already.
     private func bufferNext() {
-        guard Watching.shared.startsSooner, !Watching.shared.isSaving, isActive, let id = item?.id,
+        guard hasPicture, Watching.shared.startsSooner, !Watching.shared.isSaving, isActive, let id = item?.id,
               let place = items.firstIndex(where: { $0.id == id }), items.indices.contains(place + 1) else { return }
         let next = items[place + 1].id
         guard buffered?.id != next else { return }
@@ -272,10 +273,15 @@ final class ShortsModel {
         buffering = Task {
             guard !(await YouTube.shared.isResting), let loaded = try? await YouTube.shared.player(next) else { return }
             guard !Task.isCancelled, isActive, item?.id == id, !loaded.player.live else { return }
-            let first = self.first(of: loaded, wish(for: loaded.player.video))
+            let wish = self.wish(for: loaded.player.video)
+            let first = self.first(of: loaded, wish)
             guard let new = Opened(loaded, first: first), new.isOurs else { return }
             // Only the start. The rest is loaded when it plays.
             new.item.preferredForwardBufferDuration = 3
+            let side = Quality.side(wish.chosen > 0 ? wish.chosen : wish.most, loaded.player.video)
+            new.item.preferredMaximumResolution = CGSize(width: side, height: side)
+            // It must not play by itself.
+            spare.pause()
             spare.replaceCurrentItem(with: new.item)
             buffered = Buffered(id: next, opened: new, loaded: loaded, first: first)
         }
@@ -319,7 +325,7 @@ final class ShortsModel {
         // Not after it broke off, and only with the same addresses.
         let ready = buffered.flatMap { ready in
             ready.id == item?.id && ready.first == first && ready.loaded.reply == loaded.reply && place == 0 && !insists
-                && ready.opened.item.status != .failed ? ready.opened : nil
+                && ready.opened.item.status != .failed && !Recovery.isRefused(ready.opened.item) ? ready.opened : nil
         }
         guard let new = ready ?? Opened(loaded, first: first, only: insists && wish.chosen > 0 ? wish.chosen : nil) else {
             itemProblem = "This short can't be played right now."
@@ -440,7 +446,7 @@ final class ShortsModel {
         isActive = active
         guard !active else {
             go()
-            if hasPicture { bufferNext() }
+            bufferNext()
             return
         }
         player.pause()
@@ -490,7 +496,9 @@ final class ShortsModel {
     /// The phone is on another network, and there YouTube may answer. A short that plays stays as it is.
     func networkChanged() {
         dropBuffered()
-        if isActive, itemProblem != nil { retry() }
+        // Paused means that the small player is heard.
+        if isActive, itemProblem != nil, !isPaused { return retry() }
+        bufferNext()
     }
 
     private func leave() {
@@ -500,6 +508,7 @@ final class ShortsModel {
         (repairing, renewing, recovery, seconds, still) = (nil, nil, Recovery(), 0, nil)
         failing = []
         sharpness.stop()
+        player.pause()
         player.replaceCurrentItem(with: nil)
         (streams, loaded, insists) = ([], nil, false)
         (opened, asking, itemProblem, share, hasPicture) = (nil, nil, nil, 0, false)

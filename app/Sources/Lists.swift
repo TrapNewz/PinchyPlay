@@ -45,6 +45,7 @@ private struct Length: View {
 struct LargeCard: View {
     var item: Item
     var width: CGFloat
+    @Environment(\.tab) private var tab
     @Environment(\.palette) private var palette
 
     var body: some View {
@@ -74,8 +75,8 @@ struct LargeCard: View {
         .buttonStyle(Soft(touched: { prepare(item) }))
         .modifier(ToQueue(item: item))
         .accessibilityElement(children: .combine)
-        .onScrollVisibilityChange(threshold: 0.7) { Ahead.shared.shows(item, $0) }
-        .onDisappear { Ahead.shared.shows(item, false) }
+        .onScrollVisibilityChange(threshold: 0.7) { Ahead.shared.shows(item, $0, in: tab) }
+        .onDisappear { Ahead.shared.shows(item, false, in: tab) }
     }
 }
 

@@ -418,20 +418,22 @@ actor YouTube {
     /// Someone tapped "Try again". The visitor stays.
     func askAgain() { refusal.askAgain() }
 
-    /// The refusal was about the old network, and so are the addresses of streams.
+    /// The refusal was about the old network, and so are the addresses of streams. The visitor stays.
     func networkChanged() {
         networks += 1
         refusal.askAgain()
-        (visitor, visitorRequest, welcome) = (nil, nil, nil)
         players = [:]
     }
 
     func player(_ video: String) async throws -> Loaded {
         // What was loaded before still plays.
         if isResting, players[video]?.isFresh != true { throw Problem.bot }
+        let network = networks
         do {
             return try await playerTask(video).value
         } catch {
+            // A question from the old network says nothing about this one.
+            if network != networks, !(error is CancellationError) { return try await playerTask(video).value }
             players[video] = nil
             throw error
         }

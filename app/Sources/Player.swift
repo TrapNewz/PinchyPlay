@@ -255,7 +255,7 @@ final class PlayerModel: NSObject {
     /// The phone is on another network, and there YouTube may answer. Only for a video that shows
     /// a problem: one that plays stays as it is.
     func networkChanged() {
-        if problem != nil, isOpen, UIApplication.shared.applicationState == .active { retry() }
+        if problem != nil, isOpen { retry() }
     }
 
     func close() {
