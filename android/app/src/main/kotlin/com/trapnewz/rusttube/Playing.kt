@@ -162,6 +162,7 @@ object Playing {
     /** One change at a time, so that the last tap also arrives last. */
     private val changes = Mutex()
     private var prepared: String? = null
+    private var early: String? = null
     /** What played since the player was opened, so that two videos don't take turns. */
     private val played = mutableSetOf<String>()
     private var opened = 0L
@@ -188,6 +189,7 @@ object Playing {
             .setSeekForwardIncrementMs(10_000)
             .build()
         player.addListener(Ear)
+        Trial.watch(player, ::time)
         bridge = this.context.getSystemService(PowerManager::class.java).newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "PinchyPlay:next").apply { setReferenceCounted(false) }
         Sponsor.seek = ::jump
         // As tall as a video on a phone held upright, until one is open. The first one loads the right index early then.
@@ -610,8 +612,17 @@ object Playing {
         prepareNext()
     }
 
-    /** Asked for shortly before the end, so that it starts without a wait. */
+    /**
+     * Asked for shortly before the end, so that it starts without a wait. And once somebody stays with a video:
+     * the first one below it is what they most likely tap.
+     */
     private fun prepareNext() {
+        if (hasPicture && isOpen && System.currentTimeMillis() - opened > 3000 && Ahead.isAllowed) {
+            next?.takeIf { it.id != early && !it.live }?.let {
+                early = it.id
+                YouTube.prepare(it.id, withPage = false)
+            }
+        }
         if (length < 40 || length - seconds > 25 || loops || sleepsAt == -1L) return
         val next = next?.takeIf { it.id != prepared && (queue.isNotEmpty() || Settings.autoplays) } ?: return
         prepared = next.id

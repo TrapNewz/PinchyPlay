@@ -137,6 +137,7 @@ final class PlayerModel: NSObject {
     @ObservationIgnored private var opened = Date()
     /// The next video that is already asked for.
     @ObservationIgnored private var prepared: String?
+    @ObservationIgnored private var early: String?
 
     /// The ways to play one video, best first. If one fails, the next is tried.
     private enum Way {
@@ -1050,6 +1051,11 @@ final class PlayerModel: NSObject {
 
     /// Asked for shortly before the end, so that it starts without a wait.
     private func prepareNext() {
+        // Once somebody stays with a video: the first one below it is what they most likely tap.
+        if hasPicture, isOpen, -opened.timeIntervalSinceNow > 3, Ahead.isAllowed, let next, !next.live, early != next.id {
+            early = next.id
+            Task { await YouTube.shared.lookAhead(next.id) }
+        }
         guard length > 40, length - seconds < 25, let next, prepared != next.id,
               !queue.isEmpty || Watching.shared.autoplays, !loops, sleep != .end else { return }
         prepared = next.id

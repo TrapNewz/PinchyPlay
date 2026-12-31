@@ -31,6 +31,10 @@ final class Ahead {
 
     /// Nobody taps a card behind an open video, and iOS says when to save.
     private var isUseful: Bool {
-        !(PlayerModel.shared.item != nil && PlayerModel.shared.isOpen) && !Watching.shared.isSaving && !ProcessInfo.processInfo.isLowPowerModeEnabled
+        !(PlayerModel.shared.item != nil && PlayerModel.shared.isOpen) && Self.isAllowed
+    }
+
+    static var isAllowed: Bool {
+        Watching.shared.startsSooner && !Watching.shared.isSaving && !ProcessInfo.processInfo.isLowPowerModeEnabled
     }
 }

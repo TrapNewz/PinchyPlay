@@ -53,8 +53,12 @@ object Ahead {
         }
     }
 
-    /** Nobody taps a card behind an open video, and Android says when to save. */
+    /** Nobody taps a card behind an open video. */
     private val isUseful: Boolean
-        get() = Settings.startsSooner && !YouTube.isResting && !(Playing.item != null && Playing.isOpen) && !power.isPowerSaveMode &&
+        get() = isAllowed && !(Playing.item != null && Playing.isOpen)
+
+    /** Android says when to save. */
+    val isAllowed: Boolean
+        get() = Settings.startsSooner && !YouTube.isResting && !power.isPowerSaveMode &&
             network.restrictBackgroundStatus != ConnectivityManager.RESTRICT_BACKGROUND_STATUS_ENABLED
 }
