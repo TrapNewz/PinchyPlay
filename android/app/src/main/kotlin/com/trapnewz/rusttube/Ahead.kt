@@ -1,0 +1,60 @@
+// Prepares the video somebody will most likely tap, before the tap. By then YouTube's answer is
+// there, and the video starts right away. It asks as little as possible: only for cards that
+// stay on the screen, one after the other, and not at all after YouTube refused the app.
+
+package com.trapnewz.rusttube
+
+import android.content.Context
+import android.net.ConnectivityManager
+import android.os.PowerManager
+import android.os.SystemClock
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.MainScope
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+
+/** The videos on the screen, the one that came first at the start. Times are in milliseconds. */
+class Cards {
+    private val seen = mutableListOf<String>()
+    private val asked = mutableMapOf<String, Long>()
+
+    fun shows(video: String, isShown: Boolean) {
+        seen.remove(video)
+        if (isShown) seen.add(video)
+    }
+
+    /** The one to prepare now. It counts as asked for. They are kept for an hour, see `Kept` in YouTube.kt. */
+    fun next(now: Long): String? = seen.take(2).firstOrNull { video -> asked[video]?.let { now - it > 3_000_000 } ?: true }?.also { asked[it] = now }
+}
+
+object Ahead {
+    private val scope = MainScope()
+    private val cards = Cards()
+    private var waiting: Job? = null
+    private lateinit var power: PowerManager
+    private lateinit var network: ConnectivityManager
+
+    fun open(context: Context) {
+        power = context.getSystemService(PowerManager::class.java)
+        network = context.getSystemService(ConnectivityManager::class.java)
+    }
+
+    fun shows(item: Item, isShown: Boolean) {
+        if (item.kind != Kind.VIDEO || item.live) return
+        cards.shows(item.id, isShown)
+        waiting?.cancel()
+        waiting = scope.launch {
+            // Whoever still scrolls doesn't tap.
+            delay(600)
+            while (isUseful) {
+                YouTube.prepare(cards.next(SystemClock.elapsedRealtime()) ?: break, withPage = false)
+                delay(1000)
+            }
+        }
+    }
+
+    /** Nobody taps a card behind an open video, and Android says when to save. */
+    private val isUseful: Boolean
+        get() = Settings.startsSooner && !YouTube.isResting && !(Playing.item != null && Playing.isOpen) && !power.isPowerSaveMode &&
+            network.restrictBackgroundStatus != ConnectivityManager.RESTRICT_BACKGROUND_STATUS_ENABLED
+}

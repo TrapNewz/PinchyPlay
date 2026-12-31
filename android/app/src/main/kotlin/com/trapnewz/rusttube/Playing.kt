@@ -190,6 +190,9 @@ object Playing {
         player.addListener(Ear)
         bridge = this.context.getSystemService(PowerManager::class.java).newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "PinchyPlay:next").apply { setReferenceCounted(false) }
         Sponsor.seek = ::jump
+        // As tall as a video on a phone held upright, until one is open. The first one loads the right index early then.
+        val screen = this.context.resources.displayMetrics
+        fit(room = minOf(screen.widthPixels, screen.heightPixels) * 9 / 16)
         scope.launch {
             while (isActive) {
                 delay(250)
@@ -247,6 +250,7 @@ object Playing {
         }
 
         override fun onRenderedFirstFrame() {
+            if (!hasPicture) time("first picture")
             hasPicture = true
         }
 
@@ -372,6 +376,7 @@ object Playing {
     private suspend fun loadVideo(video: String) {
         try {
             val new = patiently { YouTube.player(video) }
+            time("knows the video")
             loaded = new
             isLive = new.player.live
             length = new.player.seconds
@@ -391,9 +396,13 @@ object Playing {
         } catch (stop: CancellationException) {
             throw stop
         } catch (failed: Exception) {
+            time("got no video")
             fail(failed.message)
         }
     }
+
+    /** Since the tap, for measuring. See Trial.kt. */
+    private fun time(words: String) = Trial.note { "+${System.currentTimeMillis() - opened} ms: $words" }
 
     /** A video that broke off waits for the internet. For a new one the message comes at once. */
     private suspend fun <T> patiently(work: suspend () -> T): T {
@@ -508,8 +517,20 @@ object Playing {
         wantsToPlay = true
         player.playWhenReady = true
         recovery = Recovery()
-        YouTube.changeVisitor()
+        YouTube.askAgain(item.id)
         load(item)
+    }
+
+    /**
+     * The phone is on another network, and there YouTube may answer. Only for a video that shows a problem while someone
+     * looks: one that plays stays as it is, and nothing starts in a pocket.
+     */
+    fun networkChanged() {
+        scope.launch {
+            // A VPN needs a moment until something gets through.
+            delay(1500)
+            if (problem != null && isOpen && isSeen) retry()
+        }
     }
 
     fun close() {

@@ -14,10 +14,12 @@ android {
         applicationId = "com.trapnewz.rusttube"
         minSdk = 26
         targetSdk = 36
-        versionCode = 6
-        versionName = "0.4.0"
-        // For trying out how a video goes on, see Trial.kt.
+        versionCode = 7
+        versionName = "0.4.2"
+        // For trying things out, see Trial.kt.
         buildConfigField("int", "TRY_BREAKS", (findProperty("tryBreaks") ?: "0").toString())
+        buildConfigField("int", "TRY_REFUSED", (findProperty("tryRefused") ?: "0").toString())
+        buildConfigField("int", "TRY_TIMES", (findProperty("tryTimes") ?: "0").toString())
     }
 
     // The key is only on GitHub. Without it the app gets the usual one for trying things out.
