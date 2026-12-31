@@ -232,6 +232,8 @@ private struct Dock: View {
     @Environment(\.isGlass) private var isGlass
 
     private var tabs: [Router.Tab] { router.tabs }
+    /// In black and white the open tab is white, like everything else that is chosen.
+    private var isWhite: Bool { ThemeStore.shared.isAlwaysBlack }
 
     var body: some View {
         GeometryReader { area in
@@ -244,7 +246,7 @@ private struct Dock: View {
             }
             .background(alignment: .leading) {
                 RoundedRectangle(cornerRadius: 24, style: .continuous)
-                    .fill(isGlass ? palette[.primary].opacity(0.24) : palette[.secondaryContainer])
+                    .fill(isWhite ? palette[.primary] : isGlass ? palette[.primary].opacity(0.24) : palette[.secondaryContainer])
                     .frame(width: slot - 12, height: area.size.height - 12)
                     .offset(x: slot * CGFloat(place) + 6)
                     // Search can be opened from Home without being in the dock.
@@ -304,7 +306,7 @@ private struct Dock: View {
                     .transition(.scale(scale: 0.6).combined(with: .opacity))
             }
         }
-        .foregroundStyle(isOn ? palette[.onSecondaryContainer] : palette[.onSurfaceVariant])
+        .foregroundStyle(palette[!isOn ? .onSurfaceVariant : isWhite ? .onPrimary : .onSecondaryContainer])
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(said(tab.name))
         .accessibilityAddTraits(router.tab == tab ? [.isButton, .isSelected] : .isButton)

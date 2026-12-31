@@ -382,10 +382,13 @@ private fun Dock(modifier: Modifier, open: (Router.Tab) -> Unit) = Row(
     modifier.widthIn(max = (105 * Router.tabs.size).dp).height(64.dp).shadow(12.dp, RoundedCornerShape(32.dp)).background(MaterialTheme.colorScheme.surfaceContainer, RoundedCornerShape(32.dp)).animateContentSize().padding(6.dp),
     horizontalArrangement = Arrangement.SpaceBetween,
 ) {
+    val colors = MaterialTheme.colorScheme
+    // In black and white the open tab is white, like everything else that is chosen.
+    val (chosenBack, chosenFront) = if (Colors.isAlwaysBlack(Settings.color)) colors.primary to colors.onPrimary else colors.secondaryContainer to colors.onSecondaryContainer
     for (one in dockTabs.filter { Router.has(it.tab) }) {
         val isOn = Router.tab == one.tab
-        val back by animateColorAsState(if (isOn) MaterialTheme.colorScheme.secondaryContainer else Color.Transparent, label = "tab")
-        val front = if (isOn) MaterialTheme.colorScheme.onSecondaryContainer else MaterialTheme.colorScheme.onSurfaceVariant
+        val back by animateColorAsState(if (isOn) chosenBack else Color.Transparent, label = "tab")
+        val front = if (isOn) chosenFront else colors.onSurfaceVariant
         Column(
             Modifier.weight(1f).fillMaxHeight().clip(CircleShape).background(back)
                 .semantics {

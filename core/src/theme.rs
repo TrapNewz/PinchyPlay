@@ -198,7 +198,7 @@ fn mono() -> Palette {
     vec![
         ("primary", grey(0xff)),
         ("on-primary", grey(0x00)),
-        ("primary-container", grey(0x33)),
+        ("primary-container", grey(0x44)),
         ("on-primary-container", grey(0xff)),
         ("secondary-container", grey(0x3a)),
         ("on-secondary-container", grey(0xff)),
