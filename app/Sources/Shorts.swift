@@ -54,9 +54,13 @@ final class ShortsModel {
     @ObservationIgnored private var renewing: (task: Task<Loaded, Error>, since: Date)?
     /// Where it really was, also after it failed.
     @ObservationIgnored private var seconds = 0.0
+    /// When it was swiped to, for the times in the log.
+    @ObservationIgnored private var openedAt = Date()
     /// The last picture of a short that broke off, until it goes on.
     private(set) var still: CGImage?
     var isSounding: Bool { player.timeControlStatus != .paused }
+
+    private func time(_ words: String) { PlayerModel.shared.note("short, \(Int(-openedAt.timeIntervalSinceNow * 1000)) ms: \(words)") }
 
     private init() {
         surface.playerLayer.player = player
@@ -75,7 +79,10 @@ final class ShortsModel {
         }.store(in: &watching)
         surface.playerLayer.publisher(for: \.isReadyForDisplay).receive(on: RunLoop.main).sink { [weak self] isReady in
             guard let self, isReady != hasPicture else { return }
-            if isReady { fit() }
+            if isReady {
+                fit()
+                time("shows the first picture")
+            }
             withAnimation(Motion.effect) { self.hasPicture = isReady }
             if isReady { still = nil }
         }.store(in: &watching)
@@ -157,6 +164,7 @@ final class ShortsModel {
         let isSwipe = item != nil
         leave()
         item = items[place]
+        openedAt = Date()
         isPaused = false
         if isSwipe { ShortsBreak.shared.swiped() }
         opening = Task {
@@ -164,8 +172,10 @@ final class ShortsModel {
             do {
                 let loaded = try await YouTube.shared.player(id)
                 guard !Task.isCancelled, item?.id == id else { return }
+                time("knows the video")
                 start(loaded)
             } catch {
+                if !Task.isCancelled, item?.id == id { time("is refused") }
                 if !Task.isCancelled, item?.id == id { itemProblem = error.localizedDescription }
             }
             await page

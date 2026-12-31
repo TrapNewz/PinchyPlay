@@ -346,6 +346,7 @@ final class PlayerModel: NSObject {
             play(loadedVideo?.voice.flatMap { Loaded(new.reply, voice: $0) } ?? new)
         } catch {
             guard !Task.isCancelled, item?.id == id else { return }
+            note("got no video: \(error)")
             isWaiting = false
             problem = error.localizedDescription
             letGo()
