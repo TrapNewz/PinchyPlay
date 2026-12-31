@@ -135,6 +135,8 @@ final class Sharpness {
     private var watching: AnyCancellable?
     /// These are our own streams, and every one of them is in the list.
     private var isOurs = false
+    /// On mobile data when it began. A speed counts only for the network it was measured on.
+    private var wasMobile = false
     /// Since when it should load the height that was chosen.
     private var since: Date?
     var note: (String) -> Void = { _ in }
@@ -149,6 +151,7 @@ final class Sharpness {
         stop()
         (self.item, self.player, self.video, self.wish, self.isOurs) = (item, player, video, wish, isOurs)
         since = nil
+        wasMobile = Quality.isMobile
         isLed = isOurs && Quality.isOurs
         (memory, counted, asked) = (nil, (0, 0, 0), Date())
         look()
@@ -203,7 +206,7 @@ final class Sharpness {
         looking?.cancel()
         if let memory, memory.measured {
             Quality.speed = memory.speed
-        } else if let item, case let speed = speed(item), speed > 0 {
+        } else if let item, wasMobile == Quality.isMobile, case let speed = speed(item), speed > 0 {
             Quality.speed = speed
         }
         (looking, watching, item) = (nil, nil, nil)

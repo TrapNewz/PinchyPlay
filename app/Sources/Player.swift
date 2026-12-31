@@ -146,6 +146,7 @@ final class PlayerModel: NSObject {
         var playlists: Playlists
         var item: AVPlayerItem
         var startAt: Double?
+        var since = Date()
     }
     @ObservationIgnored private var held: Held?
 
@@ -267,6 +268,7 @@ final class PlayerModel: NSObject {
     /// The phone is on another network, and there YouTube may answer. Only for a video that shows
     /// a problem: one that plays stays as it is.
     func networkChanged() {
+        if item == nil { return drop() }
         if problem != nil, isOpen { retry() }
     }
 
@@ -324,6 +326,12 @@ final class PlayerModel: NSObject {
         problem = nil
         pageProblem = nil
         isWaiting = true
+        // Before the page is drawn, which takes a tenth of a second. Its addresses are good for some hours.
+        if let held, held.id == item.id, -held.since.timeIntervalSinceNow < 3000 {
+            play(held.loaded)
+            opening = Task { await loadPage(item.id) }
+            return
+        }
         opening = Task {
             // Both at once, and each shows up as soon as it is there.
             async let video: Void = loadVideo(item.id)
@@ -357,7 +365,7 @@ final class PlayerModel: NSObject {
         else { return }
         note("YouTube goes on at \(place)")
         if place > 120 { resumed = place }
-        if player.currentItem?.status == .readyToPlay, startAt == nil { seek(to: place) } else { startAt = place }
+        if held == nil, player.currentItem?.status == .readyToPlay, startAt == nil { seek(to: place) } else { startAt = place }
     }
 
     private func loadVideo(_ id: String) async {
@@ -589,7 +597,7 @@ final class PlayerModel: NSObject {
               // A television would show it.
               !AVAudioSession.sharedInstance().currentRoute.outputs.contains(where: { $0.portType == .airPlay }) else { return }
         let playlists = Playlists(loaded)
-        let first = Quality.first(of: video)?.size
+        let first = Quality.first(of: video, most: Watching.shared.usualLimit)?.size
         playlists.first = first
         let next = Self.item(of: playlists)
         let side = Quality.side(first ?? 0, video.video)
@@ -604,7 +612,7 @@ final class PlayerModel: NSObject {
 
     private func drop() {
         guard held != nil else { return }
-        held = nil
+        (held, hadPicture) = (nil, false)
         player.replaceCurrentItem(with: nil)
     }
 
@@ -686,7 +694,7 @@ final class PlayerModel: NSObject {
         // Whoever goes back doesn't want the next video yet.
         if upNext != nil { stayHere() }
         // Still loading: it goes there as soon as it can.
-        guard player.currentItem?.status == .readyToPlay else {
+        guard held == nil, player.currentItem?.status == .readyToPlay else {
             let time = length > 0 ? min(max(time, 0), max(length - 0.2, 0)) : max(time, 0)
             (startAt, seconds, hasEnded, isExact) = (time, time, false, true)
             jumps += 1
@@ -838,6 +846,8 @@ final class PlayerModel: NSObject {
             // Headphones were pulled out, and iOS paused. It must not go on aloud by itself.
             let reason = message.userInfo?[AVAudioSessionRouteChangeReasonKey] as? UInt
             if reason == AVAudioSession.RouteChangeReason.oldDeviceUnavailable.rawValue, self?.item != nil { self?.staysPaused = true }
+            // It could be a television now, and what is only loaded isn't for that.
+            if self?.item == nil { self?.drop() }
         }.store(in: &watching)
         center.publisher(for: UIApplication.didEnterBackgroundNotification).sink { [weak self] _ in
             guard let self else { return }
