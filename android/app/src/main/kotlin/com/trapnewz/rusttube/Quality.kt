@@ -107,15 +107,22 @@ object Quality {
         override fun updateSelectedTrack(
             playbackPositionUs: Long, bufferedDurationUs: Long, availableDurationUs: Long, queue: List<MediaChunk>, mediaChunkIterators: Array<out MediaChunkIterator>,
         ) {
-            now?.let { decide(it, playbackPositionUs / 1e6, bufferedDurationUs / 1e6) }
+            now?.let {
+                decide(it, playbackPositionUs / 1e6, bufferedDurationUs / 1e6)
+                // Not every one has to be here: a phone can't play all of them.
+                val all = List(length()) { place -> lines(getFormat(place)) }
+                best = all.filter { lines -> lines <= minOf(most, it.size) }.maxOrNull() ?: all.min()
+            }
             super.updateSelectedTrack(playbackPositionUs, bufferedDurationUs, availableDurationUs, queue, mediaChunkIterators)
         }
 
-        override fun canSelectFormat(format: Format, trackBitrate: Int, effectiveBitrate: Long): Boolean {
-            val lines = if (format.width > 0) minOf(format.width, format.height) else 0
-            if (now != null) return lines <= minOf(most, now.size)
-            return lines <= most && super.canSelectFormat(format, trackBitrate, effectiveBitrate)
-        }
+        private var best = 0
+
+        private fun lines(format: Format) = if (format.width > 0) minOf(format.width, format.height) else 0
+
+        // The super class takes the first that may be, sorted by what they need. A smaller one can need more than a larger one.
+        override fun canSelectFormat(format: Format, trackBitrate: Int, effectiveBitrate: Long): Boolean =
+            if (now != null) lines(format) == best else lines(format) <= most && super.canSelectFormat(format, trackBitrate, effectiveBitrate)
 
         private fun decide(now: Now, at: Double, buffered: Double) {
             val time = SystemClock.elapsedRealtime()
