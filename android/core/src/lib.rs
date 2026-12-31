@@ -41,6 +41,7 @@ fn function(name: &str) -> Option<Function> {
         "visitor" => core::rt_visitor,
         "theme" => core::rt_theme,
         "seed" => core::rt_seed,
+        "glow" => core::rt_glow,
         _ => return None,
     })
 }

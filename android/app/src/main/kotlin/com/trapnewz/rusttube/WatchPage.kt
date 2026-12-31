@@ -86,6 +86,7 @@ import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
@@ -142,6 +143,7 @@ import kotlinx.coroutines.launch
 @Composable
 fun PlayerLayer(below: Dp) = BoxWithConstraints(Modifier.fillMaxSize()) {
     val item = Playing.item ?: return@BoxWithConstraints
+    DisposableEffect(Unit) { onDispose { Ambient.end() } }
     val scope = rememberCoroutineScope()
     val openness = remember { Animatable(if (Playing.isOpen) 1f else 0f) }
     val (focus, keyboard) = LocalFocusManager.current to LocalSoftwareKeyboardController.current
@@ -177,7 +179,8 @@ fun PlayerLayer(below: Dp) = BoxWithConstraints(Modifier.fillMaxSize()) {
             Modifier.offset(x = lerp(4.dp, 0.dp, open), y = lerp(4.dp, roof, open)).size(wide, wide * 9f / 16f).clip(RoundedCornerShape(lerp(14.dp, 0.dp, open)))
         }
         if (!fills && open > 0.02f) {
-            Box(Modifier.fillMaxWidth().height(roof * open).background(Color.Black))
+            // Behind the clock it is black, like the video. A black page is that already.
+            if (hasAmbient()) Glow(large, roof, Modifier.alpha(open * open)) else Box(Modifier.fillMaxWidth().height(roof * open).background(Color.Black))
             Row(Modifier.padding(top = roof).alpha(open * open)) {
                 Box(Modifier.width(large).padding(top = large * 9f / 16f)) { key(item.id) { AboutVideo(item, hasNext = !isBeside) } }
                 if (isBeside) NextVideos(PaddingValues(start = 8.dp, end = 16.dp, top = 16.dp, bottom = 40.dp))

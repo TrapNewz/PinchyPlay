@@ -17,13 +17,24 @@ final class Watching {
             if !goesOn { Places.shared.forget() }
         }
     }
-    /// Full screen follows how the phone is held.
+    /// Full screen follows how the phone is held, unless its rotation lock is on.
     var turnsAlong: Bool {
         didSet {
             save(turnsAlong, "turnsAlong")
+            Turning.askAgain()
             Turning.follow(PlayerModel.shared.item != nil && PlayerModel.shared.isOpen)
         }
     }
+    /// The same with the lock on. Off until chosen: people lock it to keep it from turning.
+    var turnsPastLock: Bool {
+        didSet {
+            save(turnsPastLock, "turnsPastLock")
+            Turning.follow(PlayerModel.shared.item != nil && PlayerModel.shared.isOpen)
+        }
+    }
+    /// Light from the video on a black page. Off until chosen: many take black to save power, and
+    /// light on it needs some.
+    var isAmbient: Bool { didSet { save(isAmbient, "ambient") } }
     /// "original", "phone" or a language, see `Voice.wish`.
     var voice: String {
         didSet {
@@ -78,6 +89,8 @@ final class Watching {
             "autoplays": true,
             "goesOn": true,
             "turnsAlong": true,
+            "turnsPastLock": false,
+            "ambient": false,
             "usualSpeed": 1.0,
             "holdSpeed": 2.0,
             "slides": true,
@@ -92,6 +105,8 @@ final class Watching {
         autoplays = saved.bool(forKey: "autoplays")
         goesOn = saved.bool(forKey: "goesOn")
         turnsAlong = saved.bool(forKey: "turnsAlong")
+        turnsPastLock = saved.bool(forKey: "turnsPastLock")
+        isAmbient = saved.bool(forKey: "ambient")
         voice = saved.string(forKey: "voice") ?? "original"
         usualSpeed = saved.double(forKey: "usualSpeed")
         holdSpeed = saved.double(forKey: "holdSpeed")
@@ -149,7 +164,11 @@ struct WatchingPage: View {
             Rows(title: "Playing") {
                 toggle("Autoplay", "The next video starts by itself.", $watching.autoplays)
                 toggle("Go on where you stopped", "Also after watching in YouTube's own app, with your account. Turning it off forgets all places on this iPhone.", $watching.goesOn)
-                toggle("Full screen when you turn the phone", "Also with the iPhone's rotation lock on.", $watching.turnsAlong)
+                toggle("Full screen when you turn the phone", "As long as the iPhone's rotation lock is off. The full screen button always works.", $watching.turnsAlong.animation(Motion.spatial))
+                if watching.turnsAlong {
+                    toggle("Even with the rotation lock on", "Feels how you hold the phone while a video is open.", $watching.turnsPastLock)
+                }
+                toggle("Ambient mode", "On a black background, light in the colors of the video glows around it. Uses a little more battery, and stops while the phone saves power.", $watching.isAmbient)
                 toggle("Swipe for brightness and volume", "In full screen, at the left and the right side. Turned off, a swipe down makes the video small.", $watching.slides)
                 toggle("Double tap to like", "In the middle of a video. Needs your account.", $watching.likesByTap)
                 toggle("Chapters on the video", "The name beside the time. Tap it to see all chapters and jump to one.", $watching.showsChapters)

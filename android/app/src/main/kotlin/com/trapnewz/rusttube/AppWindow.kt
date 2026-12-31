@@ -139,7 +139,8 @@ class AppWindow : ComponentActivity() {
                         SystemBarStyle.auto(AndroidColor.argb(0xe6, 0xff, 0xff, 0xff), AndroidColor.argb(0x80, 0x1b, 0x1b, 0x1b)) { isDark },
                     )
                 }
-                LaunchedEffect(isDark, isFull, isOpen) {
+                // Also after every turn: the clock is dark again then, if the phone is in light mode.
+                LaunchedEffect(isDark, isFull, isOpen, LocalConfiguration.current) {
                     // Above a video the clock is always white.
                     WindowCompat.getInsetsController(window, window.decorView).isAppearanceLightStatusBars = !isDark && !isOpen
                     WindowCompat.getInsetsController(window, window.decorView).isAppearanceLightNavigationBars = !isDark

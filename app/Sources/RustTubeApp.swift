@@ -38,7 +38,7 @@ final class AppDelegate: NSObject, UIApplicationDelegate {
         // An unfolded iPhone has room for everything in every direction.
         let size = window?.bounds.size ?? .zero
         if UIDevice.current.userInterfaceIdiom == .pad || min(size.width, size.height) >= 560 { return .all }
-        return PlayerModel.shared.isOpen ? [.portrait, .landscape] : .portrait
+        return Turning.allowed
     }
 }
 

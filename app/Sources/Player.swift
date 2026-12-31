@@ -216,6 +216,7 @@ final class PlayerModel: NSObject {
             guard let address = new.thumbnail, let picture = await Pictures.shared.picture(address, width: 320) else { return }
             if item?.id == new.id {
                 ThemeStore.shared.follow(picture)
+                Ambient.shared.begin(with: picture)
                 if !Features.shared.isSecret(new) { show(picture) }
             }
         }
