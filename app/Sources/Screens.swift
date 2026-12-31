@@ -69,9 +69,7 @@ final class Router {
     }
     /// Grows when someone taps the tab they are on already: its list goes to the top.
     private(set) var tops: [Tab: Int] = [:]
-    /// Where the scrolling turned around last.
-    @ObservationIgnored private var turn = 0.0
-    @ObservationIgnored private var goesDown = false
+    @ObservationIgnored private var rule = DockRule()
 
     func showDock() { setDock(hidden: false) }
 
@@ -81,18 +79,15 @@ final class Router {
         withAnimation(Motion.spatial) { isDockHidden = hidden }
     }
 
-    /// `end` is how far the list can be scrolled. Past both ends it only bounces.
-    func scrolled(from old: Double, to new: Double, end: Double) {
+    /// A list in this tab moved.
+    func scrolled(from old: Double, to new: Double, end: Double, in tab: Tab?) {
         guard hidesDock, !UIAccessibility.isVoiceOverRunning else { return }
-        if new < 40 { return showDock() }
-        guard new < end, new != old else { return }
-        if (new > old) != goesDown {
-            goesDown = new > old
-            turn = old
-        }
-        // A bit of a way first, so that a resting finger does nothing.
-        if goesDown, new - turn > 36 { setDock(hidden: true) } else if !goesDown, turn - new > 24 { showDock() }
+        let isSeen = !showsShorts && (tab == nil || tab == self.tab)
+        if let isHidden = rule.scrolled(from: old, to: new, end: end, isSeen: isSeen) { setDock(hidden: isHidden) }
     }
+
+    /// Shorts fill the screen, in their tab or opened from a list. Nothing there can be scrolled.
+    var showsShorts: Bool { paths[tab]?.last.map { $0 == .shorts } ?? (tab == .shorts) }
 
     /// Shorts have a tab only for people who want one.
     var hasShorts = UserDefaults.standard.bool(forKey: "shortsTab") {

@@ -401,7 +401,7 @@ private struct MovesDock: ViewModifier {
             let isFar = new.now > Self.far
             if isFar != self.isFar { withAnimation(Motion.spatial) { self.isFar = isFar } }
             // A list that grows is no scrolling, but another one can start at the top again.
-            if new.now < 40 { router.showDock() } else if old.end == new.end { Router.shared.scrolled(from: old.now, to: new.now, end: new.end) }
+            if new.now < 40 { router.showDock() } else if old.end == new.end { router.scrolled(from: old.now, to: new.now, end: new.end, in: tab) }
         }
         .overlay(alignment: .top) {
             if isRefreshing {
