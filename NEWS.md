@@ -2,6 +2,19 @@
 
 The button "Publish" on GitHub shows the part of the current version.
 
+## 0.4.0
+
+- Thumbnails are sharp again. Next to a video and in "For you", YouTube only names small pictures, so the app now asks for the big one
+- Channel logos show up instead of the first letter of the name, also with an account
+- The iPhone's rotation lock counts: with the lock on, turning the phone no longer opens full screen. The button always does. If you liked it the old way: Watching, "Even with the rotation lock on"
+- "For you" brings new videos every time you reload
+- Shorts have their own quality: a button beside the Short, and a choice in the settings under Shorts
+- Changing the quality no longer starts the video anew
+- New theme: Black and white. A real black background, white buttons, no color at all. Under Customization
+- Ambient mode: on a black background the colors of the video glow around it. Off at first, because light needs some battery. The switch is under Watching
+- Quick quality, to try out: the app chooses the automatic quality itself and gets sharp faster when your internet does. Off at first, under Watching
+- Report a bug or request a feature right from the settings. You write in the app, GitHub opens with it filled in, and you send it there
+
 ## 0.3.9
 
 - **RustTube is now PinchyPlay!** The crab got a name, and so did the app. It is the same app: your settings, your account and your updates stay

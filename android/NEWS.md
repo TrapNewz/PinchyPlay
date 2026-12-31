@@ -1,5 +1,16 @@
 What is new in each Android version. The Publish button and the popup in the app show it.
 
+## 0.4.0
+- Thumbnails are sharp again. Next to a video and in "For you", YouTube only names small pictures, so the app now asks for the big one
+- Channel logos show up instead of the first letter of the name, also with an account
+- "For you" brings new videos every time you reload, and you are told when that didn't work
+- Shorts have their own quality: choose it while one plays, or in the settings under Shorts
+- Quick quality: automatic quality follows your internet faster, down before the video stops, and up as soon as it can. A switch is under Watching
+- New theme: Black and white. A real black background, white buttons, no color at all. Under Customization
+- Ambient mode: on a black background the colors of the video glow around it. Off at first, because light needs some battery. The switch is under Watching
+- Report a bug or request a feature right from the settings. You write in the app, GitHub opens with it filled in, and you send it there
+- The clock stays readable above a video after full screen
+
 ## 0.3.9
 - **RustTube is now PinchyPlay!** The crab got a name, and so did the app. It is the same app: your settings, your account and your updates stay
 - A new icon in Google's Material style. Under Customization you can choose between three. They have a dark version, for home screens that support it

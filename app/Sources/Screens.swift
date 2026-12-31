@@ -37,6 +37,7 @@ final class Router {
         case look
         case privacy
         case about
+        case report(ReportPage.Kind)
         case updates
         case shorts
         case sponsor

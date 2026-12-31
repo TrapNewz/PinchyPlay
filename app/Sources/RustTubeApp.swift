@@ -215,6 +215,7 @@ private struct TabPage: View {
         case .look: LookPage()
         case .privacy: PrivacyPage()
         case .about: AboutPage()
+        case .report(let kind): ReportPage(kind: kind)
         case .updates: UpdatesPage()
         case .shorts: ShortsScreen(tab: tab, isPushed: true)
         case .sponsor: SponsorPage()

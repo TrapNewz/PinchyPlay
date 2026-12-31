@@ -41,6 +41,7 @@ import androidx.compose.material.icons.automirrored.rounded.OpenInNew
 import androidx.compose.material.icons.automirrored.rounded.PlaylistPlay
 import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.Bolt
+import androidx.compose.material.icons.rounded.BugReport
 import androidx.compose.material.icons.rounded.Campaign
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.DarkMode
@@ -51,6 +52,7 @@ import androidx.compose.material.icons.rounded.Home
 import androidx.compose.material.icons.rounded.HourglassBottom
 import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.KeyboardArrowUp
+import androidx.compose.material.icons.rounded.Lightbulb
 import androidx.compose.material.icons.rounded.LocalCafe
 import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.MusicNote
@@ -95,12 +97,12 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.launch
 
-fun Context.browse(address: String) {
-    runCatching { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(address)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
-}
+/** Whether there was an app for it. */
+fun Context.browse(address: String): Boolean =
+    runCatching { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(address)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }.isSuccess
 
 @Composable
-private fun SettingsPage(title: String, page: Page, room: PaddingValues, hasBack: Boolean = true, content: @Composable ColumnScope.() -> Unit) {
+fun SettingsPage(title: String, page: Page, room: PaddingValues, hasBack: Boolean = true, content: @Composable ColumnScope.() -> Unit) {
     Column(
         Modifier.verticalScroll(page.rows).padding(room).padding(bottom = 16.dp),
         verticalArrangement = Arrangement.spacedBy(20.dp),
@@ -145,6 +147,8 @@ fun YouPage(page: Page, room: PaddingValues) = SettingsPage("You", page, room, h
         }
     }
     Rows("App") {
+        row("Report a bug", Icons.Rounded.BugReport, Place.Report(isBug = true), "Something doesn't work")
+        row("Request a feature", Icons.Rounded.Lightbulb, Place.Report(isBug = false), "Something you wish for")
         row("About PinchyPlay", Icons.Rounded.Info, Place.About, "Code and thanks")
     }
     if (Account.isSignedIn) Pill(said("Sign out")) { Account.signOut() }

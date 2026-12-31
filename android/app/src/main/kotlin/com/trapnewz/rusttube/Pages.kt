@@ -77,6 +77,7 @@ fun Show(page: Page, tab: Router.Tab, room: PaddingValues) {
         Place.Lists -> ListsPage(page, room)
         Place.Privacy -> PrivacyPage(page, room)
         Place.About -> AboutPage(page, room)
+        is Place.Report -> ReportPage(place.isBug, page, room)
     }
 }
 

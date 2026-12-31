@@ -231,6 +231,29 @@
         }
       }
     },
+    "1. Scan the picture with your phone\n2. Write on GitHub's page, and send it there": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "1. Scan the picture with your phone\n2. Write on GitHub's page, and send it there"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "1. Scanne l'image avec ton téléphone\n2. Écris sur la page de GitHub, et envoie-le là-bas"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "1. 用手机扫描图片\n2. 在 GitHub 页面上填写并发送"
+          }
+        }
+      }
+    },
     "1. Scan the picture, or open %@\n2. Type in this code:": {
       "extractionState": "manual",
       "localizations": {
@@ -2347,6 +2370,29 @@
         }
       }
     },
+    "GitHub can't be opened right now.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "GitHub can't be opened right now."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Impossible d'ouvrir GitHub pour le moment."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "现在无法打开 GitHub。"
+          }
+        }
+      }
+    },
     "GitHub did not answer. Try again in a moment.": {
       "extractionState": "manual",
       "localizations": {
@@ -2366,6 +2412,29 @@
           "stringUnit": {
             "state": "translated",
             "value": "GitHub 没有回应，请稍后再试。"
+          }
+        }
+      }
+    },
+    "GitHub opens with this filled in. You send it there with your own account, and everybody can read it. Nothing is sent before that.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "GitHub opens with this filled in. You send it there with your own account, and everybody can read it. Nothing is sent before that."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "GitHub s'ouvre avec ce texte déjà rempli. Tu l'envoies là-bas avec ton propre compte, et tout le monde peut le lire. Rien n'est envoyé avant."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "GitHub 打开时会填好这些内容。你在那里用自己的账号发送，所有人都能看到。在此之前不会发送任何内容。"
           }
         }
       }
@@ -2527,6 +2596,29 @@
           "stringUnit": {
             "state": "translated",
             "value": "绿色"
+          }
+        }
+      }
+    },
+    "Help": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Help"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Aide"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "帮助"
           }
         }
       }
@@ -5544,6 +5636,29 @@
         }
       }
     },
+    "Report a bug": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Report a bug"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Signaler un bug"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "报告问题"
+          }
+        }
+      }
+    },
     "Reports about how you use the app": {
       "extractionState": "manual",
       "localizations": {
@@ -5609,6 +5724,29 @@
           "stringUnit": {
             "state": "translated",
             "value": "PinchyPlay TV %@ 来了"
+          }
+        }
+      }
+    },
+    "Request a feature": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Request a feature"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Proposer une fonction"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "提出功能建议"
           }
         }
       }
@@ -6395,6 +6533,52 @@
         }
       }
     },
+    "Something doesn't work": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Something doesn't work"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Quelque chose ne marche pas"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "有些东西不正常"
+          }
+        }
+      }
+    },
+    "Something you wish for": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Something you wish for"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Quelque chose que tu aimerais"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "你希望有的功能"
+          }
+        }
+      }
+    },
     "Sort channels under Subscriptions. Each folder has its own new videos.": {
       "extractionState": "manual",
       "localizations": {
@@ -6874,6 +7058,29 @@
           "stringUnit": {
             "state": "translated",
             "value": "此视频无法生成回顾。可能没有字幕，或 iPhone 的模型正忙。"
+          }
+        }
+      }
+    },
+    "That is too long for GitHub's page. The whole text is copied: paste it there.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "That is too long for GitHub's page. The whole text is copied: paste it there."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "C'est trop long pour la page de GitHub. Le texte entier est copié : colle-le là-bas."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "内容太长，GitHub 页面放不下。全文已复制，请粘贴到那里。"
           }
         }
       }
@@ -7407,6 +7614,29 @@
         }
       }
     },
+    "Title": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Title"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Titre"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "标题"
+          }
+        }
+      }
+    },
     "Title hidden, no spoilers": {
       "extractionState": "manual",
       "localizations": {
@@ -7637,6 +7867,29 @@
         }
       }
     },
+    "Version and device": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Version and device"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Version et appareil"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "版本和设备"
+          }
+        }
+      }
+    },
     "Videos": {
       "extractionState": "manual",
       "localizations": {
@@ -7840,6 +8093,52 @@
           "stringUnit": {
             "state": "translated",
             "value": "观看"
+          }
+        }
+      }
+    },
+    "What did you do, and what happened?": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "What did you do, and what happened?"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Qu'as-tu fait, et que s'est-il passé ?"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "你做了什么？发生了什么？"
+          }
+        }
+      }
+    },
+    "What should it do, and what do you need it for?": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "What should it do, and what do you need it for?"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Que doit-elle faire, et à quoi te servira-t-elle ?"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "它应该做什么？你想用它来做什么？"
           }
         }
       }
@@ -8116,6 +8415,29 @@
           "stringUnit": {
             "state": "translated",
             "value": "我的"
+          }
+        }
+      }
+    },
+    "You need an account at GitHub, and everybody can read it. The version of this app and of tvOS are filled in, nothing else.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "You need an account at GitHub, and everybody can read it. The version of this app and of tvOS are filled in, nothing else."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Il te faut un compte GitHub, et tout le monde peut le lire. La version de cette app et de tvOS est déjà remplie, rien d'autre."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "你需要一个 GitHub 账号，所有人都能看到内容。只会填入此应用和 tvOS 的版本。"
           }
         }
       }

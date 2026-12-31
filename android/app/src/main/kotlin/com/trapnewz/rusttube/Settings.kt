@@ -104,6 +104,12 @@ object Settings {
     var keepsHistory by Saved("keepsHistory", true)
     var keepsWatched by Saved("keepsWatched", true)
 
+    // Reports that are being written
+    var bugTitle by Saved("bugTitle", "")
+    var bugWords by Saved("bugWords", "")
+    var ideaTitle by Saved("ideaTitle", "")
+    var ideaWords by Saved("ideaWords", "")
+
     // Updates
     var tellsUpdates by Saved("tellsUpdates", true)
 

@@ -31,6 +31,8 @@ struct YouScreen: View {
                 }
                 Rows(title: "App") {
                     row("Updates", "arrow.down.circle", .updates, String(localized: "Version \(Updates.mine)"))
+                    row("Report a bug", "ladybug", .report(.bug), "Something doesn't work")
+                    row("Request a feature", "lightbulb", .report(.idea), "Something you wish for")
                     row("About PinchyPlay", "info.circle", .about, "Code and thanks")
                 }
                 if account.isSignedIn {

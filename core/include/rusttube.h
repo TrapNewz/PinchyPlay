@@ -47,6 +47,7 @@ RTBytes rt_suggestions(const uint8_t *_Nullable data, size_t len);
 RTBytes rt_visitor(const uint8_t *_Nullable data, size_t len);
 RTBytes rt_theme(const uint8_t *_Nullable data, size_t len);
 RTBytes rt_seed(const uint8_t *_Nullable data, size_t len);
+RTBytes rt_issue(const uint8_t *_Nullable data, size_t len);
 RTBytes rt_glow(const uint8_t *_Nullable data, size_t len);
 
 #endif

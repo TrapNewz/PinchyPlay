@@ -10,6 +10,7 @@ What YTKACE, YouTube Plus, YouMod, uYouEnhanced, YouTube-X, YouPiP, YTUHD, Retur
 | Background play | all | Part of the app |
 | Up to 4K, AV1 | YTUHD | Only where the phone has a chip for it, to save battery |
 | Quality and speed, clean links, Hide Shorts, 120 pictures a second | YTKACE and others | |
+| Report a bug or request a feature from the app | Links in some tweaks | Opens GitHub with it filled in. No key in the app, nothing goes out by itself |
 | Own colors, light and dark | OLED themes | Eight Material colors, one taken from the video, and black and white without any color |
 
 ## Group 1: while watching

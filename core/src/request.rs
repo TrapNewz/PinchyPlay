@@ -517,7 +517,7 @@ fn base64(bytes: &[u8]) -> String {
 }
 
 /// Makes text safe inside an address.
-fn escaped(text: &str) -> String {
+pub fn escaped(text: &str) -> String {
     use std::fmt::Write;
     text.bytes().fold(String::new(), |mut out, b| {
         if b.is_ascii_alphanumeric() || matches!(b, b'-' | b'_' | b'.' | b'~') {

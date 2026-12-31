@@ -18,6 +18,7 @@ pub mod pictures;
 pub mod plan;
 pub mod player;
 pub mod quality;
+pub mod report;
 pub mod request;
 pub mod saves;
 pub mod standing;
@@ -289,6 +290,9 @@ functions! {
 
     /// RGBA pixels in, the colour that suits the picture best out, as `#rrggbb`.
     rt_seed(input) { Some(format!("#{:06x}", theme::seed_from_pixels(input)).into_bytes()) }
+
+    /// [`report::Report`] in, [`report::Page`] out.
+    rt_issue(input) { to(&report::page(&from(input)?)) }
 
     /// A tiny picture of a video as RGBA pixels in, the light around it out, see [`glow::glow`].
     rt_glow(input) { glow::glow(input) }
