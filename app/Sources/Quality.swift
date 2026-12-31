@@ -71,11 +71,14 @@ enum Quality {
         var left = 0.0
         var rate = 1.0
         var passed = 0.0
-        var bytes = 0.0
-        var took = 0.0
         var stalls = 0
         var speed: Double
         var ahead = 0.0
+        /// Apple's player goes up and down by itself.
+        var climbs = false
+        var loads = 0
+        var shown = 0
+        var saves = false
         var memory: Memory?
 
         init(_ player: Player, speed: Double, most: Int) {
@@ -87,14 +90,13 @@ enum Quality {
 
     fileprivate struct Memory: Codable {
         var size: Int
-        var fast, slow, buffered, since, patience: Double
-        var measured: Bool
+        var speed, buffered, since, patience: Double
+        var measured, nudges: Bool
     }
 
     fileprivate struct Answer: Decodable {
         var size: Int
         var ahead: Double
-        var speed: Double
         var memory: Memory
     }
 }
@@ -116,6 +118,8 @@ final class Sharpness {
         var chosen = 0
         /// Seconds to load ahead, 0 leaves it to Apple's player.
         var ahead = 0.0
+        /// Nothing is loaded twice, only to be sharp sooner.
+        var saves = false
     }
 
     private weak var item: AVPlayerItem?
@@ -163,22 +167,28 @@ final class Sharpness {
         }
     }
 
+    /// The height that comes over the internet right now, 0 if nobody knows.
+    private func loads(_ item: AVPlayerItem, _ video: Player) -> Int {
+        let itag = item.accessLog()?.events.last?.uri.flatMap { URL(string: $0) }.flatMap { Int($0.deletingPathExtension().lastPathComponent) }
+        return video.video.first { $0.itag == itag }?.size ?? 0
+    }
+
     private func checkChoice() {
         guard isOurs, wish.chosen > 0, let item, item.status == .readyToPlay, let video else { return since = nil }
-        let itag = item.accessLog()?.events.last?.uri.flatMap { URL(string: $0) }.flatMap { Int($0.deletingPathExtension().lastPathComponent) }
-        guard let loads = video.video.first(where: { $0.itag == itag }), loads.size < wish.chosen else { return since = nil }
+        let loads = self.loads(item, video)
+        guard loads > 0, loads < wish.chosen else { return since = nil }
         guard let since else { return since = Date() }
         // It takes half a second when nothing is in the way.
         guard -since.timeIntervalSinceNow > 3 else { return }
         self.since = nil
-        note("loads \(loads.size)p and not \(wish.chosen)p")
+        note("loads \(loads)p and not \(wish.chosen)p")
         missed()
     }
 
     func stop() {
         looking?.cancel()
         (looking, watching, item) = (nil, nil, nil)
-        if let memory, memory.measured { Quality.speed = memory.slow }
+        if let memory, memory.measured { Quality.speed = memory.speed }
         memory = nil
     }
 
@@ -207,16 +217,29 @@ final class Sharpness {
     }
 
     private func ask(_ item: AVPlayerItem, _ video: Player) -> Quality.Answer? {
-        var now = Quality.Now(video, speed: memory == nil ? Quality.speed : 0, most: wish.most)
+        var now = Quality.Now(video, speed: Quality.speed, most: wish.most)
         if memory == nil { Quality.keep(most: wish.most) }
         let events = item.accessLog()?.events ?? []
+        // Everything since the start of the video
         let sum = (
             bytes: events.reduce(0.0) { $0 + Double(max($1.numberOfBytesTransferred, 0)) },
             took: events.reduce(0.0) { $0 + max($1.transferDuration, 0) },
             stalls: events.reduce(0) { $0 + max($1.numberOfStalls, 0) }
         )
         (now.chosen, now.ahead, now.memory) = (wish.chosen, wish.ahead, memory)
-        (now.bytes, now.took, now.stalls) = (max(sum.bytes - counted.bytes, 0), max(sum.took - counted.took, 0), max(sum.stalls - counted.stalls, 0))
+        now.stalls = max(sum.stalls - counted.stalls, 0)
+        let picture = item.presentationSize
+        let lines = Int(min(picture.width, picture.height))
+        now.shown = lines > 0 ? video.video.map(\.size).min { abs($0 - lines) < abs($1 - lines) } ?? 0 : 0
+        (now.climbs, now.loads, now.saves) = (true, loads(item, video), wish.saves)
+        if memory != nil {
+            // Apple's player knows best how fast it is, but as a mean over a longer time. Pictures and
+            // sound come together, so what is counted here looks slower than it was: only a fall counts.
+            let known = events.last { $0.numberOfBytesTransferred > 100_000 && $0.observedBitrate > 0 }?.observedBitrate ?? 0
+            let (bytes, took) = (sum.bytes - counted.bytes, sum.took - counted.took)
+            let latest = bytes > 100_000 && took > 0 ? bytes * 8 / took : known
+            now.speed = latest < known / 2 ? latest : known
+        }
         (now.buffered, now.passed) = (buffered, -asked.timeIntervalSinceNow)
         now.rate = Double(max(player?.rate ?? 1, 1))
         let left = (item.duration - item.currentTime()).seconds
@@ -230,7 +253,7 @@ final class Sharpness {
         let side = Quality.side(size, video?.video ?? [])
         let most = CGSize(width: side, height: side)
         guard item.preferredMaximumResolution != most else { return }
-        note("loads at most \(size)p, \(Int(buffered)) s are loaded, \(Int((memory?.slow ?? 0) / 1000)) kbit/s")
+        note("loads at most \(size)p, \(Int(buffered)) s are loaded, \(Int((memory?.speed ?? 0) / 1000)) kbit/s")
         item.preferredMaximumResolution = most
     }
 }

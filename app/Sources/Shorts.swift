@@ -230,7 +230,7 @@ final class ShortsModel {
             let useful = sizes.first { Double($0) >= wide * 0.9 } ?? sizes[sizes.count - 1]
             most = most > 0 ? min(most, useful) : useful
         }
-        return Sharpness.Wish(most: most, ahead: ahead)
+        return Sharpness.Wish(most: most, ahead: ahead, saves: Watching.shared.isMobile && Watching.shared.fitsScreen)
     }
 
     private func start(_ loaded: Loaded, at place: Double = 0) {

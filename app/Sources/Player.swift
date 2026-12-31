@@ -576,7 +576,7 @@ final class PlayerModel: NSObject {
             }
             most = best?.size ?? 0
         }
-        return Sharpness.Wish(most: most, ahead: ahead)
+        return Sharpness.Wish(most: most, ahead: ahead, saves: Watching.shared.isMobile && Watching.shared.fitsScreen)
     }
 
     // MARK: Controls

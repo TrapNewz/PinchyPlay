@@ -35,14 +35,16 @@ The core never touches the network or the disk. It turns questions into requests
 | `core/src/json.rs` | Reads replies and steps over what nobody needs |
 | `core/src/feed.rs`, `watch.rs` | Lists and the page below a video |
 | `core/src/player.rs`, `hls.rs` | Picks streams, writes playlists for Apple's player |
+| `core/src/quality.rs` | How sharp a video may be right now, from the speed of the internet and what is loaded |
 | `core/src/account.rs` | Signing in with a code, history |
 | `core/src/theme.rs` | Colors, the same as in the [Firefox extension](https://github.com/TrapNewz/PinchyPlay-Firefox) |
 | `core/src/lib.rs` | The functions Swift calls. Bytes in, bytes out |
 | `app/Sources/YouTube.swift` | Sends requests, remembers replies, starts loading early |
 | `app/Sources/Player.swift` | Plays, also in the background |
+| `app/Sources/Quality.swift` | Tells the core what it sees and sets its answer as a limit, for videos and Shorts |
 | `app/Sources/WatchScreen.swift` | The large player, the small one and everything between |
 | `app/Sources/Parts.swift`, `Theme.swift` | Material parts and springs |
-| `Core`, `Account`, `YouTube`, `Stores`, `Places`, `Opened`, `Pictures`, `Theme` in `app/Sources`, and `app/Resources` | Also used by [PinchyPlay TV](https://github.com/TrapNewz/PinchyPlay-TV), which has this repository as a folder |
+| `Core`, `Account`, `YouTube`, `Stores`, `Places`, `Opened`, `Pictures`, `Quality`, `Theme` in `app/Sources`, and `app/Resources` | Also used by [PinchyPlay TV](https://github.com/TrapNewz/PinchyPlay-TV), which has this repository as a folder |
 
 ## Why it is fast
 

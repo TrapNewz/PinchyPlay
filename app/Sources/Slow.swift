@@ -10,13 +10,13 @@ final class Slow: @unchecked Sendable {
     /// Every way on every connection, one line for each. Kilobits before and after 25 seconds.
     @MainActor static func race() async {
         let model = PlayerModel.shared
-        let nets = [(20_000, 20_000), (3_000, 3_000), (1_200, 1_200), (20_000, 1_500), (1_500, 20_000)]
+        let nets = [(1_500, 20_000), (20_000, 1_500), (3_000, 3_000), (1_200, 1_200), (20_000, 20_000)]
         let item = Item(kind: .video, id: "aqz-KE-bpKQ", title: "Race", thumbnail: nil, channel: nil, views: nil, age: nil, length: nil, live: false)
         Watching.shared.wifiHeight = 1080
         Watching.shared.mobileHeight = 1080
         UserDefaults.standard.set(20_000, forKey: "tryNet")
         for (before, after) in nets {
-            for way in before == after && before == 20_000 ? [0, 2] : [0, 2, 0, 2] {
+            for way in [0, 2] {
                 UserDefaults.standard.set(way, forKey: "tryWay")
                 UserDefaults.standard.set(before, forKey: "tryNet")
                 await run(model, item, "way \(way) net \(before)>\(after)", after: after, chosen: nil)

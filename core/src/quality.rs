@@ -13,6 +13,7 @@ pub const START: u64 = 480;
 const CALM: f64 = 10.0;
 /// With less than this it is about to stop.
 const THIN: f64 = 4.0;
+const LONG: f64 = 30.0;
 /// Loaded ahead while something sharper is about to come. What is loaded already is not
 /// loaded again, so more would only delay it.
 const SHORT: f64 = 12.0;
@@ -41,17 +42,21 @@ pub struct Now {
     pub left: f64,
     /// Seconds of video in a second.
     pub rate: f64,
-    /// Since the last question: how long ago that was, what came over the internet meanwhile
-    /// and how long that took, and how often the video stopped.
+    /// How long ago the last question was, and how often the video stopped since then.
     pub passed: f64,
-    pub bytes: f64,
-    pub took: f64,
     pub stalls: u64,
-    /// Bits in a second: at the start what they were the last time, and later what the player
-    /// measured itself, if it does. 0 if nobody knows.
+    /// Bits in a second as the player measured them, and at the start what they were the last
+    /// time. 0 if nobody knows.
     pub speed: f64,
     /// How far to load ahead when all is well. 0 leaves it to the player.
     pub ahead: f64,
+    /// The player goes up and down by itself below the limit, like Apple's. Then [`help`] is
+    /// enough. What it loads now and what is on the screen, 0 if nobody knows.
+    pub climbs: bool,
+    pub loads: u64,
+    pub shown: u64,
+    /// Nothing may be loaded twice.
+    pub saves: bool,
     pub memory: Option<Memory>,
 }
 
@@ -59,15 +64,15 @@ pub struct Now {
 #[serde(default)]
 pub struct Memory {
     pub size: u64,
-    /// The speed of the last moments, and over a longer time.
-    pub fast: f64,
-    pub slow: f64,
+    pub speed: f64,
     pub buffered: f64,
     /// Seconds since the last change, and how many it takes until it may get sharper.
     pub since: f64,
     pub patience: f64,
     /// Something was measured in this video already.
     pub measured: bool,
+    /// The limit is only down for a moment, see [`help`].
+    pub nudges: bool,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize)]
@@ -75,8 +80,6 @@ pub struct Answer {
     /// The largest [`Picture::size`] to load.
     pub size: u64,
     pub ahead: f64,
-    /// For the start of the next video. 0 if nobody knows.
-    pub speed: f64,
     pub memory: Memory,
 }
 
@@ -101,17 +104,41 @@ pub fn decide(now: &Now) -> Option<Answer> {
         fits.map_or(smallest, |p| p.size)
     };
 
-    let mut memory = learn(now);
-    // A bad moment only counts when little is left to play.
-    let speed = if now.buffered < 2.0 * CALM {
-        memory.fast.min(memory.slow)
-    } else {
-        memory.slow
-    };
-    let better = fits(speed, if now.buffered < 2.0 * CALM { 1.3 } else { 1.1 });
+    let mut memory = now.memory.clone().unwrap_or_default();
+    memory.since += now.passed.max(0.0);
+    if now.speed > 0.0 {
+        memory.speed = now.speed;
+        memory.measured = memory.size > 0;
+    }
+    let speed = memory.speed;
+    // With much of it loaded it may even need a little more than comes in: it takes minutes
+    // until that is used up.
+    let better = fits(
+        speed,
+        match now.buffered {
+            b if b < 2.0 * CALM => 1.3,
+            b if b < LONG => 1.1,
+            _ => 0.75,
+        },
+    );
     let isnt_known = speed <= 0.0;
     let old = memory.size;
     let mut ahead = now.ahead;
+
+    if now.climbs && now.chosen == 0 {
+        let top = below(most).unwrap_or(smallest);
+        let safe = below(now.loads.saturating_sub(1)).unwrap_or(smallest);
+        let safe = safe.min(fits(speed, 1.2));
+        let enough = all
+            .iter()
+            .any(|p| p.size == now.loads && need(p) * 1.5 <= speed);
+        help(now, &mut memory, top, safe, enough);
+        return Some(Answer {
+            size: memory.size,
+            ahead,
+            memory,
+        });
+    }
 
     memory.size = if now.chosen > 0 {
         below(now.chosen).unwrap_or(smallest)
@@ -190,33 +217,49 @@ pub fn decide(now: &Now) -> Option<Answer> {
     Some(Answer {
         size: memory.size,
         ahead,
-        speed: memory.slow,
         memory,
     })
 }
 
-/// What came since the last question, mixed into what was known before.
-fn learn(now: &Now) -> Memory {
-    let mut memory = now.memory.clone().unwrap_or_default();
-    memory.since += now.passed.max(0.0);
-    let own = now.took > 0.01 && now.bytes > 30_000.0;
-    if own {
-        let new = now.bytes * 8.0 / now.took;
-        // Half of what was known is forgotten after so many seconds of loading. What the last
-        // video measured counts less than what comes now.
-        let trust = |half: f64| 1.0 - 0.5_f64.powf(now.took / half);
-        let mix = |old: f64, half: f64| match old {
-            old if old <= 0.0 => new,
-            old if !memory.measured => (old + new) / 2.0,
-            old => old + (new - old) * trust(half),
-        };
-        (memory.fast, memory.slow) = (mix(memory.fast, 1.0), mix(memory.slow, 5.0));
-        memory.measured = true;
-    } else if now.speed > 0.0 {
-        (memory.fast, memory.slow) = (now.speed, now.speed);
-        memory.measured = memory.size > 0;
+/// Measured on five connections, Apple's player finds the right quality at least as well as
+/// [`decide`] does. Two things it doesn't do:
+///
+/// - When the internet gets faster, it plays everything that is loaded already first, and that
+///   can be a minute. When its limit goes up, it loads the next seconds again at once. So a
+///   limit that goes down for a moment brings the sharper picture now.
+/// - When a video stops, it soon tries the same quality again.
+fn help(now: &Now, memory: &mut Memory, top: u64, safe: u64, enough: bool) {
+    let old = memory.size;
+    let is_whole = now.left > 0.0 && now.buffered > now.left - 1.0;
+    let falls = now.buffered < memory.buffered && !is_whole;
+    let is_low = old > 0 && old < top && !memory.nudges && memory.patience > 0.0;
+    let nudges = std::mem::take(&mut memory.nudges);
+    if old == 0 || nudges {
+        memory.size = top;
+    } else if now.loads > 0
+        && !is_whole
+        && (now.stalls > 0 || falls && now.buffered < THIN && memory.since > CALM)
+    {
+        memory.patience = (memory.patience * 2.0).clamp(CALM, 60.0);
+        memory.size = safe;
+    } else if is_low && (memory.since < memory.patience || now.buffered < CALM) {
+        memory.size = old.min(top);
+    } else if enough
+        && !now.saves
+        && now.shown > 0
+        && now.loads > now.shown
+        && now.buffered > CALM
+        && memory.since > memory.patience.max(CALM)
+    {
+        (memory.nudges, memory.patience) = (true, LONG);
+        memory.size = now.shown.min(top);
+    } else {
+        memory.size = top;
     }
-    memory
+    if memory.size != old {
+        memory.since = 0.0;
+    }
+    memory.buffered = now.buffered;
 }
 
 #[cfg(test)]
@@ -258,12 +301,12 @@ mod tests {
     fn known(size: u64, speed: f64) -> Option<Memory> {
         Some(Memory {
             size,
-            fast: speed,
-            slow: speed,
+            speed,
             buffered: 20.0,
             since: 30.0,
             patience: 0.0,
             measured: true,
+            nudges: false,
         })
     }
 
@@ -373,6 +416,103 @@ mod tests {
         assert!(patience(100e6) < patience(5e6));
     }
 
+    /// Apple's player loads `loads` and shows `shown`.
+    fn climbing(loads: u64, shown: u64, speed: f64) -> Now {
+        Now {
+            climbs: true,
+            loads,
+            shown,
+            speed,
+            memory: known(1080, speed),
+            ..now()
+        }
+    }
+
+    #[test]
+    fn a_player_that_climbs_itself_is_only_kept_below_the_limit() {
+        let start = decide(&Now {
+            climbs: true,
+            speed: 1e6,
+            ..now()
+        })
+        .unwrap();
+        assert_eq!(start.size, 1080);
+        let runs = decide(&climbing(480, 480, 1e6)).unwrap();
+        assert_eq!((runs.size, runs.ahead), (1080, 60.0));
+        // Another screen counts at once, in both directions.
+        let small = decide(&Now {
+            most: 480,
+            ..climbing(1080, 1080, 50e6)
+        })
+        .unwrap();
+        assert_eq!(small.size, 480);
+        let large = decide(&Now {
+            most: 1440,
+            ..climbing(1080, 1080, 50e6)
+        })
+        .unwrap();
+        assert_eq!(large.size, 1440);
+    }
+
+    #[test]
+    fn a_sharper_picture_does_not_wait_for_what_is_loaded() {
+        let first = decide(&climbing(1080, 480, 50e6)).unwrap();
+        assert_eq!(first.size, 480);
+        let next = decide(&Now {
+            memory: Some(first.memory),
+            ..climbing(1080, 480, 50e6)
+        })
+        .unwrap();
+        assert_eq!(next.size, 1080);
+        // Once has to do for a while.
+        let again = decide(&Now {
+            memory: Some(next.memory),
+            ..climbing(1080, 480, 50e6)
+        })
+        .unwrap();
+        assert_eq!(again.size, 1080);
+        // Not on a slow connection, not on mobile data, and not when it is about to come anyway.
+        assert_eq!(decide(&climbing(1080, 480, 6e6)).unwrap().size, 1080);
+        let saves = Now {
+            saves: true,
+            ..climbing(1080, 480, 50e6)
+        };
+        assert_eq!(decide(&saves).unwrap().size, 1080);
+        let soon = Now {
+            buffered: 8.0,
+            ..climbing(1080, 480, 50e6)
+        };
+        assert_eq!(decide(&soon).unwrap().size, 1080);
+    }
+
+    #[test]
+    fn after_a_stop_a_climbing_player_stays_low_for_a_while() {
+        let stop = Now {
+            stalls: 1,
+            buffered: 0.0,
+            ..climbing(720, 720, 1.5e6)
+        };
+        let low = decide(&stop).unwrap();
+        assert_eq!(low.size, 360);
+        let later = |since: f64, buffered: f64| {
+            let memory = Some(Memory {
+                since,
+                buffered,
+                ..low.memory.clone()
+            });
+            decide(&Now {
+                memory,
+                buffered,
+                ..climbing(360, 360, 1.5e6)
+            })
+            .unwrap()
+            .size
+        };
+        assert_eq!(later(5.0, 20.0), 360);
+        assert_eq!(later(30.0, 5.0), 360);
+        assert_eq!(later(30.0, 20.0), 1080);
+    }
+
     // A whole video on an invented connection, once with this and once the way Android's
     // player does it. Apple doesn't say how its player works, so that one can't be in here.
 
@@ -412,7 +552,7 @@ mod tests {
             (size, ahead, memory) = (answer.size, answer.ahead, Some(answer.memory));
         }
         let mut piece: Option<(u64, f64, f64)> = None;
-        let (mut bytes, mut took, mut stalls) = (0.0, 0.0, 0);
+        let mut stalls = 0;
         let mut estimate = 0.0;
         for step in 0..3000 {
             let at = f64::from(step) * STEP;
@@ -422,15 +562,14 @@ mod tests {
             {
                 let answer = decide(&Now {
                     buffered,
-                    bytes,
-                    took,
+                    speed: estimate,
                     stalls,
                     memory: memory.take(),
                     ..now()
                 })
                 .unwrap();
                 (size, ahead, memory) = (answer.size, answer.ahead, Some(answer.memory));
-                (bytes, took, stalls) = (0.0, 0.0, 0);
+                stalls = 0;
             }
             if piece.is_none() && buffered < ahead {
                 if let Rule::Androids = rule {
@@ -453,8 +592,6 @@ mod tests {
             if let Some((size, left, time)) = &mut piece {
                 *left -= speed(at) * STEP;
                 *time += STEP;
-                bytes += speed(at) * STEP / 8.0;
-                took += STEP;
                 if *left <= 0.0 {
                     let new = bits(*size) * PIECE / *time;
                     estimate = if estimate == 0.0 {
