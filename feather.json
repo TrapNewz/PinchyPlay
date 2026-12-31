@@ -1,29 +1,29 @@
 {
-  "name": "RustTube",
+  "name": "PinchyPlay",
   "identifier": "com.trapnewz.rusttube.source",
-  "subtitle": "Test versions of RustTube",
-  "iconURL": "https://raw.githubusercontent.com/TrapNewz/RustTube-Mobile/main/app/Assets.xcassets/AppIcon.appiconset/light.png",
-  "website": "https://github.com/TrapNewz/RustTube-Mobile",
+  "subtitle": "Test versions of PinchyPlay",
+  "iconURL": "https://raw.githubusercontent.com/TrapNewz/PinchyPlay/main/app/Assets.xcassets/AppIcon.appiconset/light.png",
+  "website": "https://github.com/TrapNewz/PinchyPlay",
   "tintColor": "#e5482d",
   "apps": [
     {
-      "name": "RustTube",
+      "name": "PinchyPlay",
       "bundleIdentifier": "com.trapnewz.rusttube",
       "developerName": "TrapNewz",
       "subtitle": "A fast video app, open source",
       "localizedDescription": "Watches YouTube videos without ads, with a queue, captions and background play. Free and open source. A test version, not connected to YouTube or Google.",
-      "iconURL": "https://raw.githubusercontent.com/TrapNewz/RustTube-Mobile/main/app/Assets.xcassets/AppIcon.appiconset/light.png",
+      "iconURL": "https://raw.githubusercontent.com/TrapNewz/PinchyPlay/main/app/Assets.xcassets/AppIcon.appiconset/light.png",
       "tintColor": "#e5482d",
       "category": "entertainment",
       "screenshotURLs": [],
       "versions": [
         {
-          "version": "0.3.7",
-          "buildVersion": "11",
-          "date": "2026-12-30T18:39:32Z",
-          "localizedDescription": "- iPhone Duo: the app fills the whole screen when it is open, and leaves room for the clock and the camera at the side\n- Double tap in the middle of a video, or anywhere on a Short, to like it. The sides of a video still jump 10 seconds, a bit further out than before. There is a switch under Watching and one under Shorts\n- Save a video to Watch later or to your playlists: hold a video in a list, or press Save below it. Needs your account\n- A share button on the video, also in full screen\n- New playback settings: every row shows what is chosen, a quality says how much data it takes, a speed how long the rest takes, and the sleep timer when it stops\n- Uses much less internet: with automatic quality a video is as sharp as your screen can show and not more, a video you only listen to loads a small picture, and less is loaded ahead. Choose 4K yourself and you always get it. A switch is under Watching\n- Starts a bit faster: YouTube is only asked for what the app needs\n- Speeds up to 5\u00d7. Above 2\u00d7 only a few pictures a second are shown, the sound stays whole\n- And more",
-          "downloadURL": "https://github.com/TrapNewz/RustTube-Mobile/releases/download/feather/RustTube.ipa",
-          "size": 3436273,
+          "version": "0.3.9",
+          "buildVersion": "13",
+          "date": "2026-12-31T00:45:35Z",
+          "localizedDescription": "- **RustTube is now PinchyPlay!** The crab got a name, and so did the app. It is the same app: your settings, your account and your updates stay\n- A new icon in Google's Material style, and two more to choose from under Customization. All of them have a version for dark mode. The old ones are gone\n- Pinchy got a new shell, also when it dances\n- Subscriptions show the newest videos first. YouTube mixes in what it finds \"most relevant\", so the app sorts them by itself. If you like YouTube's order more: Home and search, Newest first\n- Chapters: the name of the chapter stands beside the time, and changes while you drag. Tap it to see all of them with their times and jump to one, also in full screen. A switch is under Watching",
+          "downloadURL": "https://github.com/TrapNewz/PinchyPlay/releases/download/feather/PinchyPlay.ipa",
+          "size": 3431536,
           "minOSVersion": "18.0"
         }
       ],
@@ -31,11 +31,11 @@
         "entitlements": [],
         "privacy": {}
       },
-      "version": "0.3.7",
-      "versionDate": "2026-12-30T18:39:32Z",
-      "versionDescription": "- iPhone Duo: the app fills the whole screen when it is open, and leaves room for the clock and the camera at the side\n- Double tap in the middle of a video, or anywhere on a Short, to like it. The sides of a video still jump 10 seconds, a bit further out than before. There is a switch under Watching and one under Shorts\n- Save a video to Watch later or to your playlists: hold a video in a list, or press Save below it. Needs your account\n- A share button on the video, also in full screen\n- New playback settings: every row shows what is chosen, a quality says how much data it takes, a speed how long the rest takes, and the sleep timer when it stops\n- Uses much less internet: with automatic quality a video is as sharp as your screen can show and not more, a video you only listen to loads a small picture, and less is loaded ahead. Choose 4K yourself and you always get it. A switch is under Watching\n- Starts a bit faster: YouTube is only asked for what the app needs\n- Speeds up to 5\u00d7. Above 2\u00d7 only a few pictures a second are shown, the sound stays whole\n- And more",
-      "downloadURL": "https://github.com/TrapNewz/RustTube-Mobile/releases/download/feather/RustTube.ipa",
-      "size": 3436273
+      "version": "0.3.9",
+      "versionDate": "2026-12-31T00:45:35Z",
+      "versionDescription": "- **RustTube is now PinchyPlay!** The crab got a name, and so did the app. It is the same app: your settings, your account and your updates stay\n- A new icon in Google's Material style, and two more to choose from under Customization. All of them have a version for dark mode. The old ones are gone\n- Pinchy got a new shell, also when it dances\n- Subscriptions show the newest videos first. YouTube mixes in what it finds \"most relevant\", so the app sorts them by itself. If you like YouTube's order more: Home and search, Newest first\n- Chapters: the name of the chapter stands beside the time, and changes while you drag. Tap it to see all of them with their times and jump to one, also in full screen. A switch is under Watching",
+      "downloadURL": "https://github.com/TrapNewz/PinchyPlay/releases/download/feather/PinchyPlay.ipa",
+      "size": 3431536
     }
   ],
   "news": []
