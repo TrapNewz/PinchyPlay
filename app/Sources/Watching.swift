@@ -188,7 +188,7 @@ struct WatchingPage: View {
                 choice("Quality on Wi-Fi", $watching.wifiHeight, [0, 2160, 1440, 1080, 720, 480, 360], Self.height)
                 choice("Quality on mobile data", $watching.mobileHeight, [0, 1080, 720, 480, 360, 240, 144], Self.height)
                 toggle("Save internet", "With automatic quality: as sharp as the screen can show and not more, and less with the screen off. A quality you choose yourself is always loaded.", $watching.fitsScreen)
-                toggle("Quick quality", "PinchyPlay itself chooses the automatic quality: it starts as sharp as your internet allowed the last time, and follows it. Turned off, Apple's player chooses. Counts from the next video on.", $watching.leadsQuality)
+                toggle("Quick quality", "PinchyPlay chooses the automatic quality itself: it starts as sharp as your internet allowed last time, and changes without a stop. Turned off, the player chooses. Counts from the next video on.", $watching.leadsQuality)
                 #if DEBUG
                 // MEASURE
                 ChoiceRow(name: "Way", value: $way, all: [0, 1, 2, 3]) { "way \($0)" }

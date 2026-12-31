@@ -275,6 +275,7 @@ fun WatchingPage(page: Page, room: PaddingValues) = SettingsPage("Watching", pag
             Settings.savesInternet = it
             Playing.fit()
         }
+        SwitchRow("Quick quality", "PinchyPlay chooses the automatic quality itself: it starts as sharp as your internet allowed last time, and changes without a stop. Turned off, the player chooses. Counts from the next video on.", Settings.leadsQuality) { Settings.leadsQuality = it }
     }
     Rows("Language") {
         ChoiceRow("Sound", null, listOf("original", "phone") + Settings.languages, Settings.voice, title = {
@@ -313,7 +314,10 @@ private fun Unfolding(isOpen: Boolean, content: @Composable ColumnScope.() -> Un
 
 @Composable
 fun ShortsPage(page: Page, room: PaddingValues) = SettingsPage("Shorts", page, room) {
-    Rows(null) { SwitchRow("Hide Shorts", "Leaves them out of every list.", Settings.hidesShorts) { Settings.hidesShorts = it } }
+    Rows(null) {
+        SwitchRow("Hide Shorts", "Leaves them out of every list.", Settings.hidesShorts) { Settings.hidesShorts = it }
+        ChoiceRow("Quality", null, listOf(0, 2160, 1440, 1080, 720, 480, 360), Settings.shortsHeight, title = ::heightName) { Settings.shortsHeight = it }
+    }
     Rows("Break from Shorts") {
         SwitchRow("Remind me to take a break", "Asks after some Shorts if you want to go on. Turned off, you can watch as many as you like.", ShortsBreak.isOn) { ShortsBreak.isOn = it }
         Unfolding(ShortsBreak.isOn) {

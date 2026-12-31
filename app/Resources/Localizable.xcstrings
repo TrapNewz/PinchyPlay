@@ -4509,6 +4509,29 @@
         }
       }
     },
+    "PinchyPlay chooses the automatic quality itself: it starts as sharp as your internet allowed last time, and changes without a stop. Turned off, the player chooses. Counts from the next video on.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "PinchyPlay chooses the automatic quality itself: it starts as sharp as your internet allowed last time, and changes without a stop. Turned off, the player chooses. Counts from the next video on."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "PinchyPlay choisit lui-même la qualité automatique : la vidéo commence aussi nette que ta connexion le permettait la dernière fois, et change sans s'arrêter. Désactivé, c'est le lecteur qui choisit. Compte à partir de la prochaine vidéo."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "PinchyPlay 自己选择自动画质：视频一开始就按你上次网速所允许的清晰度播放，之后切换时不会停顿。关闭后由播放器选择。从下一个视频开始生效。"
+          }
+        }
+      }
+    },
     "PiP": {
       "extractionState": "manual",
       "localizations": {
@@ -5011,6 +5034,29 @@
           "stringUnit": {
             "state": "translated",
             "value": "队列"
+          }
+        }
+      }
+    },
+    "Quick quality": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Quick quality"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Qualité rapide"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "快速画质"
           }
         }
       }
