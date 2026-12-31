@@ -832,7 +832,7 @@ final class PlayerModel: NSObject {
                 let access = new.accessLog()?.events.last
                 self?.note(
                     "\(name.rawValue): error \(error?.errorStatusCode ?? 0) \(error?.errorDomain ?? "") \(error?.errorComment ?? ""),"
-                        + " loads \(Int(access?.observedBitrate ?? 0)) of \(Int(access?.indicatedBitrate ?? 0)), stalls \(access?.numberOfStalls ?? 0), \(access?.uri ?? "") \(access?.numberOfBytesTransferred ?? 0) in \(access?.transferDuration ?? 0)"
+                        + " loads \(Int(access?.observedBitrate ?? 0)) of \(Int(access?.indicatedBitrate ?? 0)), stalls \(access?.numberOfStalls ?? 0), \(access?.uri.flatMap { URL(string: $0)?.lastPathComponent } ?? "") \(access?.numberOfBytesTransferred ?? 0) in \(access?.transferDuration ?? 0)"
                 )
             }.store(in: &watchingItem)
         }
