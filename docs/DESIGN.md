@@ -41,7 +41,7 @@ The core never touches the network or the disk. It turns questions into requests
 | `core/src/lib.rs` | The functions Swift calls. Bytes in, bytes out |
 | `app/Sources/YouTube.swift` | Sends requests, remembers replies, starts loading early |
 | `app/Sources/Player.swift` | Plays, also in the background |
-| `app/Sources/Quality.swift` | Tells the core what it sees and sets its answer as a limit, for videos and Shorts |
+| `app/Sources/Quality.swift` | Tells the core what it sees and sets its answer as a limit, for videos and Shorts. Its automatic choice is off at first: Apple's player beat an earlier rule, and this one is not measured yet. A quality chosen by hand always goes through here |
 | `app/Sources/WatchScreen.swift` | The large player, the small one and everything between |
 | `app/Sources/Parts.swift`, `Theme.swift` | Material parts and springs |
 | `Core`, `Account`, `YouTube`, `Stores`, `Places`, `Opened`, `Pictures`, `Quality`, `Theme` in `app/Sources`, and `app/Resources` | Also used by [PinchyPlay TV](https://github.com/TrapNewz/PinchyPlay-TV), which has this repository as a folder |

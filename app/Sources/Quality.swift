@@ -10,7 +10,8 @@ import Synchronization
 enum Quality {
     /// The switch in the settings. Turned off, Apple's player chooses below the same limits.
     static var isOurs: Bool {
-        get { UserDefaults.standard.object(forKey: "leadsQuality") as? Bool ?? true }
+        // Off at first: Apple's own choice beat an earlier rule, and nobody has measured this one against it. Android starts with it on.
+        get { UserDefaults.standard.bool(forKey: "leadsQuality") }
         set { UserDefaults.standard.set(newValue, forKey: "leadsQuality") }
     }
 
