@@ -1,5 +1,7 @@
 // Plays through when the dock hides: swiftc app/Sources/DockRule.swift tools/dock-test.swift -o /tmp/dock && /tmp/dock
 
+import Foundation
+
 /// The dock while a list goes from one place to the next, hidden or not.
 func dock(_ places: [Double], isHidden: Bool = false, isSeen: (Int) -> Bool = { _ in true }) -> Bool {
     var rule = DockRule()
@@ -26,6 +28,6 @@ enum DockTest {
         check("bouncing at the end does nothing", !dock([4990, 5010, 5060, 5020]))
         // Shorts was tapped while Home still rolled, and the dock was gone for good (0.4.0).
         check("a list that rolls on under another tab does nothing", !dock(down) { $0 < 2 })
-        if failed > 0 { fatalError("\(failed) of the checks failed") }
+        exit(failed > 0 ? 1 : 0)
     }
 }

@@ -70,6 +70,7 @@ struct WatchScreen: View {
             }
 
             SmallControls()
+                .brightOverShorts()
                 .frame(width: max(width - small * 16 / 9, 0), height: small)
                 .offset(x: small * 16 / 9)
                 .opacity(1 - openness * 3)
@@ -119,7 +120,7 @@ struct WatchScreen: View {
         .background {
             if isGlass {
                 if openness < 1 {
-                    Color.clear.paper(.clear, in: RoundedRectangle(cornerRadius: between(20, 0), style: .continuous)).opacity(1 - openness)
+                    Color.clear.paper(.clear, in: RoundedRectangle(cornerRadius: between(20, 0), style: .continuous)).opacity(1 - openness).brightOverShorts()
                 }
             } else {
             RoundedRectangle(cornerRadius: between(20, 0), style: .continuous)

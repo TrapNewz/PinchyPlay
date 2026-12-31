@@ -21,6 +21,10 @@ extension View {
     /// the one between them: closer ones would flow together.
     func glassGroup(_ spacing: CGFloat) -> some View { modifier(GlassGroup(spacing: spacing)) }
 
+    /// For what floats above every tab. Shorts are black in light mode, too, and glass shows that,
+    /// so dark letters on it could hardly be seen.
+    func brightOverShorts() -> some View { modifier(BrightOverShorts()) }
+
     /// The same for a sheet. iOS makes sheets of glass by itself, if nothing lies in them.
     func sheetPaper(_ color: Color) -> some View { modifier(SheetPaper(color: color)) }
 }
@@ -77,6 +81,20 @@ private struct GlassGroup: ViewModifier {
         } else {
             content
         }
+    }
+}
+
+private struct BrightOverShorts: ViewModifier {
+    @State private var theme = ThemeStore.shared
+    @State private var router = Router.shared
+    @Environment(\.palette) private var palette
+    @Environment(\.colorScheme) private var scheme
+
+    func body(content: Content) -> some View {
+        let isBright = theme.style == .glass && router.showsShorts
+        content
+            .environment(\.palette, isBright ? theme.dark : palette)
+            .environment(\.colorScheme, isBright ? .dark : scheme)
     }
 }
 

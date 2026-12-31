@@ -113,6 +113,7 @@ private struct Main: View {
             // slides away under a large video.
             .overlay(alignment: .bottom) {
                 Dock()
+                    .brightOverShorts()
                     .frame(height: dock)
                     // With fewer tabs it gets shorter, and stays in the middle.
                     .frame(maxWidth: min(CGFloat(router.tabs.count) * 105, 420))
