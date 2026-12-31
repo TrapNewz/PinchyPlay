@@ -2,6 +2,13 @@
 
 The button "Publish" on GitHub shows the part of the current version.
 
+## 0.4.2
+
+- Videos start sooner: the one you will most likely tap is prepared before you tap it, and in Shorts the start of the next one is loaded already. A switch is under Watching: Start sooner
+- When YouTube refuses the app, for example with a VPN, you are told at once. Before, the app asked four times first, and again for every swipe in Shorts
+- Another network or another VPN server: the app tries the video again by itself
+- The message on a Short no longer lies over the like button
+
 ## 0.4.1
 
 - The tab bar stays on Shorts. When you tapped Shorts while Home was still scrolling, it slid away and only closing the app brought it back

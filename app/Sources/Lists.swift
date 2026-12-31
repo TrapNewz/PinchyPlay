@@ -74,6 +74,8 @@ struct LargeCard: View {
         .buttonStyle(Soft(touched: { prepare(item) }))
         .modifier(ToQueue(item: item))
         .accessibilityElement(children: .combine)
+        .onScrollVisibilityChange(threshold: 0.7) { Ahead.shared.shows(item, $0) }
+        .onDisappear { Ahead.shared.shows(item, false) }
     }
 }
 

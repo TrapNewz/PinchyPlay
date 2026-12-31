@@ -233,6 +233,13 @@ actor YouTube {
         return task
     }
 
+    /// The two a video starts with.
+    private func loadIndexes(of player: Player) {
+        guard !player.live else { return }
+        if let video = Quality.first(of: player) { _ = indexTask(video) }
+        if let sound = player.audio { _ = indexTask(sound) }
+    }
+
     /// Part of a file.
     func bytes(of address: String, from first: Int, to last: Int) async throws -> Data {
         guard let url = URL(string: address) else { throw Problem.unreadable }
@@ -391,6 +398,11 @@ actor YouTube {
         _ = pageTask(video)
     }
 
+    /// For a card somebody may tap next. Only the video: the page is quick, and four times as large.
+    func lookAhead(_ video: String) {
+        if !isResting { _ = playerTask(video) }
+    }
+
     func page(_ video: String) async throws -> Watch {
         do {
             return try await pageTask(video).value
@@ -484,11 +496,7 @@ actor YouTube {
                 players[video] = nil
                 throw error
             }
-            let player = loaded.player
-            if !player.live {
-                if let video = Quality.first(of: player) { _ = indexTask(video) }
-                if let sound = player.audio { _ = indexTask(sound) }
-            }
+            loadIndexes(of: loaded.player)
             return loaded
         }
         players = players.filter { $0.value.isFresh }
@@ -513,6 +521,8 @@ actor YouTube {
             do {
                 let loaded = try await ask(for: video, as: code)
                 if network == networks { refusal.worked() }
+                // While the servers are asked about the visitor, and not after it.
+                loadIndexes(of: loaded.player)
                 if loaded.player.live || code != nil && code == welcome || refusals >= 5 { return loaded }
                 guard let isWelcome = await isWelcome(loaded) else { return loaded }
                 if isWelcome {

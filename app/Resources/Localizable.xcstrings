@@ -10560,6 +10560,52 @@
           }
         }
       }
+    },
+    "Start sooner": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Start sooner"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Démarrer plus vite"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "更快开始播放"
+          }
+        }
+      }
+    },
+    "The video you will most likely tap is prepared already, and the start of the next Short is loaded. Uses a little more internet.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The video you will most likely tap is prepared already, and the start of the next Short is loaded. Uses a little more internet."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "La vidéo que tu vas sûrement toucher est déjà préparée, et le début du prochain Short est chargé. Utilise un peu plus d'Internet."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "提前准备你最可能点开的视频，并加载下一个 Short 的开头。会多用一点流量。"
+          }
+        }
+      }
     }
   },
   "version": "1.0"

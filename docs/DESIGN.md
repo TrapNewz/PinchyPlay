@@ -43,17 +43,20 @@ The core never touches the network or the disk. It turns questions into requests
 | `core/src/report.rs` | "Report a bug" and "Request a feature": the address of GitHub's page with it filled in. The forms are in `.github/ISSUE_TEMPLATE` |
 | `core/src/lib.rs` | The functions Swift calls. Bytes in, bytes out |
 | `app/Sources/YouTube.swift` | Sends requests, remembers replies, starts loading early |
+| `app/Sources/Refusal.swift` | When YouTube takes the app for a bot: one question, then it rests for ten minutes, until the network changes or someone taps "Try again" |
+| `app/Sources/Ahead.swift` | Prepares the video somebody will most likely tap |
 | `app/Sources/Player.swift` | Plays, also in the background |
 | `app/Sources/Quality.swift` | Tells the core what it sees and sets its answer as a limit, for videos and Shorts. Its automatic choice is off at first: Apple's player beat an earlier rule, and this one is not measured yet. A quality chosen by hand always goes through here |
 | `app/Sources/WatchScreen.swift` | The large player, the small one and everything between |
 | `app/Sources/Ambient.swift` | Takes a tiny picture of the video every two seconds for that light, while someone sees it |
 | `app/Sources/Parts.swift`, `Theme.swift` | Material parts and springs |
-| `Core`, `Account`, `YouTube`, `Stores`, `Places`, `Opened`, `Pictures`, `Quality`, `Theme` in `app/Sources`, and `app/Resources` | Also used by [PinchyPlay TV](https://github.com/TrapNewz/PinchyPlay-TV), which has this repository as a folder |
+| `Core`, `Account`, `YouTube`, `Refusal`, `Stores`, `Places`, `Opened`, `Pictures`, `Quality`, `Theme` in `app/Sources`, and `app/Resources` | Also used by [PinchyPlay TV](https://github.com/TrapNewz/PinchyPlay-TV), which has this repository as a folder |
 
 ## Why it is fast
 
 - A page of search results is 900 KB. The core turns it into a finished list in about 1 ms. Reading it the usual way takes 5 ms before any sorting (`cargo run --release --example speed -- reply.json`, on a computer, not a phone).
 - Loading starts when a finger touches a card, not when it lifts. The video and its page are asked for at the same time.
+- Up to two videos that stay on the screen are prepared before the tap, one after the other. Shorts have a second player with the start of the next one.
 - The last home page is shown at once when the app starts, and the new one follows.
 - Phones that can decode AV1 get it: the same picture with less data.
 - Lists name small pictures. The sharp one is loaded as WebP, half of what JPEG needs, and only where a card is large enough.

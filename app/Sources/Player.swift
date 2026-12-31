@@ -243,12 +243,19 @@ final class PlayerModel: NSObject {
         stopRepairing()
         recovery = Recovery()
         Task {
-            // As someone else, because the same visitor would only hear the same again.
-            await YouTube.shared.changeVisitor()
+            await YouTube.shared.askAgain()
+            // The addresses may have run out. After a refusal there are none.
+            await YouTube.shared.forget(item.id)
             // Another one was opened meanwhile.
             guard self.item?.id == item.id else { return }
             load(item)
         }
+    }
+
+    /// The phone is on another network, and there YouTube may answer. Only for a video that shows
+    /// a problem: one that plays stays as it is.
+    func networkChanged() {
+        if problem != nil, isOpen, UIApplication.shared.applicationState == .active { retry() }
     }
 
     func close() {
