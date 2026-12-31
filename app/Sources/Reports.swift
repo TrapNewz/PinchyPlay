@@ -36,8 +36,8 @@ struct ReportPage: View {
 
     init(kind: Kind) {
         self.kind = kind
-        _title = AppStorage(wrappedValue: "", "report.\(kind.rawValue).title")
-        _what = AppStorage(wrappedValue: "", "report.\(kind.rawValue).what")
+        _title = AppStorage(wrappedValue: "", "\(kind.rawValue)Title")
+        _what = AppStorage(wrappedValue: "", "\(kind.rawValue)Words")
     }
 
     private var isEmpty: Bool { what.allSatisfy(\.isWhitespace) }

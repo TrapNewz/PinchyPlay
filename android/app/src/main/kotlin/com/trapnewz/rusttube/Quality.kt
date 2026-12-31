@@ -50,6 +50,7 @@ object Quality {
         network = context.getSystemService(ConnectivityManager::class.java)
         // As fast as the last time, so that the first video starts with a picture that fits.
         meter = DefaultBandwidthMeter.Builder(context).apply {
+            if (!Settings.leadsQuality) return@apply
             if (Settings.wifiSpeed > 0) setInitialBitrateEstimate(C.NETWORK_TYPE_WIFI, Settings.wifiSpeed.toLong())
             if (Settings.mobileSpeed > 0) {
                 for (type in listOf(C.NETWORK_TYPE_4G, C.NETWORK_TYPE_5G_NSA, C.NETWORK_TYPE_5G_SA)) setInitialBitrateEstimate(type, Settings.mobileSpeed.toLong())
@@ -62,7 +63,12 @@ object Quality {
     fun remember() {
         if (now?.memory == null) return
         val speed = meter.bitrateEstimate.coerceAtMost(Int.MAX_VALUE.toLong()).toInt()
-        if (network.isActiveNetworkMetered) Settings.mobileSpeed = speed else Settings.wifiSpeed = speed
+        when {
+            // Counts as metered, too.
+            network.activeNetwork == null -> {}
+            network.isActiveNetworkMetered -> Settings.mobileSpeed = speed
+            else -> Settings.wifiSpeed = speed
+        }
         now = null
     }
 
@@ -107,16 +113,26 @@ object Quality {
         override fun updateSelectedTrack(
             playbackPositionUs: Long, bufferedDurationUs: Long, availableDurationUs: Long, queue: List<MediaChunk>, mediaChunkIterators: Array<out MediaChunkIterator>,
         ) {
-            now?.let {
-                decide(it, playbackPositionUs / 1e6, bufferedDurationUs / 1e6)
-                // Not every one has to be here: a phone can't play all of them.
-                val all = List(length()) { place -> lines(getFormat(place)) }
-                best = all.filter { lines -> lines <= minOf(most, it.size) }.maxOrNull() ?: all.min()
-            }
+            now?.let { choose(it, playbackPositionUs, bufferedDurationUs) }
             super.updateSelectedTrack(playbackPositionUs, bufferedDurationUs, availableDurationUs, queue, mediaChunkIterators)
         }
 
+        /** Asked also when everything is loaded, and nothing new would be. After PiP the rest of a video gets sharp here. */
+        override fun evaluateQueueSize(playbackPositionUs: Long, queue: List<MediaChunk>): Int {
+            val end = queue.lastOrNull()?.endTimeUs
+            if (now != null && end != null) choose(now, playbackPositionUs, (end - playbackPositionUs).coerceAtLeast(0))
+            return super.evaluateQueueSize(playbackPositionUs, queue)
+        }
+
         private var best = 0
+
+        private fun choose(now: Now, atUs: Long, bufferedUs: Long) {
+            decide(now, atUs / 1e6, bufferedUs / 1e6)
+            // Not every one has to be here: a phone can't play all of them, and one that failed is left out for a while.
+            val time = SystemClock.elapsedRealtime()
+            val all = (0 until length()).filterNot { isTrackExcluded(it, time) }.ifEmpty { (0 until length()).toList() }.map { lines(getFormat(it)) }
+            best = all.filter { it <= minOf(most, now.size) }.maxOrNull() ?: all.min()
+        }
 
         private fun lines(format: Format) = if (format.width > 0) minOf(format.width, format.height) else 0
 

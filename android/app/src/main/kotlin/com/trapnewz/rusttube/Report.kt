@@ -78,6 +78,7 @@ fun ReportPage(isBug: Boolean, page: Page, room: PaddingValues) = SettingsPage(i
                 setTitle("")
                 setWhat("")
                 wasCut = false
+                failed = false
             }
         }
     }

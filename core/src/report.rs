@@ -93,7 +93,7 @@ fn address(report: &Report, what: &str) -> String {
         .collect::<Vec<_>>()
         .join(" ");
     let title: String = title.chars().take(120).collect();
-    let device: String = report.device.trim().chars().take(300).collect();
+    let device: String = report.device.trim().chars().take(150).collect();
     for (name, words) in [("title", &*title), ("what", what), ("device", &*device)] {
         if !words.is_empty() {
             address += &format!("&{name}={}", escaped(words));
@@ -155,8 +155,8 @@ mod tests {
     #[test]
     fn a_very_long_title_leaves_room() {
         let mut long = bug("");
-        long.title = "视".repeat(5000);
-        long.device = "视".repeat(5000);
+        long.title = "🦀".repeat(5000);
+        long.device = "🦀".repeat(5000);
         let page = page(&long);
         assert!(escaped(&page.address).len() < LONGEST);
         assert!(!page.is_cut);

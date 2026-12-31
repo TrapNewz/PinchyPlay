@@ -660,7 +660,11 @@ final class PlayerModel: NSObject {
     /// Apple's player finds the internet too slow for the height that was chosen. Then the video
     /// starts again with nothing else to choose from, from the same second.
     private func insist() {
-        guard isByHand, !insists else { return }
+        // Not while new addresses are on their way, and not for a picture nobody sees or that is
+        // on a television. It is asked again after some seconds.
+        guard isByHand, !insists, repairing == nil, renewing == nil, !player.isExternalPlaybackActive,
+              surface.playerLayer.player != nil || PiP.shared.isActive
+        else { return }
         insists = true
         startAgain()
     }

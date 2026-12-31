@@ -85,6 +85,12 @@ pub struct Answer {
     pub memory: Memory,
 }
 
+/// Someone went to a part that isn't loaded: less is there all at once than can have been
+/// played since the last question. That says nothing about the internet.
+fn has_jumped(now: &Now, memory: &Memory) -> bool {
+    memory.buffered - now.buffered > now.passed.max(0.0) * now.rate.max(1.0) + 1.0
+}
+
 /// Nothing if the video has no pictures.
 pub fn decide(now: &Now) -> Option<Answer> {
     let mut all: Vec<&Picture> = now.pictures.iter().collect();
@@ -108,6 +114,10 @@ pub fn decide(now: &Now) -> Option<Answer> {
 
     let mut memory = now.memory.clone().unwrap_or_default();
     memory.since += now.passed.max(0.0);
+    if has_jumped(now, &memory) {
+        // It starts with little again, like a new video, and needs the same time.
+        (memory.buffered, memory.since) = (now.buffered, 0.0);
+    }
     if now.speed > 0.0 {
         memory.speed = now.speed;
         memory.measured = memory.size > 0;
@@ -360,9 +370,11 @@ mod tests {
     #[test]
     fn a_short_buffer_makes_it_less_sharp_and_a_long_one_does_not() {
         let at = |buffered: f64| {
+            let mut memory = known(1080, 3e6);
+            memory.as_mut().unwrap().buffered = buffered + 1.0;
             decide(&Now {
                 buffered,
-                memory: known(1080, 3e6),
+                memory,
                 ..now()
             })
             .unwrap()
@@ -370,6 +382,35 @@ mod tests {
         };
         assert_eq!(at(19.0), 1080);
         assert!(at(8.0) < 1080);
+    }
+
+    /// A jump leaves nothing loaded. On a fast connection it has to stay as sharp as it was.
+    #[test]
+    fn jumps_do_not_make_it_less_sharp() {
+        for climbs in [false, true] {
+            let mut memory = known(1080, 100e6);
+            for second in 0..300_u32 {
+                // One each 20 seconds, the first pieces come a second later.
+                let buffered = match second % 20 {
+                    0 => 0.0,
+                    1 => 3.5,
+                    2 => 2.5,
+                    since => f64::from(since) * 4.0,
+                };
+                let answer = decide(&Now {
+                    buffered,
+                    speed: 100e6,
+                    climbs,
+                    loads: 1080,
+                    shown: 1080,
+                    memory,
+                    ..now()
+                })
+                .unwrap();
+                assert_eq!(answer.size, 1080, "{climbs} at {second}");
+                memory = Some(answer.memory);
+            }
+        }
     }
 
     #[test]

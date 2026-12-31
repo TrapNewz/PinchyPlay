@@ -205,7 +205,7 @@ final class ShortsModel {
 
     /// The internet looks too slow for the height that was chosen, see `PlayerModel.insist`.
     private func insist() {
-        guard !insists else { return }
+        guard !insists, repairing == nil, renewing == nil else { return }
         insists = true
         startAgain()
     }
@@ -213,7 +213,10 @@ final class ShortsModel {
     private func startAgain() {
         guard let loaded, repairing == nil else { return }
         still = opened?.still() ?? still
+        // iOS pauses it for a call, or when the headphones are gone. Then it must not go on aloud.
+        let hasStopped = player.timeControlStatus == .paused
         start(loaded, at: seconds)
+        if hasStopped { player.pause() }
     }
 
     private func wish() -> Sharpness.Wish {

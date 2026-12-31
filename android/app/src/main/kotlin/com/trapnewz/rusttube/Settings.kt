@@ -39,6 +39,8 @@ object Settings {
 
     fun open(context: Context) {
         store = context.getSharedPreferences("settings", Context.MODE_PRIVATE)
+        // Up to 0.3.9 one choice was for both, and nobody should load more than before.
+        if ("shortsHeight" !in store && "height" in store) store.edit { putInt("shortsHeight", store.getInt("height", 0)) }
     }
 
     // Watching

@@ -302,6 +302,8 @@ final class Logos {
     @ObservationIgnored private var asking: Set<String> = []
     /// YouTube has none for these.
     @ObservationIgnored private var missing: Set<String> = []
+    /// Grows when all of them are forgotten, so that late answers are dropped.
+    @ObservationIgnored private var round = 0
 
     private nonisolated static let file = URL.cachesDirectory.appending(path: "logos.json")
 
@@ -333,7 +335,9 @@ final class Logos {
     private func ask(_ key: String, _ channel: String?, _ video: String?) async {
         defer { asking.remove(key) }
         let address: String?
+        let mine = round
         do { address = try await YouTube.shared.logo(of: channel, video: video) } catch { return }
+        guard mine == round else { return }
         guard let address else {
             missing.insert(key)
             return
@@ -345,6 +349,7 @@ final class Logos {
     }
 
     func forget() {
+        round += 1
         (found, missing) = ([:], [])
         try? FileManager.default.removeItem(at: Self.file)
     }
