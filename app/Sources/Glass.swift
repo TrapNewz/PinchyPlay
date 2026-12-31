@@ -40,17 +40,20 @@ private struct Paper<Form: InsettableShape>: ViewModifier {
     /// What lies behind the glass, so that less shines through.
     private var veil: Color { palette[.surfaceHigh].opacity(max(frost - 0.3, 0) / 0.7 * 0.92) }
 
+    /// A thin white over black would only be grey, and the black letters on it hard to read.
+    private var strength: Double { tint > 0 && ThemeStore.shared.isAlwaysBlack ? max(tint, 0.85) : tint }
+
     func body(content: Content) -> some View {
         if !isGlass {
             content.background(color, in: shape)
         } else if #available(iOS 26, *) {
             content
-                .glassEffect((frost < Self.clear ? Glass.clear : .regular).tint(tint > 0 ? color.opacity(tint) : nil).interactive(presses), in: shape)
+                .glassEffect((frost < Self.clear ? Glass.clear : .regular).tint(strength > 0 ? color.opacity(strength) : nil).interactive(presses), in: shape)
                 .background(veil, in: shape)
         } else {
             // Before iOS 26 there is no liquid glass, this is the frosted kind.
             content
-                .background(color.opacity(tint * 0.7), in: shape)
+                .background(color.opacity(strength * 0.7), in: shape)
                 .background(veil, in: shape)
                 .background(.ultraThinMaterial, in: shape)
                 .overlay {
@@ -104,7 +107,7 @@ struct Ground: View {
         ZStack {
             palette[.surface]
             // Black means black.
-            if isGlass, !(scheme == .dark && theme.isBlack) {
+            if isGlass, !theme.isBlack(in: scheme) {
                 glow(palette[.primary], 0.38, UnitPoint(x: 0.05, y: 0.02), 420)
                 glow(palette[.tertiary], 0.32, UnitPoint(x: 1, y: 0.38), 380)
                 glow(palette[.primaryContainer], 0.55, UnitPoint(x: 0.1, y: 0.95), 460)

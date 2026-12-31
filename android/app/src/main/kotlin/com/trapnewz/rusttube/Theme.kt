@@ -34,7 +34,11 @@ import kotlinx.serialization.Serializable
 
 object Colors {
     @Serializable
-    data class Choice(val id: String, val name: String, val light: Map<String, String>, val dark: Map<String, String>)
+    data class Choice(
+        val id: String, val name: String, val light: Map<String, String>, val dark: Map<String, String>,
+        /** Without a light side, whatever the phone says. */
+        @SerialName("always_black") val isAlwaysBlack: Boolean = false,
+    )
 
     @Serializable
     private data class Painted(@SerialName("choices") val choices: List<Choice>)
@@ -55,6 +59,10 @@ object Colors {
         // Choosing a color of one's own comes later.
         return Core.value<Painted>("theme", wish.toString().encodeToByteArray())?.choices.orEmpty().filter { it.id != "custom" }
     }
+
+    private val alwaysBlack by lazy { choices(false, video).filter { it.isAlwaysBlack }.map { it.id } }
+
+    fun isAlwaysBlack(color: String) = color in alwaysBlack
 
     fun parse(hex: String?): Color = runCatching { Color(android.graphics.Color.parseColor(hex)) }.getOrDefault(Color.Magenta)
 
@@ -106,7 +114,7 @@ private fun typography(context: Context): Typography {
 }
 
 @Composable
-fun isDark() = when (Settings.mode) {
+fun isDark() = Colors.isAlwaysBlack(Settings.color) || when (Settings.mode) {
     "light" -> false
     "dark" -> true
     else -> isSystemInDarkTheme()

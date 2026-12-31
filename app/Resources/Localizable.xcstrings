@@ -599,6 +599,29 @@
         }
       }
     },
+    "Always black, day and night. The other colors can be light, too.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Always black, day and night. The other colors can be light, too."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Toujours noir, jour et nuit. Les autres couleurs peuvent aussi être claires."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "始终为黑色，白天黑夜都一样。其他颜色也可以是浅色。"
+          }
+        }
+      }
+    },
     "Animation": {
       "extractionState": "manual",
       "localizations": {
@@ -871,6 +894,29 @@
           "stringUnit": {
             "state": "translated",
             "value": "纯黑"
+          }
+        }
+      }
+    },
+    "Black and white": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Black and white"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Noir et blanc"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "黑白"
           }
         }
       }
