@@ -116,7 +116,6 @@ final class Playlists: NSObject, AVAssetResourceLoaderDelegate, @unchecked Senda
         }
         guard let list = Core.call(rt_pieces, Core.joined(Loaded.Phone(voice: loaded.voice, itag: itag, reply: loaded.reply.count), loaded.reply, index)) else { throw Problem.unreadable }
         #if DEBUG
-        if Slow.kilobits > 0 { return Slow.shared.slowed(list) }
         return spoiled(list)
         #else
         return list

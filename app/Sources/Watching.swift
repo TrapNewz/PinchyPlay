@@ -151,11 +151,6 @@ enum Sleep: Hashable {
 struct WatchingPage: View {
     @State private var watching = Watching.shared
     @State private var pip = PiP.shared
-    #if DEBUG
-    // MEASURE
-    @AppStorage("tryWay") private var way = 2
-    @AppStorage("tryNet") private var net = 0
-    #endif
     @State private var features = Features.shared
     @Environment(\.palette) private var palette
     @Environment(\.isGlass) private var isGlass
@@ -187,14 +182,7 @@ struct WatchingPage: View {
                 choice("Quality on Wi-Fi", $watching.wifiHeight, [0, 2160, 1440, 1080, 720, 480, 360], Self.height)
                 choice("Quality on mobile data", $watching.mobileHeight, [0, 1080, 720, 480, 360, 240, 144], Self.height)
                 toggle("Save internet", "With automatic quality: as sharp as the screen can show and not more, and less with the screen off. A quality you choose yourself is always loaded.", $watching.fitsScreen)
-                toggle("Quick quality", "PinchyPlay chooses the automatic quality itself: it starts as sharp as your internet allowed last time, and changes without a stop. Turned off, the player chooses. Counts from the next video on.", $watching.leadsQuality)
-                #if DEBUG
-                // MEASURE
-                ChoiceRow(name: "Way", value: $way, all: [0, 1, 2]) { "way \($0)" }
-                ChoiceRow(name: "Net", value: $net, all: [0, 600, 1500, 3000, 6000, 12000, 20000]) { "\($0) kbit" }
-                Button("Race") { Task { await Slow.race() } }
-                Button("Forget speed") { UserDefaults.standard.set(0, forKey: "wifiSpeed"); UserDefaults.standard.set(0, forKey: "mobileSpeed") }
-                #endif
+                toggle("Quick quality", "Automatic quality starts as sharp as your internet allowed last time, and gets sharper at once when the internet gets faster. Turned off, the player chooses alone. Counts from the next video on.", $watching.leadsQuality)
                 toggle("Remember for each channel", "A channel keeps the speed and captions you choose while watching it.", features.toggle(.habits))
                 if features.isOn(.habits), !features.habits.isEmpty {
                     Button { Router.shared.show(.habits) } label: {

@@ -14,10 +14,6 @@ enum Quality {
         set { UserDefaults.standard.set(newValue, forKey: "leadsQuality") }
     }
 
-    // MEASURE
-    /// 0: Apple's player as before. 1: only the start fits. 2: the core limits.
-    static var way: Int { UserDefaults.standard.object(forKey: "tryWay") as? Int ?? 2 }
-
     /// What is asked for from other threads, too.
     private struct Known {
         var isMobile = false
@@ -42,7 +38,7 @@ enum Quality {
         // Who loads early doesn't know the screen yet. It is hardly ever another one than before.
         let most = most ?? known.withLock { $0.most }
         let small = most > 0 ? min(most, 480) : 480
-        let size = way >= 1 ? Core.answer(Now(player, speed: speed, most: most))?.size : small
+        let size = isOurs ? Core.answer(Now(player, speed: speed, most: most))?.size : small
         return player.video.first { $0.size <= size ?? small } ?? player.video.last
     }
 
@@ -91,7 +87,7 @@ enum Quality {
     fileprivate struct Memory: Codable {
         var size: Int
         var speed, buffered, since, patience: Double
-        var measured, nudges: Bool
+        var measured, nudges, is_low: Bool
     }
 
     fileprivate struct Answer: Decodable {
@@ -149,7 +145,7 @@ final class Sharpness {
         stop()
         (self.item, self.player, self.video, self.wish, self.isOurs) = (item, player, video, wish, isOurs)
         since = nil
-        isLed = isOurs && Quality.way >= 2
+        isLed = isOurs && Quality.isOurs
         (memory, counted, asked) = (nil, (0, 0, 0), Date())
         look()
         watching = item.publisher(for: \.presentationSize).receive(on: DispatchQueue.main).sink { [weak self] size in

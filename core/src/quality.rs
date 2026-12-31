@@ -73,6 +73,8 @@ pub struct Memory {
     pub measured: bool,
     /// The limit is only down for a moment, see [`help`].
     pub nudges: bool,
+    /// The limit is down for a while, because the video stopped.
+    pub is_low: bool,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize)]
@@ -232,7 +234,6 @@ fn help(now: &Now, memory: &mut Memory, top: u64, safe: u64, enough: bool) {
     let old = memory.size;
     let is_whole = now.left > 0.0 && now.buffered > now.left - 1.0;
     let falls = now.buffered < memory.buffered && !is_whole;
-    let is_low = old > 0 && old < top && !memory.nudges && memory.patience > 0.0;
     let nudges = std::mem::take(&mut memory.nudges);
     if old == 0 || nudges {
         memory.size = top;
@@ -241,8 +242,8 @@ fn help(now: &Now, memory: &mut Memory, top: u64, safe: u64, enough: bool) {
         && (now.stalls > 0 || falls && now.buffered < THIN && memory.since > CALM)
     {
         memory.patience = (memory.patience * 2.0).clamp(CALM, 60.0);
-        memory.size = safe;
-    } else if is_low && (memory.since < memory.patience || now.buffered < CALM) {
+        (memory.size, memory.is_low) = (safe, true);
+    } else if memory.is_low && (memory.since < memory.patience || now.buffered < CALM) {
         memory.size = old.min(top);
     } else if enough
         && !now.saves
@@ -254,7 +255,7 @@ fn help(now: &Now, memory: &mut Memory, top: u64, safe: u64, enough: bool) {
         (memory.nudges, memory.patience) = (true, LONG);
         memory.size = now.shown.min(top);
     } else {
-        memory.size = top;
+        (memory.size, memory.is_low) = (top, false);
     }
     if memory.size != old {
         memory.since = 0.0;
@@ -307,6 +308,7 @@ mod tests {
             patience: 0.0,
             measured: true,
             nudges: false,
+            is_low: false,
         })
     }
 
@@ -466,11 +468,19 @@ mod tests {
         assert_eq!(next.size, 1080);
         // Once has to do for a while.
         let again = decide(&Now {
-            memory: Some(next.memory),
+            memory: Some(next.memory.clone()),
             ..climbing(1080, 480, 50e6)
         })
         .unwrap();
         assert_eq!(again.size, 1080);
+        // A larger screen doesn't have to wait.
+        let memory = Some(next.memory);
+        let larger = Now {
+            most: 1440,
+            memory,
+            ..climbing(1080, 480, 50e6)
+        };
+        assert_eq!(decide(&larger).unwrap().size, 1440);
         // Not on a slow connection, not on mobile data, and not when it is about to come anyway.
         assert_eq!(decide(&climbing(1080, 480, 6e6)).unwrap().size, 1080);
         let saves = Now {

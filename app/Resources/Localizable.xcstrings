@@ -783,6 +783,29 @@
         }
       }
     },
+    "Automatic quality starts as sharp as your internet allowed last time, and gets sharper at once when the internet gets faster. Turned off, the player chooses alone. Counts from the next video on.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Automatic quality starts as sharp as your internet allowed last time, and gets sharper at once when the internet gets faster. Turned off, the player chooses alone. Counts from the next video on."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "La qualité automatique commence aussi nette que ta connexion le permettait la dernière fois, et devient plus nette tout de suite quand la connexion s'améliore. Désactivé, le lecteur choisit tout seul. Compte à partir de la prochaine vidéo."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "自动画质一开始就按你上次网速所允许的清晰度播放，网速变快时立即变得更清晰。关闭后完全由播放器选择。从下一个视频开始生效。"
+          }
+        }
+      }
+    },
     "Autoplay": {
       "extractionState": "manual",
       "localizations": {
@@ -4505,29 +4528,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "暂停"
-          }
-        }
-      }
-    },
-    "PinchyPlay chooses the automatic quality itself: it starts as sharp as your internet allowed last time, and changes without a stop. Turned off, the player chooses. Counts from the next video on.": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "PinchyPlay chooses the automatic quality itself: it starts as sharp as your internet allowed last time, and changes without a stop. Turned off, the player chooses. Counts from the next video on."
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "PinchyPlay choisit lui-même la qualité automatique : la vidéo commence aussi nette que ta connexion le permettait la dernière fois, et change sans s'arrêter. Désactivé, c'est le lecteur qui choisit. Compte à partir de la prochaine vidéo."
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "PinchyPlay 自己选择自动画质：视频一开始就按你上次网速所允许的清晰度播放，之后切换时不会停顿。关闭后由播放器选择。从下一个视频开始生效。"
           }
         }
       }

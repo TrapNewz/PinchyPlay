@@ -275,7 +275,7 @@ fun WatchingPage(page: Page, room: PaddingValues) = SettingsPage("Watching", pag
             Settings.savesInternet = it
             Playing.fit()
         }
-        SwitchRow("Quick quality", "PinchyPlay chooses the automatic quality itself: it starts as sharp as your internet allowed last time, and changes without a stop. Turned off, the player chooses. Counts from the next video on.", Settings.leadsQuality) { Settings.leadsQuality = it }
+        SwitchRow("Quick quality", "Automatic quality starts as sharp as your internet allowed last time, and gets sharper at once when the internet gets faster. Turned off, the player chooses alone. Counts from the next video on.", Settings.leadsQuality) { Settings.leadsQuality = it }
     }
     Rows("Language") {
         ChoiceRow("Sound", null, listOf("original", "phone") + Settings.languages, Settings.voice, title = {
