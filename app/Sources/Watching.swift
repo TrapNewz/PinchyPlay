@@ -58,12 +58,36 @@ final class Watching {
     var wifiHeight: Int { didSet { save(wifiHeight, "wifiHeight") } }
     var mobileHeight: Int { didSet { save(mobileHeight, "mobileHeight") } }
 
+    /// The tallest picture of a Short, 0 for automatic. Not the same as for videos: a Short is
+    /// small and over soon.
+    var shortsHeight: Int {
+        didSet {
+            save(shortsHeight, "shortsHeight")
+            ShortsModel.shared.fitToLimit()
+        }
+    }
+
     fileprivate(set) var isMobile = false { didSet { if isMobile != oldValue { PlayerModel.shared.fitToScreen() } } }
     @ObservationIgnored private let network = NWPathMonitor()
 
     private init() {
         let saved = UserDefaults.standard
-        saved.register(defaults: ["showsDislikes": true, "autoplays": true, "goesOn": true, "turnsAlong": true, "usualSpeed": 1.0, "holdSpeed": 2.0, "slides": true, "likesByTap": true, "likesShortsByTap": true, "saves": true, "sharesOnVideo": true, "showsChapters": true, "fitsScreen": true])
+        // One in each line, so that two changes at once do not meet.
+        saved.register(defaults: [
+            "showsDislikes": true,
+            "autoplays": true,
+            "goesOn": true,
+            "turnsAlong": true,
+            "usualSpeed": 1.0,
+            "holdSpeed": 2.0,
+            "slides": true,
+            "likesByTap": true,
+            "likesShortsByTap": true,
+            "saves": true,
+            "sharesOnVideo": true,
+            "showsChapters": true,
+            "fitsScreen": true,
+        ])
         showsDislikes = saved.bool(forKey: "showsDislikes")
         autoplays = saved.bool(forKey: "autoplays")
         goesOn = saved.bool(forKey: "goesOn")
@@ -80,6 +104,7 @@ final class Watching {
         fitsScreen = saved.bool(forKey: "fitsScreen")
         wifiHeight = saved.integer(forKey: "wifiHeight")
         mobileHeight = saved.integer(forKey: "mobileHeight")
+        shortsHeight = saved.integer(forKey: "shortsHeight")
         network.pathUpdateHandler = { path in
             let isMobile = path.isExpensive
             Task { @MainActor in Watching.shared.isMobile = isMobile }

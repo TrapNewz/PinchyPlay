@@ -26,6 +26,8 @@ final class ShortsModel {
     @ObservationIgnored let surface = PlayerSurface()
     @ObservationIgnored private let player = AVPlayer()
     @ObservationIgnored private var opened: Opened?
+    /// Every quality this short has.
+    private(set) var streams: [Stream] = []
     @ObservationIgnored private var opening: Task<Void, Never>?
     @ObservationIgnored private var asking: Task<HistoryAddresses?, Never>?
     @ObservationIgnored private var play = ""
@@ -167,12 +169,20 @@ final class ShortsModel {
         withAnimation(Motion.effect) { standings[id] = Standing(subscribed: mine?.subscribed ?? found.subscribed, opinion: mine?.opinion ?? found.opinion) }
     }
 
+    /// How sharp the short may get. It changes while it plays, nothing starts anew.
+    func fitToLimit(_ next: AVPlayerItem? = nil) {
+        guard let item = next ?? player.currentItem else { return }
+        let height = Watching.shared.shortsHeight
+        Quality.limit(item, to: Quality.side(height > 0 ? height : nil, streams))
+    }
+
     private func start(_ loaded: Loaded, at place: Double = 0) {
         guard let new = Opened(loaded) else {
             itemProblem = "This short can't be played right now."
             return
         }
         opened = new
+        streams = loaded.player.video
         // A failed one has no time that goes on, so nobody else would notice.
         failing = []
         new.item.publisher(for: \.status).receive(on: DispatchQueue.main).sink { [weak self] status in
@@ -196,6 +206,7 @@ final class ShortsModel {
         // To the exact picture. Left to itself iOS takes one it can start with more easily, and
         // that is some seconds earlier.
         if place > 0.1 { new.item.seek(to: CMTime(seconds: place, preferredTimescale: 600), toleranceBefore: .zero, toleranceAfter: .zero, completionHandler: nil) }
+        fitToLimit(new.item)
         player.replaceCurrentItem(with: new.item)
         if asking == nil { askAccount() }
         if isActive { go() }
