@@ -34,6 +34,7 @@ The core never touches the network or the disk. It turns questions into requests
 | `core/src/request.rs` | What to ask, as which of YouTube's apps, and where the account is named |
 | `core/src/json.rs` | Reads replies and steps over what nobody needs |
 | `core/src/feed.rs`, `watch.rs` | Lists and the page below a video |
+| `core/src/fresh.rs`, `pictures.rs` | What is new on the home page comes first, and which size of a picture to load |
 | `core/src/player.rs`, `hls.rs` | Picks streams, writes playlists for Apple's player |
 | `core/src/account.rs` | Signing in with a code, history |
 | `core/src/theme.rs` | Colors, the same as in the [Firefox extension](https://github.com/TrapNewz/PinchyPlay-Firefox) |
@@ -52,6 +53,7 @@ The core never touches the network or the disk. It turns questions into requests
 - Loading starts when a finger touches a card, not when it lifts. The video and its page are asked for at the same time.
 - The last home page is shown at once when the app starts, and the new one follows.
 - Phones that can decode AV1 get it: the same picture with less data.
+- Lists name small pictures. The sharp one is loaded as WebP, half of what JPEG needs, and only where a card is large enough.
 - Pictures are made small and decoded away from the main thread.
 - Nothing is loaded for ads, reports or tracking.
 - One other service is asked, and it can be turned off: Return YouTube Dislike gets the video id.
@@ -65,6 +67,8 @@ There is no ad blocker, because nothing has to be blocked. The core picks videos
 ## Privacy
 
 - Requests about the account carry its key. Searching, video pages and streams never do; a test checks that.
+- Lists of an account have no pictures of channels. Each one is asked for alone, a few hundred bytes and without the account.
+- What was on the home page is remembered on the device only, so that the next list starts with something new.
 - No cookies, and a new visitor code each time the app starts.
 - Once a day GitHub is asked for the newest version, without anything about the person. There is a switch.
 - Two reports can be sent per video, "started" and "got this far", so that history and recommendations work. Only with an account, and there is a switch.

@@ -2,6 +2,7 @@
 // and decoded away from the main thread, so drawing them costs next to nothing.
 
 import ImageIO
+import RustTubeCore
 import SwiftUI
 
 actor Pictures {
@@ -26,6 +27,8 @@ actor Pictures {
     }()
 
     private var loading: [String: Task<UIImage?, Never>] = [:]
+    /// YouTube has no picture there, so nobody asks a second time.
+    private var missing: Set<String> = []
 
     private nonisolated static func name(_ address: String, _ width: CGFloat) -> String { "\(Int(width)) \(address)" }
 
@@ -44,12 +47,16 @@ actor Pictures {
         if let image = Self.atHand(address, width: width) { return image }
         let name = Self.name(address, width)
         if let task = loading[name] { return await task.value }
-        guard let url = URL(string: address) else { return nil }
+        // Lists name small ones, and there often is a sharp one. The core knows where.
+        let all = Self.addresses(address, width).filter { !missing.contains($0) }
         let task = Task.detached(priority: .userInitiated) { [session] () -> UIImage? in
-            guard let (data, response) = try? await session.data(from: url),
-                  (response as? HTTPURLResponse)?.statusCode == 200
-            else { return nil }
-            return Self.small(data, width)
+            for one in all {
+                guard let url = URL(string: one), let (data, response) = try? await session.data(from: url) else { continue }
+                let status = (response as? HTTPURLResponse)?.statusCode
+                if status == 200, let image = Self.small(data, width) { return image }
+                if status == 404 { await self.miss(one) }
+            }
+            return nil
         }
         loading[name] = task
         let image = await task.value
@@ -58,6 +65,16 @@ actor Pictures {
             Self.ready.setObject(image, forKey: name as NSString, cost: pixels.bytesPerRow * pixels.height)
         }
         return image
+    }
+
+    private func miss(_ address: String) { missing.insert(address) }
+
+    private nonisolated static func addresses(_ address: String, _ width: CGFloat) -> [String] {
+        struct Wish: Encodable {
+            var address: String
+            var pixels: Double
+        }
+        return (try? JSONEncoder().encode(Wish(address: address, pixels: width))).flatMap { Core.value(rt_pictures, $0) } ?? [address]
     }
 
     private nonisolated static func small(_ data: Data, _ width: CGFloat) -> UIImage? {
@@ -120,10 +137,12 @@ struct Picture: View {
 struct Avatar: View {
     var channel: Channel?
     var size: CGFloat = 40
+    /// One of its videos, for a list that doesn't even say which channel it is.
+    var video: String?
     @Environment(\.palette) private var palette
 
     var body: some View {
-        let picture = channel?.avatar ?? Subscribed.shared.picture(of: channel)
+        let picture = channel?.avatar ?? Subscribed.shared.picture(of: channel) ?? Logos.shared.picture(of: channel)
         Group {
             if let picture {
                 Picture(address: picture, width: size)
@@ -137,5 +156,8 @@ struct Avatar: View {
         }
         .frame(width: size, height: size)
         .clipShape(Circle())
+        .task(id: picture == nil ? channel : nil) {
+            if picture == nil, let channel { await Logos.shared.look(for: channel, video: video) }
+        }
     }
 }

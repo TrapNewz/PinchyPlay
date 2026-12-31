@@ -11,6 +11,7 @@ import java.util.Locale
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.TimeUnit
 import kotlin.coroutines.resumeWithException
+import kotlin.random.Random
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Deferred
@@ -200,6 +201,10 @@ object YouTube {
 
     suspend fun playlist(id: String) = feed("browse", "id" to "VL$id")
 
+    /** The address of a channel's picture, or nothing where YouTube has none. */
+    suspend fun logo(channel: String?, video: String?): String? =
+        Core.text("logo", send("logo", "channel" to channel, "video" to video.takeIf { channel == null }))
+
     /** `kind` is `searchmore`, `browsemore`, `watchmore` or `minemore`. */
     suspend fun more(token: String, kind: String, key: String? = null): Feed {
         val before = held[token]
@@ -256,7 +261,9 @@ object YouTube {
 
     /** Recommendations without an account: what YouTube would play after the last few videos, worked out on the phone. */
     suspend fun basedOn(watched: List<String>): Feed = coroutineScope {
-        val replies = watched.take(4).map { video ->
+        val wish = fields("watched" to JsonArray(watched.map(::JsonPrimitive)), "chance" to Random.nextLong(Long.MAX_VALUE))
+        val starts = Core.value<List<String>>("starts", wish.toString().encodeToByteArray()).orEmpty()
+        val replies = starts.map { video ->
             async {
                 try {
                     send("watch", "video" to video)
@@ -270,6 +277,18 @@ object YouTube {
         val input = ByteBuffer.allocate(parts.sumOf { 4 + it.size })
         for (part in parts) input.putInt(part.size).put(part)
         withContext(Dispatchers.Default) { Core.value<Feed>("mix", input.array()) } ?: throw Problem.Unreadable()
+    }
+
+    /** `new` is how many of them nobody has seen yet. */
+    @Serializable
+    data class Sorted(val feed: Feed, val new: Int)
+
+    @Serializable
+    private data class Shown(val feed: Feed, val seen: List<String>)
+
+    /** What was on the screen already goes behind the others. */
+    suspend fun sorted(feed: Feed, seen: List<String>): Sorted? = withContext(Dispatchers.Default) {
+        Core.value<Sorted>("fresh", json.encodeToString(Shown.serializer(), Shown(feed, seen)).encodeToByteArray())
     }
 
     // Videos

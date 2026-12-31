@@ -101,8 +101,10 @@ class App : Application() {
         Account.open(this)
         Places.open(this)
         HomeStore.open(this)
+        Logos.open(this)
         Playing.open(this)
         Updates.open(this)
+        Sharp.open()
     }
 
     override fun onConfigurationChanged(newConfig: Configuration) {

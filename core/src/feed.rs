@@ -43,29 +43,33 @@ pub struct Item {
     pub watched: Option<u64>,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum Layout {
     /// One below the other.
+    #[default]
     List,
     /// Side by side, to be swiped.
     Shelf,
 }
 
-#[derive(Debug, Clone, PartialEq, Serialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct Block {
     pub title: Option<String>,
+    #[serde(default)]
     pub layout: Layout,
+    #[serde(default)]
     pub items: Vec<Item>,
 }
 
-#[derive(Debug, Default, PartialEq, Serialize)]
+#[derive(Debug, Default, PartialEq, Serialize, Deserialize)]
 pub struct Feed {
+    #[serde(default)]
     pub blocks: Vec<Block>,
     /// Ask with this for the rest.
     pub more: Option<String>,
     /// What the page says about itself: "@TED", "28.1M subscribers", "5.9K videos".
-    #[serde(skip_serializing_if = "Vec::is_empty")]
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub about: Vec<String>,
 }
 
@@ -258,6 +262,18 @@ pub fn picture(sources: &[Json]) -> Option<String> {
     url.starts_with("https://").then_some(url)
 }
 
+/// The picture of a channel. YouTube names it 68 pixels wide or 900. It comes in any size, and
+/// this one is sharp also where a channel has a page of its own.
+pub fn logo(sources: &[Json]) -> Option<String> {
+    let url = picture(sources)?;
+    let sized = url.split_once("=s").and_then(|(front, back)| {
+        let end = back.find(|c: char| !c.is_ascii_digit())?;
+        (end > 0 && url.starts_with("https://yt3."))
+            .then(|| format!("{front}=s176{}", &back[end..]))
+    });
+    Some(sized.unwrap_or(url))
+}
+
 fn verified(badges: &[Json]) -> bool {
     badges.iter().any(|badge| {
         badge
@@ -292,7 +308,7 @@ fn video(v: &Json) -> Option<Item> {
                 avatar: v
                     .at("channelThumbnailSupportedRenderers/channelThumbnailWithLinkRenderer/thumbnail/thumbnails")
                     .or_else(|| v.at("channelThumbnail/thumbnails"))
-                    .and_then(|t| picture(t.list())),
+                    .and_then(|t| logo(t.list())),
                 verified: verified(v.list_at("ownerBadges")),
             })
         }),
@@ -395,7 +411,7 @@ fn lockup(v: &Json) -> Option<Item> {
                 avatar: about
                     .get("image")
                     .and_then(|i| i.find("sources"))
-                    .and_then(|s| picture(s.list())),
+                    .and_then(|s| logo(s.list())),
                 verified: part.find("name").and_then(Json::text) == Some("CHECK_CIRCLE_FILLED")
                     || part.find("imageName").and_then(Json::text) == Some("CHECK_CIRCLE_FILLED"),
             })
@@ -487,19 +503,27 @@ fn tile(v: &Json) -> Option<Item> {
             line.list_at("lineRenderer/items")
                 .iter()
                 .filter_map(|i| i.words_at("lineItemRenderer/text"))
-                .filter(|words| !matches!(words.as_str(), "•" | "·"))
+                .map(|words| words.trim().to_owned())
+                .filter(|words| !matches!(words.as_str(), "" | "•" | "·"))
                 .collect()
         })
         .collect();
-    let mut details = lines.get(1).into_iter().flatten().cloned();
+    // Views and age have a line of their own, or stand behind the name.
+    let behind = lines.first().into_iter().flat_map(|l| l.iter().skip(1));
+    let below = lines.get(1).into_iter().flatten();
+    let mut details = behind.chain(below).cloned();
     let picture_of_channel = about
         .find("lineItemRenderer")
         .and_then(|i| i.find("thumbnails"))
-        .and_then(|t| picture(t.list()));
+        .and_then(|t| logo(t.list()));
     let title = about.words_at("title")?;
+    let best: fn(&[Json]) -> Option<String> = match kind {
+        Kind::Channel => logo,
+        _ => picture,
+    };
     let thumbnail = head
-        .and_then(|h| picture(h.list_at("thumbnail/thumbnails")))
-        .or_else(|| picture(v.find("thumbnails")?.list()));
+        .and_then(|h| best(h.list_at("thumbnail/thumbnails")))
+        .or_else(|| best(v.find("thumbnails")?.list()));
     // A channel is its own channel: without this its picture had no place to go.
     let itself = (kind == Kind::Channel).then(|| Channel {
         name: title.clone(),
@@ -519,12 +543,19 @@ fn tile(v: &Json) -> Option<Item> {
                 .filter(|_| kind != Kind::Channel)
                 .map(|name| Channel {
                     name: name.clone(),
-                    id: v.get("onSelectCommand").and_then(channel_id),
+                    id: v
+                        .get("onSelectCommand")
+                        .and_then(channel_id)
+                        .or_else(|| channel_id(about))
+                        .or_else(|| channel_id(v.get("onLongPressCommand")?)),
                     avatar: picture_of_channel,
                     verified: false,
                 })
         }),
-        views: details.next(),
+        views: details.next().map(|words| match kind {
+            Kind::Playlist => words,
+            _ => with_unit(words),
+        }),
         age: details.next(),
         length: overlay
             .and_then(|o| o.words_at("text"))
@@ -552,7 +583,7 @@ fn old_short(v: &Json) -> Option<Item> {
 
 fn channel(v: &Json) -> Option<Item> {
     let id = v.text_at("channelId").filter(|id| is_id(id))?;
-    let avatar = picture(v.list_at("thumbnail/thumbnails"));
+    let avatar = logo(v.list_at("thumbnail/thumbnails"));
     let name = v.words_at("title")?;
     // Channels with an @name have the subscribers where the videos used to be.
     let subscribers = v
@@ -689,7 +720,7 @@ pub fn flat(feed: Feed) -> Feed {
 
 /// Several lists into one, taking turns, without repeats and without videos in
 /// `watched`. This is the home page of someone who is not signed in: what
-/// YouTube would play after the last few videos.
+/// YouTube would play after the last few videos. It goes on with the first list.
 pub fn mix(feeds: &[Feed], watched: &[String]) -> Feed {
     let mut seen: HashSet<&str> = watched.iter().map(String::as_str).collect();
     let mut lists: Vec<_> = feeds
@@ -724,6 +755,7 @@ pub fn mix(feeds: &[Feed], watched: &[String]) -> Feed {
     };
     Feed {
         blocks,
+        more: feeds.iter().find_map(|f| f.more.clone()),
         ..Feed::default()
     }
 }
@@ -738,6 +770,25 @@ mod tests {
         assert!(!opens("RDMMjNQXAC9IVRw"));
         assert!(opens("RDCLAK5uy_kmPRjHDECIcuVwnKsx2Ng7fyNgFKWNJFs"));
         assert!(opens("PLBCF2DAC6FFB574DE"));
+    }
+
+    #[test]
+    fn the_picture_of_a_channel_has_a_size_that_is_sharp() {
+        let of = |url: &str| {
+            let list = format!(r#"[{{"url":"{url}","width":68}}]"#);
+            logo(crate::json::read(list.as_bytes()).unwrap().list()).unwrap()
+        };
+        assert_eq!(
+            of("https://yt3.ggpht.com/ytc/a_b=s68-c-k-c0x00ffffff-no-rj"),
+            "https://yt3.ggpht.com/ytc/a_b=s176-c-k-c0x00ffffff-no-rj"
+        );
+        for other in [
+            "https://yt3.ggpht.com/a",
+            "https://example.org/a=s68-c",
+            "https://yt3.ggpht.com/a=small-c",
+        ] {
+            assert_eq!(of(other), other);
+        }
     }
 
     #[test]
