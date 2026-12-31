@@ -40,6 +40,7 @@ The core never touches the network or the disk. It turns questions into requests
 | `core/src/account.rs` | Signing in with a code, history |
 | `core/src/theme.rs` | Colors, the same as in the [Firefox extension](https://github.com/TrapNewz/PinchyPlay-Firefox) |
 | `core/src/glow.rs` | Ambient mode: the light around a video on a black page |
+| `core/src/report.rs` | "Report a bug" and "Request a feature": the address of GitHub's page with it filled in. The forms are in `.github/ISSUE_TEMPLATE` |
 | `core/src/lib.rs` | The functions Swift calls. Bytes in, bytes out |
 | `app/Sources/YouTube.swift` | Sends requests, remembers replies, starts loading early |
 | `app/Sources/Player.swift` | Plays, also in the background |
