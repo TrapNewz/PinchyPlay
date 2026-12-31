@@ -65,7 +65,9 @@ jobs:
           old=$(jq -r .version android.json 2> /dev/null || true)
           if [[ "$old" =~ ^[0-9.]+$ ]] && [ "$old" != "$version" ]; then
             mkdir -p files/old
-            if gh release download android --pattern PinchyPlay.apk --dir files/old --clobber; then
+            # When the last try stopped halfway, the new version is there already, and the one from
+            # before was kept then.
+            if gh release download android --pattern PinchyPlay.apk --dir files/old --clobber && [[ "$("$tools/aapt2" dump badging files/old/PinchyPlay.apk 2> /dev/null || true)" == *"versionName='$old'"* ]]; then
               mv files/old/PinchyPlay.apk "files/old/PinchyPlay-$old.apk"
               gh release upload android "files/old/PinchyPlay-$old.apk" --clobber || echo "::warning::$old could not be kept."
               for name in $(gh release view android --json assets --jq '.assets[].name' | grep -E '^PinchyPlay-[0-9.]+\.apk$' | grep -vxF "PinchyPlay-$old.apk" || true); do
@@ -77,7 +79,12 @@ jobs:
             # The source code GitHub offers there has to be the one of this version.
             gh api -X PATCH "repos/$GH_REPO/git/refs/tags/android" -f sha="$GITHUB_SHA" -F force=true > /dev/null || echo "::warning::The tag could not be moved."
             gh release upload android files/PinchyPlay.apk --clobber
-            gh release edit android --title "$title" --notes-file notes.md
+            # GitHub sometimes answers with an error of its own. Then the list below would stay old.
+            for wait in 5 15 0; do
+              if gh release edit android --title "$title" --notes-file notes.md; then break; fi
+              if [ "$wait" = 0 ]; then exit 1; fi
+              sleep "$wait"
+            done
           else
             gh release create android files/PinchyPlay.apk --prerelease --target "$GITHUB_SHA" --title "$title" --notes-file notes.md
           fi

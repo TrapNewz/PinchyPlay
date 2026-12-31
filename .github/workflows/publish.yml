@@ -28,7 +28,7 @@ jobs:
       - run: |
           set -euo pipefail
           version=$(awk '/MARKETING_VERSION:/ {print $2; exit}' project.yml)
-          about() { python3 -c 'import plistlib, sys, zipfile; print(plistlib.loads(zipfile.ZipFile(sys.argv[1]).read("Payload/RustTube.app/Info.plist"))[sys.argv[2]])' files/RustTube.ipa "$1" 2> /dev/null || true; }
+          about() { python3 -c 'import plistlib, sys, zipfile; print(plistlib.loads(zipfile.ZipFile(sys.argv[1]).read("Payload/RustTube.app/Info.plist"))[sys.argv[2]])' "${2:-files/RustTube.ipa}" "$1" 2> /dev/null || true; }
           # Only a build of exactly these files counts. A pull request that was merged unchanged
           # has the same ones, so main doesn't have to be built again first.
           source=$(./tools/source.sh iphone)
@@ -58,7 +58,9 @@ jobs:
           old=$(jq -r '.apps[0].version' feather.json 2> /dev/null || true)
           if [[ "$old" =~ ^[0-9.]+$ ]] && [ "$old" != "$version" ]; then
             mkdir -p files/old
-            if gh release download feather --pattern PinchyPlay.ipa --dir files/old --clobber; then
+            # When the last try stopped halfway, the new version is there already, and the one from
+            # before was kept then.
+            if gh release download feather --pattern PinchyPlay.ipa --dir files/old --clobber && [ "$(about CFBundleShortVersionString files/old/PinchyPlay.ipa)" = "$old" ]; then
               mv files/old/PinchyPlay.ipa "files/old/PinchyPlay-$old.ipa"
               gh release upload feather "files/old/PinchyPlay-$old.ipa" --clobber || echo "::warning::$old could not be kept."
               for name in $(gh release view feather --json assets --jq '.assets[].name' | grep -E '^PinchyPlay-[0-9.]+\.ipa$' | grep -vxF "PinchyPlay-$old.ipa" || true); do
@@ -70,7 +72,12 @@ jobs:
             # The source code GitHub offers there has to be the one of this version.
             gh api -X PATCH "repos/$GH_REPO/git/refs/tags/feather" -f sha="$GITHUB_SHA" -F force=true > /dev/null || echo "::warning::The tag could not be moved."
             gh release upload feather files/PinchyPlay.ipa --clobber
-            gh release edit feather --title "$title" --notes-file notes.md
+            # GitHub sometimes answers with an error of its own. Then the list below would stay old.
+            for wait in 5 15 0; do
+              if gh release edit feather --title "$title" --notes-file notes.md; then break; fi
+              if [ "$wait" = 0 ]; then exit 1; fi
+              sleep "$wait"
+            done
           else
             gh release create feather files/PinchyPlay.ipa --prerelease --target "$GITHUB_SHA" --title "$title" --notes-file notes.md
           fi
