@@ -2,6 +2,11 @@
 
 The button "Publish" on GitHub shows the part of the current version.
 
+## 0.4.1
+
+- The tab bar stays on Shorts. When you tapped Shorts while Home was still scrolling, it slid away and only closing the app brought it back
+- With Liquid Glass and a light iPhone, the tab bar and the small player no longer turn black on Shorts with dark icons
+
 ## 0.4.0
 
 - Thumbnails are sharp again. Next to a video and in "For you", YouTube only names small pictures, so the app now asks for the big one

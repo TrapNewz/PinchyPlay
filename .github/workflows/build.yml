@@ -28,6 +28,10 @@ jobs:
       - run: cargo fmt --check
       - run: cargo clippy --all-targets -- -D warnings
       - run: cargo test
+      - name: When the dock hides
+        run: |
+          swiftc app/Sources/DockRule.swift tools/dock-test.swift -o "$RUNNER_TEMP/dock"
+          "$RUNNER_TEMP/dock"
 
   app:
     name: iPhone app
