@@ -441,6 +441,27 @@ fn a_tile_with_everything_in_one_line() {
     assert_eq!(item.age.as_deref(), Some("21h ago"));
 }
 
+/// What YouTube answers when only the picture of a channel is asked for.
+#[test]
+fn a_logo_is_found_in_both_answers() {
+    let picture = |size: u32| json!({ "url": format!("https://yt3.ggpht.com/ab_c=s{size}-c-k-no-rj"), "width": size });
+    let channel = json!({ "metadata": { "channelMetadataRenderer": { "avatar": { "thumbnails": [picture(900)] } } } });
+    let owner = json!({ "videoOwnerRenderer": { "thumbnail": { "thumbnails": [picture(48), picture(88)] } } });
+    let video = json!({ "contents": { "twoColumnWatchNextResults": { "results": { "results": {
+        "contents": [{}, {}, { "videoSecondaryInfoRenderer": { "owner": owner } }, {}],
+    } } } } });
+    for reply in [channel, video] {
+        let reply = reply.to_string();
+        // SAFETY: the text lives longer than the call.
+        let answer = unsafe { rusttube_core::rt_logo(reply.as_ptr(), reply.len()) };
+        assert!(!answer.data.is_null());
+        // SAFETY: the core made it, and gets it back.
+        let text = unsafe { std::slice::from_raw_parts(answer.data, answer.len) }.to_vec();
+        unsafe { rusttube_core::rt_free(answer) };
+        assert_eq!(text, b"https://yt3.ggpht.com/ab_c=s176-c-k-no-rj");
+    }
+}
+
 #[test]
 fn shorts_follow_each_other_without_ads() {
     let entry = |id: &str| json!({ "command": { "reelWatchEndpoint": { "videoId": id } } });
