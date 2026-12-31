@@ -36,6 +36,7 @@ RTBytes rt_saved(const uint8_t *_Nullable data, size_t len);
 RTBytes rt_watch(const uint8_t *_Nullable data, size_t len);
 RTBytes rt_player(const uint8_t *_Nullable data, size_t len);
 RTBytes rt_master(const uint8_t *_Nullable data, size_t len);
+RTBytes rt_quality(const uint8_t *_Nullable data, size_t len);
 RTBytes rt_pieces(const uint8_t *_Nullable data, size_t len);
 RTBytes rt_mix(const uint8_t *_Nullable data, size_t len);
 RTBytes rt_suggestions(const uint8_t *_Nullable data, size_t len);

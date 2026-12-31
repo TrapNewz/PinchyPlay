@@ -6,26 +6,39 @@
 //! The way to do this was learned from Opaline by verback2308 (GPL-3.0).
 
 use crate::player::{Player, Stream};
+use crate::quality::START;
+use serde::Deserialize;
 use std::fmt::Write;
 
 /// Addresses that start with this are answered inside the app.
 pub const SCHEME: &str = "rusttube";
 
-/// Little to load for the first picture, and still good to look at.
-const START: u64 = 480;
+/// What the list of qualities should look like. All sizes are [`Stream::size`].
+#[derive(Debug, Default, Deserialize)]
+#[serde(default)]
+pub struct Wish {
+    /// The player starts with this one or the next smaller.
+    pub first: Option<u64>,
+    /// Nothing but this one or the next smaller.
+    pub only: Option<u64>,
+    /// The app decides alone, see [`crate::quality`]. The list then says that every quality
+    /// needs hardly any internet, so that the player always takes the best one it may.
+    pub led: bool,
+}
 
-/// The list of qualities. `tallest` keeps out what is larger than wanted, by [`Stream::size`].
-pub fn master(player: &Player, tallest: Option<u64>) -> Option<String> {
+/// The list of qualities. It has all of them, so that another one never needs a new start.
+pub fn master(player: &Player, wish: &Wish) -> Option<String> {
     let sound = player.audio.as_ref()?;
-    let fits = |s: &&Stream| tallest.is_none_or(|t| s.size() <= t);
-    let mut videos: Vec<&Stream> = player.video.iter().filter(fits).collect();
-    if videos.is_empty() {
-        videos.extend(player.video.last());
+    let mut videos: Vec<&Stream> = player.video.iter().collect();
+    if let Some(only) = wish.only {
+        let best = videos.iter().find(|s| s.size() <= only).or(videos.last())?;
+        videos = vec![*best];
     }
     // The player starts with the first one, and gets sharper by itself. The app loads
     // the index of the same one early, see `first` in YouTube.swift.
     // Without one that small it is the smallest there is.
-    let first = videos.iter().position(|s| s.size() <= START);
+    let first = wish.first.unwrap_or(START);
+    let first = videos.iter().position(|s| s.size() <= first);
     if let Some(first) = first.or(videos.len().checked_sub(1)) {
         let stream = videos.remove(first);
         videos.insert(0, stream);
@@ -36,16 +49,16 @@ pub fn master(player: &Player, tallest: Option<u64>) -> Option<String> {
         sound.itag
     );
     for video in &videos {
+        let place = player.video.iter().rev().position(|s| s.itag == video.itag);
+        let bitrate = if wish.led {
+            64_000 + 1_000 * place.unwrap_or(0) as u64
+        } else {
+            video.bitrate + sound.bitrate
+        };
         let _ = write!(
             list,
             "#EXT-X-STREAM-INF:BANDWIDTH={},CODECS=\"{},{}\",RESOLUTION={}x{},FRAME-RATE={},AUDIO=\"sound\"\n{SCHEME}://stream/{}.m3u8\n",
-            video.bitrate + sound.bitrate,
-            video.codecs,
-            sound.codecs,
-            video.width,
-            video.height,
-            video.fps,
-            video.itag
+            bitrate, video.codecs, sound.codecs, video.width, video.height, video.fps, video.itag
         );
     }
     (!videos.is_empty()).then_some(list)

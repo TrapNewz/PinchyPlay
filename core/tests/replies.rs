@@ -3,7 +3,7 @@
 
 use rusttube_core::{
     feed::{Feed, Kind, Layout, feed, flat, mix},
-    hls,
+    hls::{self, Wish},
     json::read,
     player::{Player, player},
     watch::watch,
@@ -362,9 +362,9 @@ fn a_broken_table_of_contents_gives_no_playlist() {
 }
 
 #[test]
-fn the_first_playlist_starts_with_a_small_picture_and_keeps_to_the_limit() {
+fn the_first_playlist_starts_with_a_small_picture_and_has_all_of_them() {
     let player = play(&streams(), false);
-    let all = hls::master(&player, None).unwrap();
+    let all = hls::master(&player, &Wish::default()).unwrap();
     let place = |itag: u64| all.find(&format!("rusttube://stream/{itag}.m3u8"));
     // There is no 480p here, so the smallest comes first
     assert!(place(136) < place(137) && place(141).is_some());
@@ -374,14 +374,40 @@ fn the_first_playlist_starts_with_a_small_picture_and_keeps_to_the_limit() {
     let mut smaller = stream.clone();
     (smaller.itag, smaller.height) = (134, 360);
     more.video.extend([stream, smaller]);
-    let all = hls::master(&more, None).unwrap();
+    let all = hls::master(&more, &Wish::default()).unwrap();
     let place = |itag: u64| all.find(&format!("rusttube://stream/{itag}.m3u8"));
     assert!([136, 137, 134].iter().all(|i| place(135) < place(*i)));
-    let small = hls::master(&player, Some(720)).unwrap();
-    assert!(small.contains("136.m3u8") && !small.contains("137.m3u8"));
+    let only = |size: u64| {
+        let only = Some(size);
+        hls::master(
+            &player,
+            &Wish {
+                only,
+                ..Wish::default()
+            },
+        )
+        .unwrap()
+    };
+    assert!(only(720).contains("136.m3u8") && !only(720).contains("137.m3u8"));
+    assert!(only(1080).contains("137.m3u8") && !only(1080).contains("136.m3u8"));
     // Better a picture that is too large than none
-    let tiny = hls::master(&player, Some(100)).unwrap();
-    assert!(tiny.contains("136.m3u8"));
+    assert!(only(100).contains("136.m3u8"));
+}
+
+#[test]
+fn a_list_for_an_app_that_decides_itself_makes_every_quality_look_easy() {
+    let player = play(&streams(), false);
+    let wish = Wish {
+        first: Some(1080),
+        led: true,
+        ..Wish::default()
+    };
+    let all = hls::master(&player, &wish).unwrap();
+    assert!(all.find("137.m3u8") < all.find("136.m3u8"));
+    assert!(all.contains("BANDWIDTH=65000") && all.contains("BANDWIDTH=64000"));
+    // The best one still needs the most, or the player would not go up.
+    let line = all.lines().find(|l| l.contains("BANDWIDTH=65000")).unwrap();
+    assert!(line.contains("x1080"));
 }
 
 #[test]
@@ -396,7 +422,15 @@ fn a_tall_video_is_measured_by_its_width() {
             .iter()
             .any(|s| s.height == 1920 && s.size() == 1080)
     );
-    let small = hls::master(&player, Some(1080)).unwrap();
+    let only = Some(1080);
+    let small = hls::master(
+        &player,
+        &Wish {
+            only,
+            ..Wish::default()
+        },
+    )
+    .unwrap();
     assert!(small.contains("RESOLUTION=1080x1920"));
 }
 

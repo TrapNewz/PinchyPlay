@@ -14,6 +14,7 @@ pub mod json;
 pub mod newest;
 pub mod plan;
 pub mod player;
+pub mod quality;
 pub mod request;
 pub mod saves;
 pub mod standing;
@@ -217,15 +218,18 @@ functions! {
         to(&player::player(&json::read(reply)?, phone.av1, phone.voice.as_deref()))
     }
 
-    /// The same as for [`rt_player`], with `"tallest"` if there is a limit, in.
+    /// The same as for [`rt_player`], together with [`hls::Wish`], in.
     /// The first playlist for Apple's player out, as text.
     rt_master(input) {
         #[derive(Deserialize)]
-        struct Phone { av1: bool, tallest: Option<u64>, voice: Option<String> }
+        struct Phone { av1: bool, voice: Option<String>, #[serde(flatten)] wish: hls::Wish }
         let (phone, reply) = two::<Phone>(input)?;
         let player = player::player(&json::read(reply)?, phone.av1, phone.voice.as_deref());
-        hls::master(&player, phone.tallest).map(String::into_bytes)
+        hls::master(&player, &phone.wish).map(String::into_bytes)
     }
+
+    /// [`quality::Now`] in, [`quality::Answer`] out.
+    rt_quality(input) { to(&quality::decide(&from(input)?)?) }
 
     /// `{"av1":true,"itag":137,"reply":1234}`, a line break, the reply (that many
     /// bytes) and the stream's table of contents in. Its playlist out, as text.
