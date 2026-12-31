@@ -201,6 +201,10 @@ object YouTube {
 
     suspend fun playlist(id: String) = feed("browse", "id" to "VL$id")
 
+    /** The address of a channel's picture, or nothing where YouTube has none. */
+    suspend fun logo(channel: String?, video: String?): String? =
+        Core.text("logo", send("logo", "channel" to channel, "video" to video.takeIf { channel == null }))
+
     /** `kind` is `searchmore`, `browsemore`, `watchmore` or `minemore`. */
     suspend fun more(token: String, kind: String, key: String? = null): Feed {
         val before = held[token]

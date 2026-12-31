@@ -411,6 +411,36 @@ fn a_subscribed_channel_has_its_picture() {
     assert_eq!(channel.avatar.as_deref(), Some("https://i.ytimg.com/t.jpg"));
 }
 
+/// The newer pages for televisions have everything in one line, no picture of the channel
+/// and a small one of the video.
+#[test]
+fn a_tile_with_everything_in_one_line() {
+    let word = |text: &str| json!({ "lineItemRenderer": { "text": { "simpleText": text } } });
+    let mut tile = tile("aaaaaaaaaaa", "VIDEO");
+    tile["tileRenderer"]["metadata"]["tileMetadataRenderer"]["lines"] = json!([
+        { "lineRenderer": { "items": [
+            { "lineItemRenderer": { "text": { "runs": [{
+                "text": "Cy ", "navigationEndpoint": { "browseEndpoint": { "browseId": "UCcy" } },
+            }] } } },
+            word("   "),
+            { "lineItemRenderer": { "icon": { "iconType": "PLAY_ARROW_OUTLINED" } } },
+            word("38K"),
+            word("   "),
+            word("21h ago"),
+        ] } },
+        { "lineRenderer": { "items": [
+            { "lineItemRenderer": { "badge": { "metadataBadgeRenderer": { "label": "New" } } } },
+        ] } },
+    ]);
+    let feed = list(&tile);
+    let item = &feed.blocks[0].items[0];
+    let channel = item.channel.as_ref().unwrap();
+    assert_eq!(channel.name, "Cy");
+    assert_eq!(channel.id.as_deref(), Some("UCcy"));
+    assert_eq!(item.views.as_deref(), Some("38K views"));
+    assert_eq!(item.age.as_deref(), Some("21h ago"));
+}
+
 #[test]
 fn shorts_follow_each_other_without_ads() {
     let entry = |id: &str| json!({ "command": { "reelWatchEndpoint": { "videoId": id } } });

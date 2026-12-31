@@ -57,7 +57,7 @@ struct LargeCard: View {
                     .overlay(alignment: .bottom) { if !Features.shared.isSecret(item) { Progress(video: item.id) } }
                     .clipShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
                 HStack(alignment: .top, spacing: 12) {
-                    Avatar(channel: item.channel)
+                    Avatar(channel: item.channel, video: item.kind == .video ? item.id : nil)
                     VStack(alignment: .leading, spacing: 3) {
                         Text(Features.shared.title(of: item)).font(.title2).foregroundStyle(palette[.onSurface]).lineLimit(2)
                         Text([item.channel?.name, item.details].compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: " · "))

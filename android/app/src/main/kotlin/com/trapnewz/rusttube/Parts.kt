@@ -215,8 +215,10 @@ fun <T> ChoiceRow(name: String, words: String?, all: List<T>, chosen: T, color: 
 // Cards
 
 @Composable
-fun Avatar(channel: Channel?, size: Dp) {
-    val picture = channel?.avatar ?: Subscribed.picture(channel)
+fun Avatar(channel: Channel?, size: Dp, video: String? = null) {
+    val picture = channel?.avatar ?: Subscribed.picture(channel) ?: Logos.picture(channel)
+    // One of its videos helps with a list that doesn't even say which channel it is.
+    if (picture == null && channel != null) LaunchedEffect(channel) { Logos.look(channel, video) }
     Box(Modifier.size(size).clip(CircleShape).background(MaterialTheme.colorScheme.primaryContainer), contentAlignment = Alignment.Center) {
         Text(channel?.name?.firstOrNull()?.uppercase().orEmpty(), color = MaterialTheme.colorScheme.onPrimaryContainer, style = MaterialTheme.typography.titleMedium)
         if (picture != null) AsyncImage(picture, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
@@ -314,7 +316,7 @@ fun LargeCard(item: Item, all: List<Item>) = Touchable(item, all) {
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Thumbnail(item, Modifier.fillMaxWidth().aspectRatio(16f / 9f), 22.dp)
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            Avatar(item.channel, 40.dp)
+            Avatar(item.channel, 40.dp, item.id.takeIf { item.kind == Kind.VIDEO })
             Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Text(item.title, maxLines = 2, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.titleMedium)
                 Text(

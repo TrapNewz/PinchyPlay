@@ -246,6 +246,12 @@ actor YouTube {
 
     func playlist(_ id: String) async throws -> Feed { try await feed(Ask(ask: "browse", id: "VL" + id)) }
 
+    /// The address of a channel's picture, or nothing where YouTube has none.
+    func logo(of channel: String?, video: String?) async throws -> String? {
+        let reply = try await send(Ask(ask: "logo", video: channel == nil ? video : nil, channel: channel))
+        return Core.text(rt_logo, reply)
+    }
+
     /// `kind` is `searchmore`, `browsemore`, `watchmore` or `minemore`.
     func more(_ token: String, kind: String, key: String? = nil) async throws -> Feed {
         let ask = Ask(ask: kind, token: token, key: key)

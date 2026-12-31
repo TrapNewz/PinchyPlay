@@ -14,6 +14,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.MainScope
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.serialization.Serializable
 
@@ -134,6 +135,7 @@ object HomeStore {
             file.delete()
             seenFile.delete()
         }
+        Logos.forget()
     }
 
     /** Called when a card comes onto the screen. */
@@ -260,6 +262,73 @@ object Subscribed {
 
     /** Lists for televisions leave the picture out, and then it is known from here. */
     fun picture(of: Channel?): String? = of?.let { channel -> channels.firstOrNull { it.isSame(channel) }?.avatar }
+}
+
+/**
+ * Pictures of channels that a list left out. YouTube's pages for televisions, so all those of an account, never have
+ * them. Asked for without the account, for the cards on the screen.
+ */
+object Logos {
+    @Serializable
+    private data class Logo(val address: String, val since: Long)
+
+    /** By the channel's id, or by its name where a list has nothing else. */
+    private var found by mutableStateOf<Map<String, Logo>>(emptyMap())
+    private val asking = HashSet<String>()
+
+    /** YouTube has none for these. */
+    private val missing = HashSet<String>()
+    private lateinit var file: File
+
+    fun open(context: Context) {
+        file = File(context.cacheDir, "logos.json")
+        // Now and then a channel gets another one.
+        val old = System.currentTimeMillis() - 30L * 86_400_000
+        runCatching { found = json.decodeFromString<Map<String, Logo>>(file.readText()).filterValues { it.since > old } }
+    }
+
+    private fun key(channel: Channel) = channel.id ?: channel.name
+
+    fun picture(of: Channel?): String? = of?.let { found[key(it)]?.address }
+
+    suspend fun look(channel: Channel, video: String?) {
+        val key = key(channel)
+        if (channel.id == null && video == null) return
+        // Not for a card that only flies past, and again when the internet was gone.
+        for (wait in listOf(250L, 4000L, 15_000L)) {
+            delay(wait)
+            while (asking.size >= 4) delay(100)
+            if (key in found || key in missing) return
+            // Another card asks for the same channel.
+            if (!asking.add(key)) continue
+            // Goes on without the card: the next one may be of the same channel.
+            main.launch { ask(key, channel.id, video) }.join()
+        }
+    }
+
+    private suspend fun ask(key: String, channel: String?, video: String?) {
+        try {
+            val address = YouTube.logo(channel, video)
+            if (address == null) {
+                missing += key
+                return
+            }
+            val oldest = if (found.size >= 500) found.minBy { it.value.since }.key else null
+            found = (if (oldest != null) found - oldest else found) + (key to Logo(address, System.currentTimeMillis()))
+            val all = found
+            disk.launch { runCatching { file.writeText(json.encodeToString(all)) } }
+        } catch (_: Problem) {
+            // Asked again a little later.
+        } finally {
+            asking -= key
+        }
+    }
+
+    fun forget() {
+        found = emptyMap()
+        missing.clear()
+        disk.launch { file.delete() }
+    }
 }
 
 /** The last few videos. Without an account they are what the recommendations are made from. */

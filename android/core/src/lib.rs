@@ -36,6 +36,8 @@ fn function(name: &str) -> Option<Function> {
         "player" => core::rt_player,
         "master" => core::rt_master,
         "pieces" => core::rt_pieces,
+        "pictures" => core::rt_pictures,
+        "logo" => core::rt_logo,
         "mix" => core::rt_mix,
         "starts" => core::rt_starts,
         "fresh" => core::rt_fresh,

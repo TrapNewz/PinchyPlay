@@ -13,6 +13,7 @@ pub mod fresh;
 pub mod hls;
 pub mod json;
 pub mod newest;
+pub mod pictures;
 pub mod plan;
 pub mod player;
 pub mod request;
@@ -259,6 +260,12 @@ functions! {
             .collect();
         to(&feed::mix(&feeds, &watched))
     }
+
+    /// [`pictures::Wish`] in, the addresses to try one after the other out.
+    rt_pictures(input) { to(&pictures::addresses(from(input)?)) }
+
+    /// The reply to [`request::Ask::Logo`] in, the address of the picture out, as text.
+    rt_logo(input) { feed::logo(json::read(input)?.find("thumbnails")?.list()).map(String::into_bytes) }
 
     /// [`fresh::Watched`] in, the videos [`rt_mix`] should start from out.
     rt_starts(input) { to(&fresh::starts(from(input)?)) }
