@@ -21,12 +21,10 @@ pub struct Wish {
     pub first: Option<u64>,
     /// Nothing but this one or the next smaller.
     pub only: Option<u64>,
-    /// The app decides alone, see [`crate::quality`]. The list then says that every quality
-    /// needs hardly any internet, so that the player always takes the best one it may.
-    pub led: bool,
 }
 
-/// The list of qualities. It has all of them, so that another one never needs a new start.
+/// The list of qualities. It has all of them, so that another one needs no new start. It must
+/// not say less than a quality really needs: Apple's player then never goes up.
 pub fn master(player: &Player, wish: &Wish) -> Option<String> {
     let sound = player.audio.as_ref()?;
     let mut videos: Vec<&Stream> = player.video.iter().collect();
@@ -49,16 +47,16 @@ pub fn master(player: &Player, wish: &Wish) -> Option<String> {
         sound.itag
     );
     for video in &videos {
-        let place = player.video.iter().rev().position(|s| s.itag == video.itag);
-        let bitrate = if wish.led {
-            64_000 + 1_000 * place.unwrap_or(0) as u64
-        } else {
-            video.bitrate + sound.bitrate
-        };
         let _ = write!(
             list,
             "#EXT-X-STREAM-INF:BANDWIDTH={},CODECS=\"{},{}\",RESOLUTION={}x{},FRAME-RATE={},AUDIO=\"sound\"\n{SCHEME}://stream/{}.m3u8\n",
-            bitrate, video.codecs, sound.codecs, video.width, video.height, video.fps, video.itag
+            video.bitrate + sound.bitrate,
+            video.codecs,
+            sound.codecs,
+            video.width,
+            video.height,
+            video.fps,
+            video.itag
         );
     }
     (!videos.is_empty()).then_some(list)

@@ -7,6 +7,7 @@ import Observation
 import RustTubeCore
 import SwiftUI
 import Translation
+import VideoToolbox
 
 @MainActor @Observable
 final class PlayerModel: NSObject {
@@ -43,6 +44,8 @@ final class PlayerModel: NSObject {
     /// Chosen for this video, and not only the limit from the settings.
     private(set) var isByHand = false
     @ObservationIgnored private let sharpness = Sharpness()
+    /// Nothing but that height is loaded, see `insist`.
+    @ObservationIgnored private var insists = false
     var speed: Float = 1 {
         didSet {
             player.defaultRate = speed
@@ -160,6 +163,7 @@ final class PlayerModel: NSObject {
         surface.playerLayer.player = player
         surface.resized = { [weak self] in self?.fitToScreen() }
         sharpness.note = { [weak self] in self?.note($0) }
+        sharpness.missed = { [weak self] in self?.insist() }
         player.allowsExternalPlayback = true
         // Left to itself it would take the language of the phone, and so a dub.
         player.appliesMediaSelectionCriteriaAutomatically = false
@@ -206,7 +210,7 @@ final class PlayerModel: NSObject {
         resumed = startAt.flatMap { $0 > 120 ? $0 : nil }
         (staysPaused, loops, isExact) = (false, false, false)
         askAccount(new.id)
-        (limit, isByHand) = (Watching.shared.usualLimit, false)
+        (limit, isByHand, insists) = (Watching.shared.usualLimit, false, false)
         speed = Float(Features.shared.habit(for: new.channel)?.speed ?? Watching.shared.usualSpeed)
         Sponsor.shared.open(new.live ? nil : new.id)
         load(new)
@@ -276,6 +280,7 @@ final class PlayerModel: NSObject {
         asking = nil
         watchingItem = []
         sharpness.stop()
+        surface.keep(nil)
         player.replaceCurrentItem(with: nil)
         (page, pageProblem, problem, history, playlists) = (nil, nil, nil, nil, nil)
         (voices, voice, loadedVideo) = ([], nil, nil)
@@ -455,6 +460,7 @@ final class PlayerModel: NSObject {
         if recovery.avoidsStreams, ours != nil, ways.count > 1 { ways.append(ways.removeFirst()) }
         let new = Playlists(loaded)
         playlists = new
+        new.only = insists ? limit : nil
         let mark = ObjectIdentifier(new)
         new.refused = { Task { @MainActor in
             // An old one doesn't matter anymore.
@@ -638,10 +644,31 @@ final class PlayerModel: NSObject {
         guard height != limit || isByHand != (height != nil) else { return }
         (limit, isByHand) = (height, height != nil)
         note("\(height.map { "\($0)p" } ?? "automatic") was chosen")
-        fitToScreen()
-        // MEASURE
-        if UserDefaults.standard.bool(forKey: "tryFlush") {
-            player.seek(to: player.currentTime(), toleranceBefore: .zero, toleranceAfter: .zero)
+        guard insists else { return fitToScreen() }
+        // The list of this one has nothing else.
+        insists = false
+        startAgain()
+    }
+
+    /// The internet looks too slow for the height that was chosen. Then the video starts again
+    /// with nothing else to choose from, from the same second.
+    private func insist() {
+        guard isByHand, !insists else { return }
+        insists = true
+        startAgain()
+    }
+
+    private func startAgain() {
+        guard let loadedVideo, let old = player.currentItem else { return }
+        let output = AVPlayerItemVideoOutput(pixelBufferAttributes: nil)
+        old.add(output)
+        Task {
+            // The output needs a moment for its first picture, and the video plays on meanwhile.
+            try? await Task.sleep(for: .milliseconds(200))
+            guard player.currentItem === old else { return }
+            surface.keep(output.copyPixelBuffer(forItemTime: old.currentTime(), itemTimeForDisplay: nil))
+            reload()
+            play(loadedVideo)
         }
     }
 
@@ -720,6 +747,7 @@ final class PlayerModel: NSObject {
             if isReady {
                 note("shows the first picture")
                 hadPicture = true
+                surface.keep(nil)
             }
             withAnimation(Motion.effect) { self.hasPicture = isReady }
         }.store(in: &watching)
@@ -1288,11 +1316,26 @@ final class PlayerModel: NSObject {
 final class PlayerSurface: UIView {
     override class var layerClass: AnyClass { AVPlayerLayer.self }
     var playerLayer: AVPlayerLayer { layer as! AVPlayerLayer }
+    /// The last picture of a video that starts again, until the new one has its own.
+    private var still: CALayer?
+
+    func keep(_ picture: CVPixelBuffer?) {
+        still?.removeFromSuperlayer()
+        still = nil
+        var image: CGImage?
+        guard let picture, VTCreateCGImageFromCVPixelBuffer(picture, options: nil, imageOut: &image) == noErr, let image else { return }
+        let new = CALayer()
+        (new.contents, new.contentsGravity, new.frame) = (image, .resizeAspect, bounds)
+        layer.addSublayer(new)
+        still = new
+    }
+
     /// It has another size.
     var resized: () -> Void = {}
 
     override func layoutSubviews() {
         super.layoutSubviews()
+        still?.frame = bounds
         resized()
     }
 }

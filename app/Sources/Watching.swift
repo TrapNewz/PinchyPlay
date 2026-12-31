@@ -153,9 +153,8 @@ struct WatchingPage: View {
     @State private var pip = PiP.shared
     #if DEBUG
     // MEASURE
-    @AppStorage("tryWay") private var way = 3
+    @AppStorage("tryWay") private var way = 2
     @AppStorage("tryNet") private var net = 0
-    @AppStorage("tryFlush") private var flush = false
     #endif
     @State private var features = Features.shared
     @Environment(\.palette) private var palette
@@ -191,9 +190,9 @@ struct WatchingPage: View {
                 toggle("Quick quality", "PinchyPlay chooses the automatic quality itself: it starts as sharp as your internet allowed last time, and changes without a stop. Turned off, the player chooses. Counts from the next video on.", $watching.leadsQuality)
                 #if DEBUG
                 // MEASURE
-                ChoiceRow(name: "Way", value: $way, all: [0, 1, 2, 3]) { "way \($0)" }
+                ChoiceRow(name: "Way", value: $way, all: [0, 1, 2]) { "way \($0)" }
                 ChoiceRow(name: "Net", value: $net, all: [0, 600, 1500, 3000, 6000, 12000, 20000]) { "\($0) kbit" }
-                Toggle("Flush", isOn: $flush)
+                Button("Race") { Task { await Slow.race() } }
                 Button("Forget speed") { UserDefaults.standard.set(0, forKey: "wifiSpeed"); UserDefaults.standard.set(0, forKey: "mobileSpeed") }
                 #endif
                 toggle("Remember for each channel", "A channel keeps the speed and captions you choose while watching it.", features.toggle(.habits))

@@ -99,7 +99,6 @@ struct Loaded: Sendable {
         /// For the list of qualities, see `Wish` in core/src/hls.rs.
         var first: Int?
         var only: Int?
-        var led: Bool?
         var itag: Int?
         var reply: Int?
     }

@@ -395,19 +395,21 @@ fn the_first_playlist_starts_with_a_small_picture_and_has_all_of_them() {
 }
 
 #[test]
-fn a_list_for_an_app_that_decides_itself_makes_every_quality_look_easy() {
+fn the_app_can_say_which_quality_comes_first() {
     let player = play(&streams(), false);
-    let wish = Wish {
-        first: Some(1080),
-        led: true,
-        ..Wish::default()
+    let first = |size: u64| {
+        let first = Some(size);
+        let all = hls::master(
+            &player,
+            &Wish {
+                first,
+                ..Wish::default()
+            },
+        )
+        .unwrap();
+        all.find("137.m3u8") < all.find("136.m3u8")
     };
-    let all = hls::master(&player, &wish).unwrap();
-    assert!(all.find("137.m3u8") < all.find("136.m3u8"));
-    assert!(all.contains("BANDWIDTH=65000") && all.contains("BANDWIDTH=64000"));
-    // The best one still needs the most, or the player would not go up.
-    let line = all.lines().find(|l| l.contains("BANDWIDTH=65000")).unwrap();
-    assert!(line.contains("x1080"));
+    assert!(first(1080) && !first(720));
 }
 
 #[test]

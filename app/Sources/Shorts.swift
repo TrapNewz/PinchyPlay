@@ -27,6 +27,9 @@ final class ShortsModel {
     @ObservationIgnored private let player = AVPlayer()
     @ObservationIgnored private var opened: Opened?
     @ObservationIgnored private let sharpness = Sharpness()
+    @ObservationIgnored private var loaded: Loaded?
+    /// Nothing but the chosen height is loaded, see `insist`.
+    @ObservationIgnored private var insists = false
     /// Every quality this short has.
     private(set) var streams: [Stream] = []
     /// What is on the screen right now, like 1080.
@@ -63,6 +66,7 @@ final class ShortsModel {
             self?.fitToLimit()
         }
         sharpness.note = { PlayerModel.shared.note("short " + $0) }
+        sharpness.missed = { [weak self] in self?.insist() }
         player.publisher(for: \.currentItem?.presentationSize).receive(on: RunLoop.main).sink { [weak self] size in
             guard let self else { return }
             let lines = size.map { Int(min($0.width, $0.height)) } ?? 0
@@ -190,7 +194,27 @@ final class ShortsModel {
     }
 
     /// The screen, or what someone wants, is another one. It changes while the short plays.
-    func fitToLimit() { if player.currentItem != nil { sharpness.change(wish()) } }
+    func fitToLimit() {
+        guard player.currentItem != nil else { return }
+        let new = wish()
+        guard insists, new.chosen != sharpness.wish.chosen else { return sharpness.change(new) }
+        // The list of this one has nothing else.
+        insists = false
+        startAgain()
+    }
+
+    /// The internet looks too slow for the height that was chosen, see `PlayerModel.insist`.
+    private func insist() {
+        guard !insists else { return }
+        insists = true
+        startAgain()
+    }
+
+    private func startAgain() {
+        guard let loaded, repairing == nil else { return }
+        still = opened?.still() ?? still
+        start(loaded, at: seconds)
+    }
 
     private func wish() -> Sharpness.Wish {
         // A short is over soon, and most of them are left before that.
@@ -210,10 +234,11 @@ final class ShortsModel {
     }
 
     private func start(_ loaded: Loaded, at place: Double = 0) {
+        self.loaded = loaded
         streams = loaded.player.video
         let wish = self.wish()
         let first = wish.chosen > 0 ? wish.chosen : Quality.first(of: loaded.player, most: wish.most)?.size
-        guard let new = Opened(loaded, first: first) else {
+        guard let new = Opened(loaded, first: first, only: insists && wish.chosen > 0 ? wish.chosen : nil) else {
             itemProblem = "This short can't be played right now."
             return
         }
@@ -363,7 +388,7 @@ final class ShortsModel {
         failing = []
         sharpness.stop()
         player.replaceCurrentItem(with: nil)
-        streams = []
+        (streams, loaded, insists) = ([], nil, false)
         (opened, asking, itemProblem, share, hasPicture) = (nil, nil, nil, 0, false)
     }
 

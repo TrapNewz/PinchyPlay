@@ -14,12 +14,12 @@ final class Opened {
     let isOurs: Bool
     private let output = AVPlayerItemVideoOutput(pixelBufferAttributes: nil)
 
-    /// `first` is the height it starts with.
-    init?(_ loaded: Loaded, first: Int? = nil) {
+    /// `first` is the height it starts with, and `only` the one height it may have.
+    init?(_ loaded: Loaded, first: Int? = nil, only: Int? = nil) {
         let video = loaded.player
         let options = [AVURLAssetHTTPUserAgentKey: YouTube.agent]
         playlists = Playlists(loaded)
-        playlists.first = first
+        (playlists.first, playlists.only) = (first, only)
         isOurs = !video.live && !video.video.isEmpty && video.audio != nil
         if isOurs {
             let asset = AVURLAsset(url: URL(string: "rusttube://stream/master.m3u8")!, options: options)
@@ -102,7 +102,7 @@ final class Playlists: NSObject, AVAssetResourceLoaderDelegate, @unchecked Senda
 
     private func playlist(_ name: String) async throws -> Data {
         guard let itag = Int(name) else {
-            guard let list = Core.call(rt_master, Core.joined(Loaded.Phone(voice: loaded.voice, first: first, only: only, led: Quality.way == 3), loaded.reply)) else { throw Problem.unreadable }
+            guard let list = Core.call(rt_master, Core.joined(Loaded.Phone(voice: loaded.voice, first: first, only: only), loaded.reply)) else { throw Problem.unreadable }
             return list
         }
         let all = loaded.player.video + [loaded.player.audio].compactMap { $0 }

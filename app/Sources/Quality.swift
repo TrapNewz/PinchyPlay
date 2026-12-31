@@ -15,8 +15,8 @@ enum Quality {
     }
 
     // MEASURE
-    /// 0: Apple's player as before. 1: only the start fits. 2: the core limits an honest list. 3: the core alone.
-    static var way: Int { UserDefaults.standard.object(forKey: "tryWay") as? Int ?? 3 }
+    /// 0: Apple's player as before. 1: only the start fits. 2: the core limits.
+    static var way: Int { UserDefaults.standard.object(forKey: "tryWay") as? Int ?? 2 }
 
     /// What is asked for from other threads, too.
     private struct Known {
@@ -121,7 +121,7 @@ final class Sharpness {
     private weak var item: AVPlayerItem?
     private weak var player: AVPlayer?
     private var video: Player?
-    private var wish = Wish()
+    private(set) var wish = Wish()
     /// The core decides about this one. A playlist of YouTube's own has other qualities.
     private(set) var isLed = false
     private var memory: Quality.Memory?
@@ -129,12 +129,20 @@ final class Sharpness {
     private var asked = Date()
     private var looking: Task<Void, Never>?
     private var watching: AnyCancellable?
+    /// These are our own streams, and every one of them is in the list.
+    private var isOurs = false
+    /// Since when it should load the height that was chosen.
+    private var since: Date?
     var note: (String) -> Void = { _ in }
+    /// Apple's player only takes a limit, and stays below it when it finds the internet too slow.
+    /// Whoever chose a height wants to see it all the same, and then only a new start helps.
+    var missed: () -> Void = {}
 
     /// Before the item goes into the player.
     func follow(_ item: AVPlayerItem, in player: AVPlayer, _ video: Player?, isOurs: Bool, wish: Wish) {
         stop()
-        (self.item, self.player, self.video, self.wish) = (item, player, video, wish)
+        (self.item, self.player, self.video, self.wish, self.isOurs) = (item, player, video, wish, isOurs)
+        since = nil
         isLed = isOurs && Quality.way >= 2
         (memory, counted, asked) = (nil, (0, 0, 0), Date())
         look()
@@ -150,8 +158,21 @@ final class Sharpness {
                 turn += 1
                 guard let self, !Task.isCancelled, self.item != nil else { return }
                 look()
+                checkChoice()
             }
         }
+    }
+
+    private func checkChoice() {
+        guard isOurs, wish.chosen > 0, let item, item.status == .readyToPlay, let video else { return since = nil }
+        let itag = item.accessLog()?.events.last?.uri.flatMap { URL(string: $0) }.flatMap { Int($0.deletingPathExtension().lastPathComponent) }
+        guard let loads = video.video.first(where: { $0.itag == itag }), loads.size < wish.chosen else { return since = nil }
+        guard let since else { return since = Date() }
+        // It takes half a second when nothing is in the way.
+        guard -since.timeIntervalSinceNow > 3 else { return }
+        self.since = nil
+        note("loads \(loads.size)p and not \(wish.chosen)p")
+        missed()
     }
 
     func stop() {
@@ -164,7 +185,7 @@ final class Sharpness {
     /// The screen, the settings or a choice by hand changed.
     func change(_ new: Wish) {
         guard new != wish else { return }
-        wish = new
+        (wish, since) = (new, nil)
         look()
     }
 
