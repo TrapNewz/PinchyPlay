@@ -18,12 +18,12 @@
       "screenshotURLs": [],
       "versions": [
         {
-          "version": "0.4.1",
-          "buildVersion": "15",
-          "date": "2026-12-31T20:27:19Z",
-          "localizedDescription": "- The tab bar stays on Shorts. When you tapped Shorts while Home was still scrolling, it slid away and only closing the app brought it back\n- With Liquid Glass and a light iPhone, the tab bar and the small player no longer turn black on Shorts with dark icons",
+          "version": "0.4.2",
+          "buildVersion": "16",
+          "date": "2026-12-31T23:02:20Z",
+          "localizedDescription": "- Videos start sooner: the one you will most likely tap is prepared before you tap it. On the iPhone its first seconds are loaded on Wi-Fi, and so is the start of the next Short. So that YouTube has less reason to refuse the app, it asks for twenty videos in ten minutes at most this way. A switch is under Watching: Start sooner\n- When YouTube refuses the app, for example with a VPN, you are told at once. Before, the app asked four times first, and again for every swipe in Shorts\n- Another network or another VPN server: the app tries the video again by itself\n- The message on a Short no longer lies over the like button",
           "downloadURL": "https://github.com/TrapNewz/PinchyPlay/releases/download/feather/PinchyPlay.ipa",
-          "size": 3622788,
+          "size": 3671802,
           "minOSVersion": "18.0"
         }
       ],
@@ -31,11 +31,11 @@
         "entitlements": [],
         "privacy": {}
       },
-      "version": "0.4.1",
-      "versionDate": "2026-12-31T20:27:19Z",
-      "versionDescription": "- The tab bar stays on Shorts. When you tapped Shorts while Home was still scrolling, it slid away and only closing the app brought it back\n- With Liquid Glass and a light iPhone, the tab bar and the small player no longer turn black on Shorts with dark icons",
+      "version": "0.4.2",
+      "versionDate": "2026-12-31T23:02:20Z",
+      "versionDescription": "- Videos start sooner: the one you will most likely tap is prepared before you tap it. On the iPhone its first seconds are loaded on Wi-Fi, and so is the start of the next Short. So that YouTube has less reason to refuse the app, it asks for twenty videos in ten minutes at most this way. A switch is under Watching: Start sooner\n- When YouTube refuses the app, for example with a VPN, you are told at once. Before, the app asked four times first, and again for every swipe in Shorts\n- Another network or another VPN server: the app tries the video again by itself\n- The message on a Short no longer lies over the like button",
       "downloadURL": "https://github.com/TrapNewz/PinchyPlay/releases/download/feather/PinchyPlay.ipa",
-      "size": 3622788
+      "size": 3671802
     }
   ],
   "news": []
