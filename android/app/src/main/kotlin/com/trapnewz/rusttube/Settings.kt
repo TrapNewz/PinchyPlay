@@ -60,6 +60,8 @@ object Settings {
     var showsChapters by Saved("showsChapters", true)
     /** Watch later and the playlists of the account */
     var saves by Saved("saves", true)
+    /** Light from the video on a black page. Many take black to save power, and light on it needs some. */
+    var isAmbient by Saved("ambient", false)
     /** With automatic quality nothing is loaded that the screen can't show. */
     var savesInternet by Saved("savesInternet", true)
 

@@ -576,25 +576,25 @@
         }
       }
     },
-    "Also with the iPhone's rotation lock on.": {
+    "Ambient mode": {
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Also with the iPhone's rotation lock on."
+            "value": "Ambient mode"
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Même si la rotation de l'iPhone est verrouillée."
+            "value": "Mode ambiant"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "即使 iPhone 锁定了旋转也有效。"
+            "value": "氛围模式"
           }
         }
       }
@@ -710,6 +710,29 @@
           "stringUnit": {
             "state": "translated",
             "value": "应用图标"
+          }
+        }
+      }
+    },
+    "As long as the iPhone's rotation lock is off. The full screen button always works.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "As long as the iPhone's rotation lock is off. The full screen button always works."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tant que le verrouillage de rotation de l'iPhone est désactivé. Le bouton plein écran marche toujours."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "仅在 iPhone 未锁定旋转时有效。全屏按钮始终可用。"
           }
         }
       }
@@ -1726,6 +1749,29 @@
         }
       }
     },
+    "Even with the rotation lock on": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Even with the rotation lock on"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Même avec le verrouillage de rotation"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "即使已锁定旋转"
+          }
+        }
+      }
+    },
     "Everything that is not the song": {
       "extractionState": "manual",
       "localizations": {
@@ -1768,6 +1814,29 @@
           "stringUnit": {
             "state": "translated",
             "value": "活泼"
+          }
+        }
+      }
+    },
+    "Feels how you hold the phone while a video is open.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Feels how you hold the phone while a video is open."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Détecte comment tu tiens le téléphone pendant qu'une vidéo est ouverte."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "视频打开时，感应你握持手机的方向。"
           }
         }
       }
@@ -4252,6 +4321,29 @@
           "stringUnit": {
             "state": "translated",
             "value": "开启"
+          }
+        }
+      }
+    },
+    "On a black background, light in the colors of the video glows around it. Uses a little more battery, and stops while the phone saves power.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "On a black background, light in the colors of the video glows around it. Uses a little more battery, and stops while the phone saves power."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sur un fond noir, une lumière aux couleurs de la vidéo brille autour d'elle. Consomme un peu plus de batterie, et s'arrête quand le téléphone économise l'énergie."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "在黑色背景上，视频周围会泛起与画面同色的柔光。会多耗一点电，手机省电时会停止。"
           }
         }
       }

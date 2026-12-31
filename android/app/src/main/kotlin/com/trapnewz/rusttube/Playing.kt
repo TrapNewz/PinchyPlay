@@ -289,7 +289,11 @@ object Playing {
         Sponsor.open(if (new.live) null else new.id)
         load(new)
         // Also with another color: someone can choose this one while the video plays.
-        scope.launch { picture(new)?.let(Colors::follow) }
+        scope.launch {
+            val picture = picture(new) ?: return@launch
+            Colors.follow(picture)
+            Ambient.begin(picture)
+        }
         if (Settings.showsDislikes) {
             scope.launch {
                 val found = YouTube.votes(new.id)

@@ -255,6 +255,7 @@ fun WatchingPage(page: Page, room: PaddingValues) = SettingsPage("Watching", pag
             Settings.goesOn = it
             if (!it) Places.clear()
         }
+        SwitchRow("Ambient mode", "On a black background, light in the colors of the video glows around it. Uses a little more battery, and stops while the phone saves power.", Settings.isAmbient) { Settings.isAmbient = it }
         SwitchRow("Swipe for brightness and volume", "In full screen, at the left and the right side. Turned off, a swipe down makes the video small.", Settings.slides) { Settings.slides = it }
         SwitchRow("Double tap to like", "In the middle of a video. Needs your account.", Settings.likesByTap) { Settings.likesByTap = it }
         SwitchRow("Chapters on the video", "The name beside the time. Tap it to see all chapters and jump to one.", Settings.showsChapters) { Settings.showsChapters = it }
