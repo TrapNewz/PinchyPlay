@@ -56,6 +56,8 @@ object Settings {
     var hasPipButton by Saved("hasPipButton", true)
     var likesByTap by Saved("likesByTap", true)
     var sharesOnVideo by Saved("sharesOnVideo", true)
+    /** The name of the chapter beside the time. It opens all of them. */
+    var showsChapters by Saved("showsChapters", true)
     /** Watch later and the playlists of the account */
     var saves by Saved("saves", true)
     /** With automatic quality nothing is loaded that the screen can't show. */
@@ -68,6 +70,8 @@ object Settings {
     var breakAfter by Saved("breakAfter", 0)
     var breakLast by Saved("breakLast", 20)
     var breakMinutes by Saved("breakMinutes", 5)
+    /** The subscriptions by age. Turned off, they stay the way YouTube sorts them. */
+    var newestFirst by Saved("newestFirst", true)
     var suggests by Saved("suggests", true)
     var keepsSearches by Saved("keepsSearches", true)
 
@@ -84,6 +88,8 @@ object Settings {
     /** "system", "light" or "dark" */
     var mode by Saved("mode", "system")
     var isBlack by Saved("black", false)
+    /** The name of an [AppIcon], and nothing for the one the app came with. */
+    var icon by Saved("icon", "")
 
     // Privacy
     var keepsHistory by Saved("keepsHistory", true)

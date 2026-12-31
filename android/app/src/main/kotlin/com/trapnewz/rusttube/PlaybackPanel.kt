@@ -28,12 +28,15 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material.icons.automirrored.rounded.FormatListBulleted
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import androidx.compose.material.icons.rounded.Bedtime
 import androidx.compose.material.icons.rounded.Close
@@ -78,6 +81,7 @@ private enum class Topic(val title: String, val icon: ImageVector) {
     QUALITY("Quality", Icons.Rounded.Tune),
     SPEED("Speed", Icons.Rounded.Speed),
     CAPTIONS("Captions", Icons.Rounded.ClosedCaption),
+    CHAPTERS("Chapters", Icons.AutoMirrored.Rounded.FormatListBulleted),
     SLEEP("Sleep timer", Icons.Rounded.Bedtime),
 }
 
@@ -87,13 +91,13 @@ private class Choice(val name: String, val words: String?, val isOn: Boolean, va
 /** From below. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun PlaybackSheet(close: () -> Unit) = ModalBottomSheet(close, containerColor = MaterialTheme.colorScheme.background) {
-    PlaybackPanel(Modifier.padding(bottom = 24.dp), close)
+fun PlaybackSheet(hasChapters: Boolean, close: () -> Unit) = ModalBottomSheet(close, containerColor = MaterialTheme.colorScheme.background) {
+    PlaybackPanel(Modifier.padding(bottom = 24.dp), hasChapters, close)
 }
 
 /** Beside the picture in full screen, so that a new quality can be seen at once. */
 @Composable
-fun PlaybackSide(close: () -> Unit) {
+fun PlaybackSide(hasChapters: Boolean, close: () -> Unit) {
     val shown = remember { MutableTransitionState(false).apply { targetState = true } }
     LaunchedEffect(shown.isIdle, shown.currentState) { if (shown.isIdle && !shown.currentState) close() }
     fun leave() {
@@ -109,14 +113,14 @@ fun PlaybackSide(close: () -> Unit) {
             Box(
                 Modifier.padding(12.dp).width(wide).fillMaxHeight().clip(RoundedCornerShape(28.dp))
                     .background(MaterialTheme.colorScheme.background.copy(alpha = 0.96f)).pointerInput(Unit) { detectTapGestures {} },
-            ) { PlaybackPanel(Modifier, ::leave) }
+            ) { PlaybackPanel(Modifier, hasChapters, ::leave) }
         }
     }
 }
 
 @Composable
-private fun PlaybackPanel(modifier: Modifier, close: () -> Unit) {
-    var topic by remember { mutableStateOf<Topic?>(null) }
+private fun PlaybackPanel(modifier: Modifier, hasChapters: Boolean, close: () -> Unit) {
+    var topic by remember { mutableStateOf(if (hasChapters) Topic.CHAPTERS else null) }
     // What is on the screen and the time left change by themselves.
     var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
     LaunchedEffect(Unit) {
@@ -137,7 +141,10 @@ private fun PlaybackPanel(modifier: Modifier, close: () -> Unit) {
             (slideInHorizontally { it / 4 * way } + fadeIn()) togetherWith (slideOutHorizontally { -it / 4 * way } + fadeOut())
         }, label = "topic") { open ->
             Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 14.dp).padding(bottom = 18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                if (open == null) Overview(now) { topic = it } else Choices(open, now) { topic = null }
+                if (open == null) Overview(now) { topic = it } else Choices(open, now) {
+                    // Whoever jumped wants to watch.
+                    if (open == Topic.CHAPTERS) close() else topic = null
+                }
             }
         }
     }
@@ -159,6 +166,7 @@ private fun Overview(now: Long, show: (Topic) -> Unit) {
         }
         row(Topic.SPEED, Settings.speedName(Playing.speed))
         if (Playing.captions.isNotEmpty()) row(Topic.CAPTIONS, Playing.caption?.name ?: said("Off"))
+        if (!Playing.page?.chapters.isNullOrEmpty()) row(Topic.CHAPTERS, Playing.chapterAt(Playing.seconds)?.title.orEmpty())
         val sleep = Playing.sleepsAt
         row(Topic.SLEEP, when {
             sleep == 0L -> said("Off")
@@ -178,7 +186,7 @@ private fun Choices(topic: Topic, now: Long, back: () -> Unit) {
     val time = android.text.format.DateFormat.getTimeFormat(LocalContext.current)
     Rows(null) {
         for (choice in choices(topic, now, time)) {
-            Line(choice) {
+            Line(choice, isLong = topic == Topic.CHAPTERS) {
                 choice.choose()
                 // Back to where the new value can be seen.
                 scope.launch {
@@ -197,17 +205,20 @@ private fun Choices(topic: Topic, now: Long, back: () -> Unit) {
 }
 
 @Composable
-private fun Line(choice: Choice, choose: () -> Unit) {
+private fun Line(choice: Choice, isLong: Boolean, choose: () -> Unit) {
+    // A long video can have fifty chapters.
+    val here = remember { BringIntoViewRequester() }
+    LaunchedEffect(Unit) { if (isLong && choice.isOn) here.bringIntoView() }
     val colors = MaterialTheme.colorScheme
     val back by animateColorAsState(if (choice.isOn) colors.primary.copy(alpha = 0.16f) else Color.Transparent, label = "chosen")
     Row(
-        Modifier.fillMaxWidth().background(colors.surfaceContainer).padding(4.dp).clip(RoundedCornerShape(18.dp)).background(back)
+        Modifier.bringIntoViewRequester(here).fillMaxWidth().background(colors.surfaceContainer).padding(4.dp).clip(RoundedCornerShape(18.dp)).background(back)
             .semantics { selected = choice.isOn }.clickable(role = Role.RadioButton, onClick = choose).heightIn(min = 54.dp).padding(horizontal = 14.dp, vertical = 8.dp),
         horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically,
     ) {
         Column(Modifier.weight(1f)) {
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                Text(choice.name, color = if (choice.isOn) colors.primary else colors.onSurface, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.titleMedium)
+                Text(choice.name, color = if (choice.isOn) colors.primary else colors.onSurface, maxLines = if (isLong) 3 else 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.titleMedium)
                 if (choice.tag != null) {
                     Text(
                         choice.tag, Modifier.clip(CircleShape).background(colors.primaryContainer).padding(horizontal = 7.dp, vertical = 2.dp),
@@ -237,6 +248,10 @@ private fun choices(topic: Topic, now: Long, time: DateFormat): List<Choice> = w
     }
     Topic.CAPTIONS -> listOf(Choice(said("Off"), null, Playing.caption == null) { Playing.choose(null as Caption?) }) + Playing.captions.map { caption ->
         Choice(caption.name, if (caption.automatic) said("Made by YouTube, with mistakes") else null, Playing.caption == caption) { Playing.choose(caption) }
+    }
+    Topic.CHAPTERS -> {
+        val current = Playing.chapterAt(Playing.seconds)
+        Playing.page?.chapters.orEmpty().map { Choice(it.title, clock(it.start), it == current) { Playing.seek(it.start) } }
     }
     Topic.SLEEP -> listOf(0, 15, 30, 45, 60, -1).map { minutes ->
         val name = when (minutes) {

@@ -167,7 +167,7 @@ private struct Resting: View {
                 Text(timerInterval: time, countsDown: true)
                     .font(.google(34, .semibold, like: .largeTitle).monospacedDigit())
                     .foregroundStyle(palette[.primary])
-                Text("Look away from the screen for a while. RustTube is back when the ring is empty.")
+                Text("Look away from the screen for a while. PinchyPlay is back when the ring is empty.")
                     .font(.words)
                     .foregroundStyle(palette[.onSurfaceVariant])
                     .multilineTextAlignment(.center)

@@ -17,7 +17,7 @@ object Trial {
     private var loads = 0
 
     inline fun note(words: () -> String) {
-        if (BuildConfig.TRY_BREAKS > 0) Log.i("RustTube", words())
+        if (BuildConfig.TRY_BREAKS > 0) Log.i("PinchyPlay", words())
     }
 
     fun breaking(web: DataSource.Factory): DataSource.Factory {

@@ -1,4 +1,4 @@
-# How RustTube is made
+# How PinchyPlay is made
 
 For anyone who wants to change it or use parts of it.
 
@@ -42,7 +42,7 @@ The core never touches the network or the disk. It turns questions into requests
 | `app/Sources/Player.swift` | Plays, also in the background |
 | `app/Sources/WatchScreen.swift` | The large player, the small one and everything between |
 | `app/Sources/Parts.swift`, `Theme.swift` | Material parts and springs |
-| `Core`, `Account`, `YouTube`, `Stores`, `Places`, `Opened`, `Pictures`, `Theme` in `app/Sources`, and `app/Resources` | Also used by [RustTube TV](https://github.com/TrapNewz/RustTube-TV), which has this repository as a folder |
+| `Core`, `Account`, `YouTube`, `Stores`, `Places`, `Opened`, `Pictures`, `Theme` in `app/Sources`, and `app/Resources` | Also used by [PinchyPlay TV](https://github.com/TrapNewz/PinchyPlay-TV), which has this repository as a folder |
 
 ## Why it is fast
 
@@ -78,7 +78,7 @@ The app shows a code, the person types it in at Google. The password never comes
 - [YTKACE](https://github.com/itzzace/ytkace), MIT: the details of the request for streams.
 - [YouTube-X](https://github.com/PoomSmart/YouTube-X) by PoomSmart, MIT: what ads look like in YouTube's data.
 
-No code was copied from them. RustTube is GPL-3.0, like Opaline and the extension.
+No code was copied from them. PinchyPlay is GPL-3.0, like Opaline and the extension.
 
 ## Known gaps
 

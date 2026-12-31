@@ -346,25 +346,25 @@
         }
       }
     },
-    "About RustTube": {
+    "About PinchyPlay": {
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "About RustTube"
+            "value": "About PinchyPlay"
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "À propos de RustTube"
+            "value": "À propos de PinchyPlay"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "关于 RustTube"
+            "value": "关于 PinchyPlay"
           }
         }
       }
@@ -871,29 +871,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "纯黑"
-          }
-        }
-      }
-    },
-    "Black and white": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Black and white"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Noir et blanc"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "黑白"
           }
         }
       }
@@ -1423,29 +1400,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "复制并打开 YouTube"
-          }
-        }
-      }
-    },
-    "Coral": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Coral"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Corail"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "珊瑚"
           }
         }
       }
@@ -2048,25 +2002,25 @@
         }
       }
     },
-    "Free and open source: github.com/TrapNewz/RustTube-TV\nUnofficial, not connected to YouTube or Google.\nSponsorBlock: sponsor.ajay.app, CC BY-NC-SA 4.0": {
+    "Free and open source: github.com/TrapNewz/PinchyPlay-TV\nUnofficial, not connected to YouTube or Google.\nSponsorBlock: sponsor.ajay.app, CC BY-NC-SA 4.0": {
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Free and open source: github.com/TrapNewz/RustTube-TV\nUnofficial, not connected to YouTube or Google.\nSponsorBlock: sponsor.ajay.app, CC BY-NC-SA 4.0"
+            "value": "Free and open source: github.com/TrapNewz/PinchyPlay-TV\nUnofficial, not connected to YouTube or Google.\nSponsorBlock: sponsor.ajay.app, CC BY-NC-SA 4.0"
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Gratuit et open source : github.com/TrapNewz/RustTube-TV\nNon officiel, sans lien avec YouTube ni Google.\nSponsorBlock: sponsor.ajay.app, CC BY-NC-SA 4.0"
+            "value": "Gratuit et open source : github.com/TrapNewz/PinchyPlay-TV\nNon officiel, sans lien avec YouTube ni Google.\nSponsorBlock: sponsor.ajay.app, CC BY-NC-SA 4.0"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "免费开源：github.com/TrapNewz/RustTube-TV\n非官方应用，与 YouTube 和 Google 无关。\nSponsorBlock: sponsor.ajay.app, CC BY-NC-SA 4.0"
+            "value": "免费开源：github.com/TrapNewz/PinchyPlay-TV\n非官方应用，与 YouTube 和 Google 无关。\nSponsorBlock: sponsor.ajay.app, CC BY-NC-SA 4.0"
           }
         }
       }
@@ -4072,25 +4026,25 @@
         }
       }
     },
-    "None are kept. YouTube gets a new visitor code each time RustTube starts.": {
+    "None are kept. YouTube gets a new visitor code each time PinchyPlay starts.": {
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "None are kept. YouTube gets a new visitor code each time RustTube starts."
+            "value": "None are kept. YouTube gets a new visitor code each time PinchyPlay starts."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Aucun n'est gardé. YouTube reçoit un nouveau code visiteur à chaque démarrage de RustTube."
+            "value": "Aucun n'est gardé. YouTube reçoit un nouveau code visiteur à chaque démarrage de PinchyPlay."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "不保留任何 Cookie。每次启动 RustTube，YouTube 都会得到新的访客代码。"
+            "value": "不保留任何 Cookie。每次启动 PinchyPlay，YouTube 都会得到新的访客代码。"
           }
         }
       }
@@ -4233,29 +4187,6 @@
         }
       }
     },
-    "Ocean": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Ocean"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Océan"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "海洋"
-          }
-        }
-      }
-    },
     "Off": {
       "extractionState": "manual",
       "localizations": {
@@ -4371,25 +4302,25 @@
         }
       }
     },
-    "Only of this app, at github.com/TrapNewz/RustTube-TV.": {
+    "Only of this app, at github.com/TrapNewz/PinchyPlay-TV.": {
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Only of this app, at github.com/TrapNewz/RustTube-TV."
+            "value": "Only of this app, at github.com/TrapNewz/PinchyPlay-TV."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Seulement de cette app, sur github.com/TrapNewz/RustTube-TV."
+            "value": "Seulement de cette app, sur github.com/TrapNewz/PinchyPlay-TV."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "仅限本应用，来自 github.com/TrapNewz/RustTube-TV。"
+            "value": "仅限本应用，来自 github.com/TrapNewz/PinchyPlay-TV。"
           }
         }
       }
@@ -4712,29 +4643,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "播放"
-          }
-        }
-      }
-    },
-    "Play button": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Play button"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Bouton lecture"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "播放按钮"
           }
         }
       }
@@ -5452,48 +5360,48 @@
         }
       }
     },
-    "RustTube %@ is here": {
+    "PinchyPlay %@ is here": {
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "RustTube %@ is here"
+            "value": "PinchyPlay %@ is here"
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "RustTube %@ est là"
+            "value": "PinchyPlay %@ est là"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "RustTube %@ 来了"
+            "value": "PinchyPlay %@ 来了"
           }
         }
       }
     },
-    "RustTube TV %@ is here": {
+    "PinchyPlay TV %@ is here": {
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "RustTube TV %@ is here"
+            "value": "PinchyPlay TV %@ is here"
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "RustTube TV %@ est là"
+            "value": "PinchyPlay TV %@ est là"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "RustTube TV %@ 来了"
+            "value": "PinchyPlay TV %@ 来了"
           }
         }
       }
@@ -7154,25 +7062,25 @@
         }
       }
     },
-    "This page goes away by itself when it worked. Google asks for your password, RustTube never sees it.": {
+    "This page goes away by itself when it worked. Google asks for your password, PinchyPlay never sees it.": {
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "This page goes away by itself when it worked. Google asks for your password, RustTube never sees it."
+            "value": "This page goes away by itself when it worked. Google asks for your password, PinchyPlay never sees it."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Cette page disparaît toute seule quand c'est bon. Google demande ton mot de passe, RustTube ne le voit jamais."
+            "value": "Cette page disparaît toute seule quand c'est bon. Google demande ton mot de passe, PinchyPlay ne le voit jamais."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "登录成功后此页面会自动关闭。密码由 Google 询问，RustTube 看不到。"
+            "value": "登录成功后此页面会自动关闭。密码由 Google 询问，PinchyPlay 看不到。"
           }
         }
       }
@@ -7384,25 +7292,25 @@
         }
       }
     },
-    "Type this code in on Google's page. RustTube never sees your password.": {
+    "Type this code in on Google's page. PinchyPlay never sees your password.": {
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Type this code in on Google's page. RustTube never sees your password."
+            "value": "Type this code in on Google's page. PinchyPlay never sees your password."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Saisis ce code sur la page de Google. RustTube ne voit jamais ton mot de passe."
+            "value": "Saisis ce code sur la page de Google. PinchyPlay ne voit jamais ton mot de passe."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "在 Google 页面输入此代码。RustTube 看不到你的密码。"
+            "value": "在 Google 页面输入此代码。PinchyPlay 看不到你的密码。"
           }
         }
       }
@@ -7936,25 +7844,25 @@
         }
       }
     },
-    "With a code on your phone. RustTube never sees your password.": {
+    "With a code on your phone. PinchyPlay never sees your password.": {
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "With a code on your phone. RustTube never sees your password."
+            "value": "With a code on your phone. PinchyPlay never sees your password."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Avec un code sur ton téléphone. RustTube ne voit jamais ton mot de passe."
+            "value": "Avec un code sur ton téléphone. PinchyPlay ne voit jamais ton mot de passe."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "用手机上的代码登录。RustTube 看不到你的密码。"
+            "value": "用手机上的代码登录。PinchyPlay 看不到你的密码。"
           }
         }
       }
@@ -8143,48 +8051,48 @@
         }
       }
     },
-    "YouTube sent something RustTube can't read. There may be a new version of RustTube.": {
+    "YouTube sent something PinchyPlay can't read. There may be a new version of PinchyPlay.": {
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "YouTube sent something RustTube can't read. There may be a new version of RustTube."
+            "value": "YouTube sent something PinchyPlay can't read. There may be a new version of PinchyPlay."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "YouTube a envoyé quelque chose que RustTube ne sait pas lire. Il y a peut-être une nouvelle version de RustTube."
+            "value": "YouTube a envoyé quelque chose que PinchyPlay ne sait pas lire. Il y a peut-être une nouvelle version de PinchyPlay."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "YouTube 发来了 RustTube 无法读取的内容。可能有新版本的 RustTube。"
+            "value": "YouTube 发来了 PinchyPlay 无法读取的内容。可能有新版本的 PinchyPlay。"
           }
         }
       }
     },
-    "YouTube's own app reports what you tap, scroll past and look at. RustTube has no such reports.": {
+    "YouTube's own app reports what you tap, scroll past and look at. PinchyPlay has no such reports.": {
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "YouTube's own app reports what you tap, scroll past and look at. RustTube has no such reports."
+            "value": "YouTube's own app reports what you tap, scroll past and look at. PinchyPlay has no such reports."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "L'app YouTube rapporte ce que tu touches, fais défiler et regardes. RustTube n'a pas de tels rapports."
+            "value": "L'app YouTube rapporte ce que tu touches, fais défiler et regardes. PinchyPlay n'a pas de tels rapports."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "YouTube 官方应用会报告你点了什么、滑过什么、看了什么。RustTube 没有这类报告。"
+            "value": "YouTube 官方应用会报告你点了什么、滑过什么、看了什么。PinchyPlay 没有这类报告。"
           }
         }
       }
@@ -8718,25 +8626,25 @@
         }
       }
     },
-    "After that many swipes RustTube asks if you want to go on. If you take the break, the app is covered until it is over.": {
+    "After that many swipes PinchyPlay asks if you want to go on. If you take the break, the app is covered until it is over.": {
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "After that many swipes RustTube asks if you want to go on. If you take the break, the app is covered until it is over."
+            "value": "After that many swipes PinchyPlay asks if you want to go on. If you take the break, the app is covered until it is over."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Après ce nombre de Shorts, RustTube te demande si tu veux continuer. Si tu prends la pause, l'app reste couverte jusqu'à la fin."
+            "value": "Après ce nombre de Shorts, PinchyPlay te demande si tu veux continuer. Si tu prends la pause, l'app reste couverte jusqu'à la fin."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "划过这么多个后，RustTube 会询问是否继续。选择休息后，应用会被遮住，直到休息结束。"
+            "value": "划过这么多个后，PinchyPlay 会询问是否继续。选择休息后，应用会被遮住，直到休息结束。"
           }
         }
       }
@@ -8856,25 +8764,25 @@
         }
       }
     },
-    "Look away from the screen for a while. RustTube is back when the ring is empty.": {
+    "Look away from the screen for a while. PinchyPlay is back when the ring is empty.": {
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Look away from the screen for a while. RustTube is back when the ring is empty."
+            "value": "Look away from the screen for a while. PinchyPlay is back when the ring is empty."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Quitte l'écran des yeux un moment. RustTube revient quand l'anneau est vide."
+            "value": "Quitte l'écran des yeux un moment. PinchyPlay revient quand l'anneau est vide."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "让眼睛离开屏幕一会儿。圆环走完后，RustTube 就会回来。"
+            "value": "让眼睛离开屏幕一会儿。圆环走完后，PinchyPlay 就会回来。"
           }
         }
       }
@@ -9910,6 +9818,193 @@
           "stringUnit": {
             "state": "translated",
             "value": "在首页名称旁边。"
+          }
+        }
+      }
+    },
+    "Newest first": {
+      "extractionState": "manual",
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Les plus récentes d'abord"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "最新的在前"
+          }
+        }
+      }
+    },
+    "Sorted by when a video came out. Turned off, YouTube decides the order.": {
+      "extractionState": "manual",
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Triées par date de sortie. Désactivé, YouTube décide de l'ordre."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "按视频发布时间排序。关闭后由 YouTube 决定顺序。"
+          }
+        }
+      }
+    },
+    "Newest subscriptions first": {
+      "extractionState": "manual",
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Abonnements : les plus récentes d'abord"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "订阅内容：最新的在前"
+          }
+        }
+      }
+    },
+    "Turned off, YouTube decides the order.": {
+      "extractionState": "manual",
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Désactivé, YouTube décide de l'ordre."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "关闭后由 YouTube 决定顺序。"
+          }
+        }
+      }
+    },
+    "Pinchy": {
+      "extractionState": "manual",
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pinchy"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pinchy"
+          }
+        }
+      }
+    },
+    "Badge": {
+      "extractionState": "manual",
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Badge"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "徽章"
+          }
+        }
+      }
+    },
+    "Claws up": {
+      "extractionState": "manual",
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pinces en l'air"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "举起钳子"
+          }
+        }
+      }
+    },
+    "Chapters": {
+      "extractionState": "manual",
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Chapitres"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "章节"
+          }
+        }
+      }
+    },
+    "Shows all chapters": {
+      "extractionState": "manual",
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Affiche tous les chapitres"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "显示所有章节"
+          }
+        }
+      }
+    },
+    "Chapters on the video": {
+      "extractionState": "manual",
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Chapitres sur la vidéo"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "视频上的章节"
+          }
+        }
+      }
+    },
+    "The name beside the time. Tap it to see all chapters and jump to one.": {
+      "extractionState": "manual",
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Le nom à côté du temps. Touche-le pour voir tous les chapitres et sauter à l'un d'eux."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "时间旁边的章节名称。点一下可查看所有章节并跳转。"
           }
         }
       }

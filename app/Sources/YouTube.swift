@@ -57,7 +57,7 @@ enum Problem: LocalizedError {
         switch self {
         case .offline: said("No connection to YouTube. Check your internet and try again.")
         case .refused(let status): String(localized: "YouTube did not answer the way it should (\(status)).")
-        case .unreadable: said("YouTube sent something RustTube can't read. There may be a new version of RustTube.")
+        case .unreadable: said("YouTube sent something PinchyPlay can't read. There may be a new version of PinchyPlay.")
         case .signedOut: said("Sign in to see this.")
         case .youtube(let words): said(words)
         // Theirs says to sign in, and that doesn't help here.
@@ -248,10 +248,45 @@ actor YouTube {
 
     /// `kind` is `searchmore`, `browsemore`, `watchmore` or `minemore`.
     func more(_ token: String, kind: String, key: String? = nil) async throws -> Feed {
-        try await feed(Ask(ask: kind, token: token, key: key))
+        let ask = Ask(ask: kind, token: token, key: key)
+        guard let before = held.first(where: { $0.token == token }) else { return try await feed(ask) }
+        let feed = try await newest(ask, after: before.items)
+        // Not earlier: without internet the same part is asked for again.
+        held.removeAll { $0.token == token }
+        return feed
     }
 
-    func mine(_ page: String, key: String) async throws -> Feed { try await feed(Ask(ask: "mine", page: page, key: key)) }
+    func mine(_ page: String, key: String) async throws -> Feed {
+        let ask = Ask(ask: "mine", page: page, key: key)
+        return page == "subscriptions" && Self.isNewestFirst ? try await newest(ask, after: []) : try await feed(ask)
+    }
+
+    /// The subscriptions by age. Turned off, they stay the way YouTube sorts them.
+    static var isNewestFirst: Bool { UserDefaults.standard.object(forKey: "newestFirst") as? Bool ?? true }
+
+    /// Videos older than the part they came with, and the token of the next one. Also when
+    /// there are none: that is how the next one knows that it has to be sorted.
+    private var held: [(token: String, items: [Item])] = []
+
+    /// What of a list still waits for its place.
+    func waiting(for token: String?) -> [Item] { held.first { $0.token == token }?.items ?? [] }
+
+    private func newest(_ ask: Ask, after before: [Item]) async throws -> Feed {
+        struct Newest: Decodable {
+            var feed: Feed
+            var held: [Item]
+        }
+        let reply = try await send(ask)
+        guard let new: Newest = Core.value(rt_newest, Core.joined(["held": before], reply)) else { throw Problem.unreadable }
+        if let more = new.feed.more {
+            held.removeAll { $0.token == more }
+            held.append((more, new.held))
+        }
+        // Lists that nobody read to the end
+        if held.count > 30 { held.removeFirst() }
+        await Places.shared.hear(new.feed)
+        return new.feed
+    }
 
     /// The person's own playlists and the ones they saved.
     func playlists(key: String) async throws -> Feed {
@@ -450,7 +485,7 @@ actor YouTube {
         return new
     }
 
-    /// YouTube hands every visitor a code. RustTube asks for a new one each time
+    /// YouTube hands every visitor a code. PinchyPlay asks for a new one each time
     /// it starts and never with the account.
     func visitorCode() async -> String? {
         if let visitor { return visitor }

@@ -190,7 +190,7 @@ object Playing {
             .setSeekForwardIncrementMs(10_000)
             .build()
         player.addListener(Ear)
-        bridge = this.context.getSystemService(PowerManager::class.java).newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "RustTube:next").apply { setReferenceCounted(false) }
+        bridge = this.context.getSystemService(PowerManager::class.java).newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "PinchyPlay:next").apply { setReferenceCounted(false) }
         Sponsor.seek = ::jump
         scope.launch {
             while (isActive) {
@@ -652,6 +652,8 @@ object Playing {
         }
     }
 
+    fun chapterAt(seconds: Double): Chapter? = page?.chapters?.lastOrNull { it.start <= seconds + 0.5 }
+
     fun seek(to: Double) {
         hasJumped = true
         jump(to)
@@ -994,7 +996,7 @@ class PlayingService : MediaSessionService() {
     override fun onCreate() {
         super.onCreate()
         setMediaNotificationProvider(DefaultMediaNotificationProvider(this).apply { setSmallIcon(R.drawable.icon_small) })
-        val open = PendingIntent.getActivity(this, 0, Intent(this, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE)
+        val open = PendingIntent.getActivity(this, 0, Intent(this, AppWindow::class.java), PendingIntent.FLAG_IMMUTABLE)
         session = MediaSession.Builder(this, WithNext(Playing.player)).setSessionActivity(open).build()
     }
 

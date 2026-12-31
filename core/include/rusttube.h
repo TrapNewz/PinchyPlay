@@ -30,6 +30,7 @@ RTBytes rt_plan(const uint8_t *_Nullable data, size_t len);
 RTBytes rt_standing(const uint8_t *_Nullable data, size_t len);
 RTBytes rt_comments(const uint8_t *_Nullable data, size_t len);
 RTBytes rt_written(const uint8_t *_Nullable data, size_t len);
+RTBytes rt_newest(const uint8_t *_Nullable data, size_t len);
 RTBytes rt_saves(const uint8_t *_Nullable data, size_t len);
 RTBytes rt_saved(const uint8_t *_Nullable data, size_t len);
 RTBytes rt_watch(const uint8_t *_Nullable data, size_t len);

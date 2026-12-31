@@ -2,6 +2,14 @@
 
 The button "Publish" on GitHub shows the part of the current version.
 
+## 0.3.9
+
+- **RustTube is now PinchyPlay!** The crab got a name, and so did the app. It is the same app: your settings, your account and your updates stay
+- A new icon in Google's Material style, and two more to choose from under Customization. All of them have a version for dark mode. The old ones are gone
+- Pinchy got a new shell, also when it dances
+- Subscriptions show the newest videos first. YouTube mixes in what it finds "most relevant", so the app sorts them by itself. If you like YouTube's order more: Home and search, Newest first
+- Chapters: the name of the chapter stands beside the time, and changes while you drag. Tap it to see all of them with their times and jump to one, also in full screen. A switch is under Watching
+
 ## 0.3.7
 
 - iPhone Duo: the app fills the whole screen when it is open, and leaves room for the clock and the camera at the side

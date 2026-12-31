@@ -382,6 +382,8 @@ struct MineScreen: View {
     @State private var account = Account.shared
     @State private var features = Features.shared
     @State private var folder: UUID?
+    /// Videos of the list that wait for their place in it, for a folder.
+    @State private var waiting: [Item] = []
     /// How often it looked further for a folder without finding enough.
     @State private var looked = 0
     /// Someone wants to see only this channel.
@@ -389,6 +391,7 @@ struct MineScreen: View {
     @State private var single = ListModel()
     /// When YouTube was asked last.
     @State private var asked = Date.distantPast
+    @AppStorage("newestFirst") private var newestFirst = true
     @Environment(\.scenePhase) private var phase
     @Environment(\.palette) private var palette
 
@@ -399,6 +402,9 @@ struct MineScreen: View {
     private var feed: Feed {
         guard let chosen else { return list.feed }
         var feed = list.feed
+        // What is older than the list so far. Few videos are in a folder, so they come at once, below the others.
+        let seen = Set(feed.blocks.flatMap(\.items).map(\.id))
+        feed.blocks.append(Block(title: nil, layout: .list, items: waiting.filter { !seen.contains($0.id) }))
         feed.blocks = feed.blocks.compactMap { block in
             var block = block
             block.items.removeAll { !chosen.has($0) }
@@ -468,8 +474,12 @@ struct MineScreen: View {
             lookFurther()
         }
         .onChange(of: list.feed.more) { lookFurther() }
+        .task(id: "\(chosen != nil) \(list.feed.more ?? "")") {
+            waiting = chosen == nil || page != "subscriptions" ? [] : await YouTube.shared.waiting(for: list.feed.more)
+        }
         .onChange(of: channel) { if let channel { open(channel) } else { single.clear() } }
         .onChange(of: account.isSignedIn) { channel = nil }
+        .onChange(of: newestFirst) { if page == "subscriptions", account.isSignedIn { load() } }
         .onChange(of: phase) {
             guard phase == .active, account.isSignedIn, channel == nil, asked != .distantPast else { return }
             if list.problem != nil || -asked.timeIntervalSinceNow > 3600 { load(keeps: true) }

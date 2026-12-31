@@ -6,6 +6,7 @@ import android.media.MediaCodecList
 import android.os.Build
 import java.io.IOException
 import java.nio.ByteBuffer
+import java.util.Collections
 import java.util.Locale
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.TimeUnit
@@ -31,6 +32,7 @@ import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.encodeToJsonElement
 import okhttp3.Call
 import okhttp3.Callback
 import okhttp3.CookieJar
@@ -46,7 +48,7 @@ private const val BOT = "YouTube takes this connection for a bot. " +
 sealed class Problem(words: String) : Exception(words) {
     class Offline : Problem(said("No connection to YouTube. Check your internet and try again."))
     class Refused(val status: Int) : Problem(said("YouTube did not answer the way it should (%lld).", status))
-    class Unreadable : Problem(said("YouTube sent something RustTube can't read. There may be a new version of RustTube."))
+    class Unreadable : Problem(said("YouTube sent something PinchyPlay can't read. There may be a new version of PinchyPlay."))
     class SignedOut : Problem(said("Sign in to see this."))
     class FromYouTube(words: String) : Problem(said(words))
 
@@ -199,9 +201,32 @@ object YouTube {
     suspend fun playlist(id: String) = feed("browse", "id" to "VL$id")
 
     /** `kind` is `searchmore`, `browsemore`, `watchmore` or `minemore`. */
-    suspend fun more(token: String, kind: String, key: String? = null) = feed(kind, "token" to token, key = key)
+    suspend fun more(token: String, kind: String, key: String? = null): Feed {
+        val before = held[token]
+        if (before == null || key == null) return feed(kind, "token" to token, key = key)
+        // Not forgotten earlier: without internet the same part is asked for again.
+        return newest(before, send(kind, "token" to token, key = key)).also { held.remove(token) }
+    }
 
-    suspend fun mine(page: String, key: String) = feed("mine", "page" to page, key = key)
+    suspend fun mine(page: String, key: String): Feed =
+        if (page == "subscriptions" && Settings.newestFirst) newest(emptyList(), send("mine", "page" to page, key = key)) else feed("mine", "page" to page, key = key)
+
+    @Serializable
+    private data class Newest(val feed: Feed, val held: List<Item> = emptyList())
+
+    /**
+     * Videos older than the part they came with, by the token of the next one. Also when there are none: that is how
+     * the next one knows that it has to be sorted. Lists that nobody read to the end go after a while.
+     */
+    private val held: MutableMap<String, List<Item>> = Collections.synchronizedMap(object : LinkedHashMap<String, List<Item>>() {
+        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, List<Item>>) = size > 30
+    })
+
+    private suspend fun newest(before: List<Item>, reply: ByteArray): Feed = withContext(Dispatchers.Default) {
+        val new = Core.value<Newest>("newest", Core.joined(fields("held" to json.encodeToJsonElement(before)), reply)) ?: throw Problem.Unreadable()
+        new.feed.more?.let { held[it] = new.held }
+        new.feed
+    }
 
     /** A playlist only the person can see, like "Watch later". */
     suspend fun ownPlaylist(id: String, key: String) = feed("minelist", "id" to id, key = key)
@@ -390,7 +415,7 @@ object YouTube {
         return Core.run("pieces", Core.joined(phone(loaded.voice, "itag" to itag, "reply" to loaded.reply.size), loaded.reply, index(stream)))
     }
 
-    /** YouTube hands every visitor a code. RustTube asks for a new one each time it starts and never with the account. */
+    /** YouTube hands every visitor a code. PinchyPlay asks for a new one each time it starts and never with the account. */
     private suspend fun visitorCode(): String? = visitor ?: visitorLock.withLock {
         visitor ?: ((if (isQuick) codeFrom("visitor") else null) ?: codeFrom("browse", "id" to "FEwhat_to_watch")).also { visitor = it }
     }

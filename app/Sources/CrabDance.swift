@@ -156,6 +156,17 @@ private struct CrabDrawing {
     private static let face = Color(red: 1, green: 231 / 255, blue: 216 / 255)
     private static let dark = Color(red: 58 / 255, green: 18 / 255, blue: 6 / 255)
 
+    /// A shell with twelve soft waves, like the one in the icon.
+    private static let body = Path { path in
+        for step in 0..<240 {
+            let turn = Double(step) / 240 * 2 * .pi
+            let far = 1 + 0.035 * cos(12 * turn)
+            let point = CGPoint(x: 150 + 104 * far * sin(turn), y: 194 - 84 * far * cos(turn))
+            if step == 0 { path.move(to: point) } else { path.addLine(to: point) }
+        }
+        path.closeSubpath()
+    }
+
     func draw(in canvas: GraphicsContext) {
         var canvas = canvas
         // It stands on its feet, so it turns and stretches from there.
@@ -176,15 +187,14 @@ private struct CrabDrawing {
         }
         eye(canvas, x: 120, lift: pose.leftEye)
         eye(canvas, x: 180, lift: pose.rightEye)
-        canvas.fill(Path(ellipseIn: CGRect(x: 44, y: 112, width: 212, height: 163)), with: .color(Self.shell))
+        canvas.fill(Self.body, with: .color(Self.shell))
         look(canvas, x: 120, lift: pose.leftEye, inwards: 5)
         look(canvas, x: 180, lift: pose.rightEye, inwards: -5)
-        circle(canvas, 150, 193.5, 54.7, Self.face)
         var play = Path()
-        play.addLines([CGPoint(x: 139, y: 172), CGPoint(x: 139, y: 217), CGPoint(x: 176, y: 194.5)])
+        play.addLines([CGPoint(x: 134, y: 166), CGPoint(x: 134, y: 223), CGPoint(x: 181, y: 194.5)])
         play.closeSubpath()
-        canvas.fill(play, with: .color(Self.dark))
-        canvas.stroke(play, with: .color(Self.dark), style: StrokeStyle(lineWidth: 18, lineCap: .round, lineJoin: .round))
+        canvas.fill(play, with: .color(Self.face))
+        canvas.stroke(play, with: .color(Self.face), style: StrokeStyle(lineWidth: 20, lineCap: .round, lineJoin: .round))
     }
 
     private func circle(_ canvas: GraphicsContext, _ x: Double, _ y: Double, _ radius: Double, _ color: Color) {

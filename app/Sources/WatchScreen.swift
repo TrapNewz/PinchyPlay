@@ -358,6 +358,12 @@ private struct Timeline: View {
 
     private var isSecret: Bool { Features.shared.isSecret(model.item) }
 
+    /// Where the finger is, so that someone who looks for a chapter finds it before letting go.
+    private var chapter: Chapter? {
+        guard let dragged else { return model.chapter }
+        return model.page?.chapters.last { $0.start <= dragged * model.length + 0.5 }
+    }
+
     private var gaps: [Double] {
         guard model.length > 0, let chapters = model.page?.chapters else { return [] }
         return chapters.dropFirst().map { $0.start / model.length }
@@ -374,7 +380,23 @@ private struct Timeline: View {
                 Text(model.isLive ? said("Live") : clock(dragged.map { $0 * model.length } ?? model.seconds) + (isSecret ? "" : " / " + clock(model.length)))
                     .font(.small.monospacedDigit())
                     .padding(.leading, 10)
-                if let chapter = model.chapter, !isSecret { Text("· " + chapter.title).font(.small).lineLimit(1) }
+                if let chapter, !isSecret, Watching.shared.showsChapters {
+                    Button {
+                        touched()
+                        model.opensChapters = true
+                        withAnimation(Motion.spatial) { model.hasPanel = true }
+                    } label: {
+                        HStack(spacing: 4) {
+                            Text("· " + chapter.title).font(.small).lineLimit(1)
+                            Image(systemName: "chevron.right").font(.system(size: 9, weight: .bold))
+                        }
+                        .frame(height: 44)
+                        .contentShape(Rectangle())
+                    }
+                    .buttonStyle(Soft(scale: 0.95))
+                    .accessibilityHint("Shows all chapters")
+                    .sensoryFeedback(.selection, trigger: chapter) { _, _ in dragged != nil }
+                }
                 Spacer()
                 Button {
                     Turning.fill(!isWide)
@@ -716,6 +738,7 @@ private struct Controls: View {
             if PiP.isSupported, pip.hasButton { round("pip.enter", "PiP") { pip.open() } }
             Button {
                 Smooth.shared.keep()
+                model.opensChapters = false
                 withAnimation(Motion.spatial) { model.hasPanel = true }
             } label: {
                 Image(systemName: "gearshape.fill").font(.system(size: 18, weight: .semibold)).frame(width: 44, height: 44)

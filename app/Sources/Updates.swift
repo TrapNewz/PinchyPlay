@@ -1,4 +1,4 @@
-// Looks whether there is a newer RustTube: when someone asks, and once a day by itself,
+// Looks whether there is a newer PinchyPlay: when someone asks, and once a day by itself,
 // which can be turned off. The answer is the list that Feather reads, too. Installing
 // stays with the app that signs.
 
@@ -28,8 +28,8 @@ final class Updates {
     }
 
     static let mine = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? ""
-    static let page = URL(string: "https://github.com/TrapNewz/RustTube-Mobile/releases/tag/feather")
-    private static let list = URL(string: "https://raw.githubusercontent.com/TrapNewz/RustTube-Mobile/main/feather.json")
+    static let page = URL(string: "https://github.com/TrapNewz/PinchyPlay/releases/tag/feather")
+    private static let list = URL(string: "https://raw.githubusercontent.com/TrapNewz/PinchyPlay/main/feather.json")
 
     func check() async {
         guard state != .asking, let list = Self.list else { return }
@@ -112,7 +112,7 @@ struct UpdateSheet: View {
     private var inside: some View {
         VStack(spacing: 18) {
             Image("Crab").resizable().scaledToFit().frame(width: 72).accessibilityHidden(true)
-            Text("RustTube \(version.number) is here")
+            Text("PinchyPlay \(version.number) is here")
                 .font(.headline1)
                 .foregroundStyle(palette[.onSurface])
                 .accessibilityAddTraits(.isHeader)
@@ -153,7 +153,7 @@ struct UpdatesPage: View {
         Page(title: "Updates") {
             Rows(title: nil) {
                 HStack(spacing: 16) {
-                    Explained(name: "RustTube \(Updates.mine)", words: words)
+                    Explained(name: "PinchyPlay \(Updates.mine)", words: words)
                     Spacer(minLength: 8)
                     if updates.state == .asking {
                         Loader(size: 32)

@@ -169,6 +169,24 @@ private val legColor = Color(0xff9c3410)
 private val faceColor = Color(0xffffe7d8)
 private val darkColor = Color(0xff3a1206)
 
+/** With twelve soft waves, like the one in the icon */
+private val shell = Path().apply {
+    for (step in 0 until 240) {
+        val turn = step / 240.0 * 2 * PI
+        val far = 1 + 0.035 * cos(12 * turn)
+        val (x, y) = (150 + 104 * far * sin(turn)).toFloat() to (194 - 84 * far * cos(turn)).toFloat()
+        if (step == 0) moveTo(x, y) else lineTo(x, y)
+    }
+    close()
+}
+
+private val play = Path().apply {
+    moveTo(134f, 166f)
+    lineTo(134f, 223f)
+    lineTo(181f, 194.5f)
+    close()
+}
+
 private fun DrawScope.disc(x: Double, y: Double, radius: Double, color: Color) = drawCircle(color, radius.toFloat(), Offset(x.toFloat(), y.toFloat()))
 
 fun DrawScope.crab(pose: Pose, time: Double) {
@@ -185,20 +203,13 @@ fun DrawScope.crab(pose: Pose, time: Double) {
                         drawRect(shellColor, Offset((x - 11).toFloat(), (80 - lift).toFloat()), Size(22f, (50 + lift).toFloat()))
                         disc(x, 68 - lift, 30.5, shellColor)
                     }
-                    drawOval(shellColor, Offset(44f, 112f), Size(212f, 163f))
+                    drawPath(shell, shellColor)
                     for ((x, lift, inwards) in listOf(Triple(120.0, pose.leftEye, 5), Triple(180.0, pose.rightEye, -5))) {
                         disc(x, 69 - lift, 21.3, Color.White)
                         disc(x + inwards * (1 - abs(pose.lookX) / 8) + pose.lookX, 72 - lift + pose.lookY, 12.0, darkColor)
                     }
-                    disc(150.0, 193.5, 54.7, faceColor)
-                    val play = Path().apply {
-                        moveTo(139f, 172f)
-                        lineTo(139f, 217f)
-                        lineTo(176f, 194.5f)
-                        close()
-                    }
-                    drawPath(play, darkColor)
-                    drawPath(play, darkColor, style = Stroke(18f, cap = StrokeCap.Round, join = StrokeJoin.Round))
+                    drawPath(play, faceColor)
+                    drawPath(play, faceColor, style = Stroke(20f, cap = StrokeCap.Round, join = StrokeJoin.Round))
                 }
             }
         }
