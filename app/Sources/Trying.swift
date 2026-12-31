@@ -22,6 +22,7 @@ enum Trying {
         case "privacy": Router.shared.show(.privacy)
         case "about": Router.shared.show(.about)
         case "updates": Router.shared.show(.updates)
+        case "report": Router.shared.show(.report(.bug))
         case "lists": Router.shared.show(.lists)
         default: break
         }

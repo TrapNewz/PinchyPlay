@@ -64,6 +64,7 @@ picture look 5 -mode dark -tab you -page look -color violet
 picture watching 4 -mode dark -tab you -page watching
 picture sponsor 4 -mode dark -tab you -page sponsor -sponsorBlock YES
 picture about 4 -mode dark -tab you -page about
+picture report 4 -mode dark -tab you -page report
 picture lists 4 -mode dark -tab you -page lists
 picture shorts-rules 4 -mode dark -tab you -page shorts -breakAfter 20
 picture break-asks 7 -mode dark -breakAfter 20 -asks YES
@@ -79,6 +80,7 @@ picture small-player 10 -mode dark -demo YES -small YES
 picture channels 15 -mode dark -tab subscriptions -account YES
 picture you-account 5 -mode dark -tab you -account YES
 picture black 6 -mode dark -black YES
+picture ambient 14 -mode dark -black YES -ambient YES -demo YES
 picture french 6 -mode dark -tab you -page watching -AppleLanguages "(fr)"
 picture chinese 6 -mode light -tab you -AppleLanguages "(zh-Hans)"
 # Last: the break goes on, whatever is started
@@ -92,6 +94,8 @@ picture pad-player 10 -mode dark -demo YES
 picture pad-turned 8 -mode dark -landscape YES
 picture pad-player-turned 10 -mode dark -demo YES -landscape YES
 picture pad-player-full 10 -mode dark -demo YES -landscape YES -full YES
+picture pad-ambient 14 -mode dark -black YES -ambient YES -demo YES
+picture pad-ambient-turned 14 -mode dark -black YES -ambient YES -demo YES -landscape YES
 picture pad-look 5 -mode light -tab you -page look
 fi
 
@@ -99,6 +103,7 @@ if [ "$kind" = duo ]; then
 picture duo-home 30 -mode dark
 picture duo-player 12 -mode dark -demo YES
 picture duo-player-full 10 -mode dark -demo YES -full YES
+picture duo-ambient 14 -mode dark -black YES -ambient YES -demo YES
 picture duo-small 10 -mode light -demo YES -small YES
 picture duo-shorts 12 -mode dark -shortsTab YES -tab shorts
 picture duo-you 5 -mode light -tab you

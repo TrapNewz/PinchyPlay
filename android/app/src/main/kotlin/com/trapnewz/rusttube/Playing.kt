@@ -19,16 +19,14 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.media3.common.AudioAttributes
 import androidx.media3.common.C
-import androidx.media3.common.Format
 import androidx.media3.common.ForwardingPlayer
 import androidx.media3.common.MediaItem
 import androidx.media3.common.MediaMetadata
 import androidx.media3.common.MimeTypes
 import androidx.media3.common.PlaybackException
+import androidx.media3.common.PlaybackParameters
 import androidx.media3.common.Player as MediaPlayer
-import androidx.media3.common.TrackGroup
 import androidx.media3.common.VideoSize
-import androidx.media3.common.util.Clock
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.datasource.DataSource
 import androidx.media3.datasource.DataSpec
@@ -39,9 +37,7 @@ import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.hls.HlsMediaSource
 import androidx.media3.exoplayer.source.MediaSource
 import androidx.media3.exoplayer.source.ProgressiveMediaSource
-import androidx.media3.exoplayer.trackselection.AdaptiveTrackSelection
 import androidx.media3.exoplayer.trackselection.DefaultTrackSelector
-import androidx.media3.exoplayer.upstream.BandwidthMeter
 import androidx.media3.exoplayer.upstream.DefaultLoadErrorHandlingPolicy
 import androidx.media3.exoplayer.upstream.LoadErrorHandlingPolicy
 import androidx.media3.session.DefaultMediaNotificationProvider
@@ -53,7 +49,6 @@ import coil3.imageLoader
 import coil3.request.ImageRequest
 import coil3.request.allowHardware
 import coil3.toBitmap
-import com.google.common.collect.ImmutableList
 import com.google.common.util.concurrent.ListenableFuture
 import java.io.IOException
 import kotlin.math.abs
@@ -160,6 +155,8 @@ object Playing {
     private var recovery = Recovery()
     /** What is in the player got as far as playing. */
     private var wasReady = false
+    /** When it jumped last or got another quality. It loads then, and that says nothing about the internet. */
+    private var jumped = 0L
     /** Someone chose the place. Nothing may move it by itself anymore. */
     private var hasJumped = false
     /** One change at a time, so that the last tap also arrives last. */
@@ -182,7 +179,8 @@ object Playing {
     fun open(context: Context) {
         this.context = context.applicationContext
         player = ExoPlayer.Builder(this.context)
-            .setTrackSelector(DefaultTrackSelector(this.context, Fitting))
+            .setTrackSelector(DefaultTrackSelector(this.context, Quality.Factory))
+            .setBandwidthMeter(Quality.open(this.context))
             .setAudioAttributes(AudioAttributes.Builder().setUsage(C.USAGE_MEDIA).setContentType(C.AUDIO_CONTENT_TYPE_MOVIE).build(), true)
             .setHandleAudioBecomingNoisy(true)
             .setWakeMode(C.WAKE_MODE_NETWORK)
@@ -220,6 +218,7 @@ object Playing {
         }
 
         override fun onPlaybackStateChanged(state: Int) {
+            if (state == MediaPlayer.STATE_BUFFERING && isPlaying && SystemClock.elapsedRealtime() - jumped > 1000) Quality.stalls++
             // Idle is what `stop` leaves behind, while the next video loads already.
             if (state != MediaPlayer.STATE_IDLE) isWaiting = state == MediaPlayer.STATE_BUFFERING
             if (state == MediaPlayer.STATE_READY) {
@@ -238,8 +237,13 @@ object Playing {
         override fun onVideoSizeChanged(size: VideoSize) {
             if (size.width <= 0 || size.height <= 0) return
             ratio = size.width * size.pixelWidthHeightRatio / size.height
+            Trial.note { "shows ${size.width}x${size.height}, ${player.totalBufferedDuration / 1000} s are loaded" }
             // A film with black strips cut off has fewer lines than its name says.
             shownHeight = loaded?.player?.video?.firstOrNull { it.width == size.width && it.height == size.height }?.size ?: minOf(size.width, size.height)
+        }
+
+        override fun onPlaybackParametersChanged(new: PlaybackParameters) {
+            Quality.speed = new.speed
         }
 
         override fun onRenderedFirstFrame() {
@@ -247,6 +251,7 @@ object Playing {
         }
 
         override fun onPositionDiscontinuity(old: MediaPlayer.PositionInfo, new: MediaPlayer.PositionInfo, reason: Int) {
+            if (reason == MediaPlayer.DISCONTINUITY_REASON_SEEK) jumped = SystemClock.elapsedRealtime()
             if (startAt == null) seconds = new.positionMs / 1000.0
         }
 
@@ -281,7 +286,8 @@ object Playing {
         startAt = from ?: Places.start(new)
         hasJumped = from != null
         seconds = startAt ?: 0.0
-        limit = Settings.height
+        // Shorts are chosen for all at once, see `choose`.
+        limit = if (new.kind == Kind.SHORT) Settings.shortsHeight else Settings.height
         speed = Settings.usualSpeed
         player.setPlaybackSpeed(speed)
         connect()
@@ -289,7 +295,11 @@ object Playing {
         Sponsor.open(if (new.live) null else new.id)
         load(new)
         // Also with another color: someone can choose this one while the video plays.
-        scope.launch { picture(new)?.let(Colors::follow) }
+        scope.launch {
+            val picture = picture(new) ?: return@launch
+            Colors.follow(picture)
+            Ambient.begin(picture)
+        }
         if (Settings.showsDislikes) {
             scope.launch {
                 val found = YouTube.votes(new.id)
@@ -418,6 +428,7 @@ object Playing {
         }
         ways = ways.drop(1)
         wasReady = false
+        Quality.begin(if (way == Source.STREAMS) loaded.player else null)
         player.setMediaSource(source(way, item, loaded), startAt?.takeIf { !isLive }?.let { (it * 1000).toLong() } ?: C.TIME_UNSET)
         startAt = null
         player.prepare()
@@ -521,6 +532,7 @@ object Playing {
         loading?.cancel()
         lineLoading?.cancel()
         Sponsor.open(null)
+        Quality.remember()
         player.stop()
         if (closes) player.clearMediaItems()
         page = null
@@ -685,6 +697,10 @@ object Playing {
     /** The tallest picture that may be loaded, 0 for automatic. */
     fun choose(height: Int) {
         limit = height
+        // Whoever watches one Short after the other doesn't want to choose again each time.
+        if (item?.kind == Kind.SHORT) Settings.shortsHeight = height
+        // The player loads what comes next again, and that is no fault of the internet.
+        jumped = SystemClock.elapsedRealtime()
         applyLimit()
     }
 
@@ -715,7 +731,7 @@ object Playing {
     fun fit(room: Int = this.room, isSeen: Boolean = this.isSeen) {
         this.room = room
         this.isSeen = isSeen
-        Fitting.most = when {
+        Quality.most = when {
             !Settings.savesInternet -> Int.MAX_VALUE
             // YouTube's own playlist doesn't say before which ones it has: up to the next one, which is half as large again.
             heights.isEmpty() -> if (room == 0) Int.MAX_VALUE else if (isSeen) (room * 1.6).toInt() else 480
@@ -891,30 +907,6 @@ private object Refusals : DefaultLoadErrorHandlingPolicy() {
         if (isRefusal(info)) null else super.getFallbackSelectionFor(options, info)
 
     override fun getRetryDelayMsFor(info: LoadErrorHandlingPolicy.LoadErrorInfo) = if (isRefusal(info)) C.TIME_UNSET else super.getRetryDelayMsFor(info)
-}
-
-/**
- * Chooses the quality by the connection, as usual, and leaves out what nobody could see. Asked
- * anew for each piece, so a larger picture gets sharp without a stop.
- */
-@androidx.annotation.OptIn(UnstableApi::class)
-private object Fitting : AdaptiveTrackSelection.Factory() {
-    /** The most lines worth loading. The player asks from a thread of its own. */
-    @Volatile var most = Int.MAX_VALUE
-
-    override fun createAdaptiveTrackSelection(
-        group: TrackGroup, tracks: IntArray, type: Int, meter: BandwidthMeter, checkpoints: ImmutableList<AdaptiveTrackSelection.AdaptationCheckpoint>,
-    ): AdaptiveTrackSelection = object : AdaptiveTrackSelection(
-        group, tracks, type, meter, DEFAULT_MIN_DURATION_FOR_QUALITY_INCREASE_MS.toLong(), DEFAULT_MAX_DURATION_FOR_QUALITY_DECREASE_MS.toLong(),
-        // Full screen gets sharp after these seconds, and not only once everything small has played.
-        12_000L, DEFAULT_MAX_WIDTH_TO_DISCARD, DEFAULT_MAX_HEIGHT_TO_DISCARD, DEFAULT_BANDWIDTH_FRACTION,
-        DEFAULT_BUFFERED_FRACTION_TO_LIVE_EDGE_FOR_QUALITY_INCREASE, checkpoints, Clock.DEFAULT,
-    ) {
-        override fun canSelectFormat(format: Format, trackBitrate: Int, effectiveBitrate: Long): Boolean {
-            val lines = if (format.width > 0) minOf(format.width, format.height) else 0
-            return lines <= most && super.canSelectFormat(format, trackBitrate, effectiveBitrate)
-        }
-    }
 }
 
 /** Answers for the playlists the core makes, and gets everything else from the web. */

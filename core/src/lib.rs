@@ -9,11 +9,16 @@
 pub mod account;
 pub mod comments;
 pub mod feed;
+pub mod fresh;
+pub mod glow;
 pub mod hls;
 pub mod json;
 pub mod newest;
+pub mod pictures;
 pub mod plan;
 pub mod player;
+pub mod quality;
+pub mod report;
 pub mod request;
 pub mod saves;
 pub mod standing;
@@ -217,15 +222,18 @@ functions! {
         to(&player::player(&json::read(reply)?, phone.av1, phone.voice.as_deref()))
     }
 
-    /// The same as for [`rt_player`], with `"tallest"` if there is a limit, in.
+    /// The same as for [`rt_player`], together with [`hls::Wish`], in.
     /// The first playlist for Apple's player out, as text.
     rt_master(input) {
         #[derive(Deserialize)]
-        struct Phone { av1: bool, tallest: Option<u64>, voice: Option<String> }
+        struct Phone { av1: bool, voice: Option<String>, #[serde(flatten)] wish: hls::Wish }
         let (phone, reply) = two::<Phone>(input)?;
         let player = player::player(&json::read(reply)?, phone.av1, phone.voice.as_deref());
-        hls::master(&player, phone.tallest).map(String::into_bytes)
+        hls::master(&player, &phone.wish).map(String::into_bytes)
     }
+
+    /// [`quality::Now`] in, [`quality::Answer`] out.
+    rt_quality(input) { to(&quality::decide(&from(input)?)?) }
 
     /// `{"av1":true,"itag":137,"reply":1234}`, a line break, the reply (that many
     /// bytes) and the stream's table of contents in. Its playlist out, as text.
@@ -259,6 +267,18 @@ functions! {
         to(&feed::mix(&feeds, &watched))
     }
 
+    /// [`pictures::Wish`] in, the addresses to try one after the other out.
+    rt_pictures(input) { to(&pictures::addresses(from(input)?)) }
+
+    /// The reply to [`request::Ask::Logo`] in, the address of the picture out, as text.
+    rt_logo(input) { feed::logo(json::read(input)?.find("thumbnails")?.list()).map(String::into_bytes) }
+
+    /// [`fresh::Watched`] in, the videos [`rt_mix`] should start from out.
+    rt_starts(input) { to(&fresh::starts(from(input)?)) }
+
+    /// [`fresh::Shown`] in, [`fresh::Fresh`] out.
+    rt_fresh(input) { to(&fresh::fresh(from(input)?)) }
+
     /// The reply of the search box in, a list of suggestions out.
     rt_suggestions(input) { to(&request::suggestions(input)) }
 
@@ -270,4 +290,10 @@ functions! {
 
     /// RGBA pixels in, the colour that suits the picture best out, as `#rrggbb`.
     rt_seed(input) { Some(format!("#{:06x}", theme::seed_from_pixels(input)).into_bytes()) }
+
+    /// [`report::Report`] in, [`report::Page`] out.
+    rt_issue(input) { to(&report::page(&from(input)?)) }
+
+    /// A tiny picture of a video as RGBA pixels in, the light around it out, see [`glow::glow`].
+    rt_glow(input) { glow::glow(input) }
 }

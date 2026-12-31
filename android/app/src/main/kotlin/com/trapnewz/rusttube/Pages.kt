@@ -77,6 +77,7 @@ fun Show(page: Page, tab: Router.Tab, room: PaddingValues) {
         Place.Lists -> ListsPage(page, room)
         Place.Privacy -> PrivacyPage(page, room)
         Place.About -> AboutPage(page, room)
+        is Place.Report -> ReportPage(place.isBug, page, room)
     }
 }
 
@@ -86,7 +87,7 @@ fun Back() = IconButton({ Router.back() }, Modifier.padding(start = 6.dp)) { Ico
 @Composable
 private fun HomePage(page: Page, room: PaddingValues) {
     LaunchedEffect(Account.round) { HomeStore.begin() }
-    FeedList(HomeStore.list, page.scroll, room, retry = { HomeStore.load() }, refresh = { HomeStore.load(keeps = true) }, more = { HomeStore.more() }) {
+    FeedList(HomeStore.list, page.scroll, room, retry = { HomeStore.load() }, refresh = { HomeStore.load(keeps = true) }, more = { HomeStore.more() }, saw = { HomeStore.saw(it) }) {
         Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
             Row(Modifier.padding(start = 16.dp, end = 16.dp, top = 8.dp), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
                 DancingCrab(40.dp, isSeen = !Playing.isOpen && !ShortsBreak.isInTheWay)

@@ -21,6 +21,7 @@ sealed interface Place {
     data object Lists : Place
     data object Privacy : Place
     data object About : Place
+    data class Report(val isBug: Boolean) : Place
 }
 
 /** A page with its list, so that coming back finds everything where it was. */

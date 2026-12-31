@@ -7,6 +7,7 @@ import Observation
 import RustTubeCore
 import SwiftUI
 import Translation
+import VideoToolbox
 
 @MainActor @Observable
 final class PlayerModel: NSObject {
@@ -40,6 +41,13 @@ final class PlayerModel: NSObject {
 
     /// The tallest picture that may be loaded. Nothing lets the phone choose.
     private(set) var limit: Int?
+    /// Chosen for this video, and not only the limit from the settings.
+    private(set) var isByHand = false
+    /// The chosen height needs more than the internet has.
+    private(set) var isTooSlow = false
+    @ObservationIgnored private let sharpness = Sharpness()
+    /// Nothing but that height is loaded, see `insist`.
+    @ObservationIgnored private var insists = false
     var speed: Float = 1 {
         didSet {
             player.defaultRate = speed
@@ -156,6 +164,12 @@ final class PlayerModel: NSObject {
         super.init()
         surface.playerLayer.player = player
         surface.resized = { [weak self] in self?.fitToScreen() }
+        sharpness.note = { [weak self] in self?.note($0) }
+        sharpness.missed = { [weak self] in self?.insist() }
+        sharpness.isTooSlow = { [weak self] isTooSlow in
+            guard let self, isTooSlow != self.isTooSlow else { return }
+            self.isTooSlow = isTooSlow
+        }
         player.allowsExternalPlayback = true
         // Left to itself it would take the language of the phone, and so a dub.
         player.appliesMediaSelectionCriteriaAutomatically = false
@@ -202,7 +216,7 @@ final class PlayerModel: NSObject {
         resumed = startAt.flatMap { $0 > 120 ? $0 : nil }
         (staysPaused, loops, isExact) = (false, false, false)
         askAccount(new.id)
-        limit = Watching.shared.usualLimit
+        (limit, isByHand, insists, isTooSlow) = (Watching.shared.usualLimit, false, false, false)
         speed = Float(Features.shared.habit(for: new.channel)?.speed ?? Watching.shared.usualSpeed)
         Sponsor.shared.open(new.live ? nil : new.id)
         load(new)
@@ -216,6 +230,7 @@ final class PlayerModel: NSObject {
             guard let address = new.thumbnail, let picture = await Pictures.shared.picture(address, width: 320) else { return }
             if item?.id == new.id {
                 ThemeStore.shared.follow(picture)
+                Ambient.shared.begin(with: picture)
                 if !Features.shared.isSecret(new) { show(picture) }
             }
         }
@@ -271,6 +286,8 @@ final class PlayerModel: NSObject {
         chapter = nil
         asking = nil
         watchingItem = []
+        sharpness.stop()
+        surface.keep(nil)
         player.replaceCurrentItem(with: nil)
         (page, pageProblem, problem, history, playlists) = (nil, nil, nil, nil, nil)
         (voices, voice, loadedVideo) = ([], nil, nil)
@@ -450,6 +467,7 @@ final class PlayerModel: NSObject {
         if recovery.avoidsStreams, ours != nil, ways.count > 1 { ways.append(ways.removeFirst()) }
         let new = Playlists(loaded)
         playlists = new
+        new.only = insists ? limit : nil
         let mark = ObjectIdentifier(new)
         new.refused = { Task { @MainActor in
             // An old one doesn't matter anymore.
@@ -490,12 +508,13 @@ final class PlayerModel: NSObject {
             return
         }
         let asset: AVURLAsset
+        var isOurs = false
         // The video servers want to see the same agent that asked for the video.
         let options = [AVURLAssetHTTPUserAgentKey: YouTube.agent]
         switch ways.removeFirst() {
         case .streams:
             asset = AVURLAsset(url: URL(string: "rusttube://stream/master.m3u8")!, options: options)
-            playlists?.limit = limit
+            isOurs = true
             asset.resourceLoader.setDelegate(playlists, queue: .global(qos: .userInitiated))
         case .youtubes(let url), .simple(let url):
             asset = AVURLAsset(url: url, options: options)
@@ -503,12 +522,9 @@ final class PlayerModel: NSObject {
         let next = AVPlayerItem(asset: asset)
         next.audioTimePitchAlgorithm = .spectral
         speak(next)
-        if let limit {
-            // A square, because a tall video is as high as a wide one is long.
-            let side = loadedVideo?.player.video.filter { $0.size <= limit }.map { max($0.width, $0.height) }.max() ?? limit * 16 / 9
-            next.preferredMaximumResolution = CGSize(width: side, height: side)
-        }
-        fitToScreen(next)
+        let wish = sharpnessWish()
+        if let video = loadedVideo?.player { playlists?.first = isByHand ? limit : Quality.first(of: video, most: wish.most)?.size }
+        sharpness.follow(next, in: player, loadedVideo?.player, isOurs: isOurs, wish: wish)
         watch(next)
         try? AVAudioSession.sharedInstance().setCategory(.playback, mode: .moviePlayback)
         try? AVAudioSession.sharedInstance().setActive(true)
@@ -535,21 +551,23 @@ final class PlayerModel: NSObject {
         if patiently { player.play() } else { player.playImmediately(atRate: isHeld ? heldSpeed : speed) }
     }
 
+    /// The screen, or what someone wants, is another one.
+    func fitToScreen() { if player.currentItem != nil { sharpness.change(sharpnessWish()) } }
+
     /// Nobody can see more pixels than the screen has, and a 4K picture in a small video costs
     /// four times the data for nothing. Only for "Automatic": what someone chose is what they get.
-    func fitToScreen(_ next: AVPlayerItem? = nil) {
-        guard let item = next ?? player.currentItem else { return }
+    private func sharpnessWish() -> Sharpness.Wish {
         let isUnseen = surface.playerLayer.player == nil && !PiP.shared.isActive
         // Loaded ahead, in seconds. Whoever leaves a video leaves that behind.
         let ahead: Double = !Watching.shared.fitsScreen ? 0 : isUnseen ? 40 : Watching.shared.isMobile ? 30 : 60
-        if item.preferredForwardBufferDuration != ahead { item.preferredForwardBufferDuration = ahead }
-        guard limit == nil else { return }
-        var side = 0
+        if isByHand, let limit { return Sharpness.Wish(chosen: limit, ahead: ahead) }
         let streams = loadedVideo?.player.video ?? []
-        if Watching.shared.fitsScreen, !player.isExternalPlaybackActive, !streams.isEmpty {
-            let sides = streams.map { max($0.width, $0.height) }.sorted()
+        var most = limit ?? 0
+        if most == 0, Watching.shared.fitsScreen, !player.isExternalPlaybackActive, !streams.isEmpty {
+            let sorted = streams.sorted { $0.size < $1.size }
+            let best: Stream?
             if isUnseen {
-                side = sides.last { $0 <= 860 } ?? sides[0]
+                best = sorted.last { max($0.width, $0.height) <= 860 } ?? sorted.first
             } else {
                 // The small player and PiP count as the video in the page: it can be opened at any
                 // moment, and must be sharp then.
@@ -561,13 +579,11 @@ final class PlayerModel: NSObject {
                 let wide = min(box.width, box.height * shape)
                 let shown = max(wide, wide / max(shape, 0.1), small) * screen.scale
                 // A tenth less is still not to be seen.
-                side = sides.first { Double($0) >= shown * 0.9 } ?? sides[sides.count - 1]
+                best = sorted.first { Double(max($0.width, $0.height)) >= shown * 0.9 } ?? sorted.last
             }
+            most = best?.size ?? 0
         }
-        let most = CGSize(width: side, height: side)
-        guard item.preferredMaximumResolution != most else { return }
-        note("loads at most \(side) wide")
-        item.preferredMaximumResolution = most
+        return Sharpness.Wish(most: most, ahead: ahead, saves: Watching.shared.isMobile && Watching.shared.fitsScreen)
     }
 
     // MARK: Controls
@@ -630,15 +646,40 @@ final class PlayerModel: NSObject {
 
     func skip(_ by: Double) { seek(to: seconds + by) }
 
-    /// Loads the video again from the same second, with another limit.
+    /// Changes while it plays, nothing is loaded again.
     func choose(_ height: Int?) {
-        guard height != limit else { return }
-        limit = height
-        guard let item else { return }
-        reload()
-        if let loadedVideo { return play(loadedVideo) }
+        guard height != limit || isByHand != (height != nil) else { return }
+        (limit, isByHand, isTooSlow) = (height, height != nil, false)
+        note("\(height.map { "\($0)p" } ?? "automatic") was chosen")
+        guard insists else { return fitToScreen() }
+        // The list of this one has nothing else.
+        insists = false
+        startAgain()
+    }
+
+    /// Apple's player finds the internet too slow for the height that was chosen. Then the video
+    /// starts again with nothing else to choose from, from the same second.
+    private func insist() {
+        // Not while new addresses are on their way, and not for a picture nobody sees or that is
+        // on a television. It is asked again after some seconds.
+        guard isByHand, !insists, repairing == nil, renewing == nil, !player.isExternalPlaybackActive,
+              surface.playerLayer.player != nil || PiP.shared.isActive
+        else { return }
+        insists = true
+        startAgain()
+    }
+
+    private func startAgain() {
+        guard let loadedVideo, let old = player.currentItem else { return }
+        let output = AVPlayerItemVideoOutput(pixelBufferAttributes: nil)
+        old.add(output)
         Task {
-            if let loaded = try? await YouTube.shared.player(item.id), self.item?.id == item.id { play(loaded) }
+            // The output needs a moment for its first picture, and the video plays on meanwhile.
+            try? await Task.sleep(for: .milliseconds(200))
+            guard player.currentItem === old else { return }
+            surface.keep(output.copyPixelBuffer(forItemTime: old.currentTime(), itemTimeForDisplay: nil))
+            reload()
+            play(loadedVideo)
         }
     }
 
@@ -717,6 +758,7 @@ final class PlayerModel: NSObject {
             if isReady {
                 note("shows the first picture")
                 hadPicture = true
+                surface.keep(nil)
             }
             withAnimation(Motion.effect) { self.hasPicture = isReady }
         }.store(in: &watching)
@@ -829,7 +871,7 @@ final class PlayerModel: NSObject {
                 let access = new.accessLog()?.events.last
                 self?.note(
                     "\(name.rawValue): error \(error?.errorStatusCode ?? 0) \(error?.errorDomain ?? "") \(error?.errorComment ?? ""),"
-                        + " loads \(Int(access?.observedBitrate ?? 0)) of \(Int(access?.indicatedBitrate ?? 0)), stalls \(access?.numberOfStalls ?? 0)"
+                        + " loads \(Int(access?.observedBitrate ?? 0)) of \(Int(access?.indicatedBitrate ?? 0)), stalls \(access?.numberOfStalls ?? 0), \(access?.uri.flatMap { URL(string: $0)?.lastPathComponent } ?? "") \(access?.numberOfBytesTransferred ?? 0) in \(access?.transferDuration ?? 0)"
                 )
             }.store(in: &watchingItem)
         }
@@ -1285,11 +1327,26 @@ final class PlayerModel: NSObject {
 final class PlayerSurface: UIView {
     override class var layerClass: AnyClass { AVPlayerLayer.self }
     var playerLayer: AVPlayerLayer { layer as! AVPlayerLayer }
+    /// The last picture of a video that starts again, until the new one has its own.
+    private var still: CALayer?
+
+    func keep(_ picture: CVPixelBuffer?) {
+        still?.removeFromSuperlayer()
+        still = nil
+        var image: CGImage?
+        guard let picture, VTCreateCGImageFromCVPixelBuffer(picture, options: nil, imageOut: &image) == noErr, let image else { return }
+        let new = CALayer()
+        (new.contents, new.contentsGravity, new.frame) = (image, .resizeAspect, bounds)
+        layer.addSublayer(new)
+        still = new
+    }
+
     /// It has another size.
     var resized: () -> Void = {}
 
     override func layoutSubviews() {
         super.layoutSubviews()
+        still?.frame = bounds
         resized()
     }
 }

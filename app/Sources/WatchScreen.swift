@@ -36,8 +36,11 @@ struct WatchScreen: View {
         let width = between(room - 24, size.width)
         let height = between(small, size.height)
         let video = videoSize
+        let glows = Ambient.shared.isWanted(on: palette)
         ZStack(alignment: .topLeading) {
             Ground().opacity(openness)
+            Glow(video: CGRect(x: insets.leading, y: insets.top, width: videoWidth, height: videoWidth * 9 / 16), isSeen: model.isOpen && !isWide)
+                .opacity(isWide ? 0 : openness * openness)
             if !isGlass { palette[.surfaceHigh].opacity(1 - openness) }
 
             // Gone when small: even invisible, it would take the touches of what is below.
@@ -96,15 +99,16 @@ struct WatchScreen: View {
             .gesture(pull)
             .offset(x: isWide ? 0 : between(0, insets.leading), y: isWide ? 0 : between(0, insets.top))
 
-            // Behind the clock the page stays black, like the video.
-            Color.black.frame(width: size.width, height: insets.top).opacity(isWide ? 0 : openness)
+            // Behind the clock the page stays black, like the video. A black page is that already,
+            // and there the light of ambient mode may shine.
+            Color.black.frame(width: size.width, height: insets.top).opacity(isWide || glows ? 0 : openness)
             HStack(spacing: 0) {
                 Color.black.frame(width: insets.leading)
                 Spacer(minLength: 0)
                 Color.black.frame(width: insets.trailing)
             }
             .frame(width: size.width, height: size.height)
-            .opacity(isWide ? 0 : openness)
+            .opacity(isWide || glows ? 0 : openness)
             .allowsHitTesting(false)
         }
         .frame(width: width, height: height, alignment: .topLeading)
@@ -133,13 +137,14 @@ struct WatchScreen: View {
         }
         .onChange(of: model.isOpen, initial: true) {
             Smooth.shared.keep()
-            Turning.askAgain()
+            Turning.startOver()
             Turning.follow(model.isOpen)
         }
         // Folding and unfolding changes it while a video plays.
         .onChange(of: size, initial: true) { old, _ in
             guard isLarge != Turning.isLarge else { return }
             Turning.isLarge = isLarge
+            Turning.startOver()
             // Full screen stays full screen.
             model.fillsScreen = isLarge && UIDevice.current.userInterfaceIdiom == .phone && model.isOpen && old.width > old.height && min(old.width, old.height) < 560
             Turning.follow(model.isOpen)
@@ -152,7 +157,7 @@ struct WatchScreen: View {
             }
         }
         .onDisappear {
-            Turning.askAgain()
+            Turning.startOver()
             Turning.follow(false)
         }
         // Here and not on the controls: those go away while the player is small.
@@ -217,12 +222,46 @@ enum Turning {
     /// How the phone was held last.
     private static var held: UIInterfaceOrientationMask?
 
-    /// Turns along with the phone while a video is open. iOS does that too, but not with
-    /// the rotation lock on.
+    /// What the full screen button asked for last. It counts until the phone is held like that,
+    /// too. With the rotation lock on iOS never says so, and then only the button changes it.
+    private static var asked: UIInterfaceOrientationMask?
+    private static var listening: NSObjectProtocol?
+
+    /// The ways the app may stand on a phone. Whether it follows the phone from one to the
+    /// other is up to iOS, which knows the rotation lock.
+    static var allowed: UIInterfaceOrientationMask {
+        guard PlayerModel.shared.isOpen else { return .portrait }
+        return asked ?? (Watching.shared.turnsAlong ? [.portrait, .landscape] : .portrait)
+    }
+
+    /// Another player, or another screen: what was asked for doesn't count anymore.
+    static func startOver() {
+        asked = nil
+        askAgain()
+        guard listening == nil else { return }
+        UIDevice.current.beginGeneratingDeviceOrientationNotifications()
+        listening = NotificationCenter.default.addObserver(forName: UIDevice.orientationDidChangeNotification, object: nil, queue: .main) { _ in
+            MainActor.assumeIsolated {
+                guard asked != nil else { return }
+                loosen()
+                if asked == nil { askAgain() }
+            }
+        }
+    }
+
+    /// The phone is held the way that was asked for, so from now on it may turn the app again.
+    private static func loosen() {
+        guard Watching.shared.turnsAlong, let wish = asked else { return }
+        let held = UIDevice.current.orientation
+        if wish == .portrait ? held == .portrait : held.isLandscape { asked = nil }
+    }
+
+    /// Turns along with the phone while a video is open, also with the rotation lock on. Only for
+    /// those who want that. Without the lock iOS does it by itself.
     static func follow(_ on: Bool) {
         motion.stopDeviceMotionUpdates()
         held = nil
-        guard on, !isLarge, Watching.shared.turnsAlong, UIDevice.current.userInterfaceIdiom == .phone, motion.isDeviceMotionAvailable else { return }
+        guard on, !isLarge, Watching.shared.turnsAlong, Watching.shared.turnsPastLock, UIDevice.current.userInterfaceIdiom == .phone, motion.isDeviceMotionAvailable else { return }
         motion.deviceMotionUpdateInterval = 0.2
         motion.startDeviceMotionUpdates(to: .main) { data, _ in
             guard let gravity = data?.gravity else { return }
@@ -250,7 +289,9 @@ enum Turning {
         withAnimation(Motion.spatial) { PlayerModel.shared.fillsScreen = isOn }
     }
 
-    static func to(_ way: UIInterfaceOrientationMask) {
+    private static func to(_ way: UIInterfaceOrientationMask) {
+        asked = way == .portrait ? .portrait : .landscape
+        loosen()
         askAgain()
         scene?.requestGeometryUpdate(.iOS(interfaceOrientations: way))
     }

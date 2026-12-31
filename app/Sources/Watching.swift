@@ -17,13 +17,24 @@ final class Watching {
             if !goesOn { Places.shared.forget() }
         }
     }
-    /// Full screen follows how the phone is held.
+    /// Full screen follows how the phone is held, unless its rotation lock is on.
     var turnsAlong: Bool {
         didSet {
             save(turnsAlong, "turnsAlong")
+            Turning.askAgain()
             Turning.follow(PlayerModel.shared.item != nil && PlayerModel.shared.isOpen)
         }
     }
+    /// The same with the lock on. Off until chosen: people lock it to keep it from turning.
+    var turnsPastLock: Bool {
+        didSet {
+            save(turnsPastLock, "turnsPastLock")
+            Turning.follow(PlayerModel.shared.item != nil && PlayerModel.shared.isOpen)
+        }
+    }
+    /// Light from the video on a black page. Off until chosen: many take black to save power, and
+    /// light on it needs some.
+    var isAmbient: Bool { didSet { save(isAmbient, "ambient") } }
     /// "original", "phone" or a language, see `Voice.wish`.
     var voice: String {
         didSet {
@@ -52,22 +63,60 @@ final class Watching {
         didSet {
             save(fitsScreen, "fitsScreen")
             PlayerModel.shared.fitToScreen()
+            ShortsModel.shared.fitToLimit()
         }
     }
     /// The tallest picture on Wi-Fi and on mobile data, 0 for automatic.
     var wifiHeight: Int { didSet { save(wifiHeight, "wifiHeight") } }
     var mobileHeight: Int { didSet { save(mobileHeight, "mobileHeight") } }
 
-    fileprivate(set) var isMobile = false { didSet { if isMobile != oldValue { PlayerModel.shared.fitToScreen() } } }
+    /// The tallest picture of a Short, 0 for automatic. The button in Shorts changes it, too.
+    var shortsHeight: Int {
+        didSet {
+            save(shortsHeight, "shortsHeight")
+            ShortsModel.shared.fitToLimit()
+        }
+    }
+
+    /// The core decides how sharp a video gets, and not Apple's player. From the next video on.
+    var leadsQuality: Bool { didSet { Quality.isOurs = leadsQuality } }
+
+    fileprivate(set) var isMobile = false {
+        didSet {
+            guard isMobile != oldValue else { return }
+            Quality.isMobile = isMobile
+            PlayerModel.shared.fitToScreen()
+            ShortsModel.shared.fitToLimit()
+        }
+    }
     @ObservationIgnored private let network = NWPathMonitor()
 
     private init() {
         let saved = UserDefaults.standard
-        saved.register(defaults: ["showsDislikes": true, "autoplays": true, "goesOn": true, "turnsAlong": true, "usualSpeed": 1.0, "holdSpeed": 2.0, "slides": true, "likesByTap": true, "likesShortsByTap": true, "saves": true, "sharesOnVideo": true, "showsChapters": true, "fitsScreen": true])
+        // One in each line, so that two changes at once do not meet.
+        saved.register(defaults: [
+            "showsDislikes": true,
+            "autoplays": true,
+            "goesOn": true,
+            "turnsAlong": true,
+            "turnsPastLock": false,
+            "ambient": false,
+            "usualSpeed": 1.0,
+            "holdSpeed": 2.0,
+            "slides": true,
+            "likesByTap": true,
+            "likesShortsByTap": true,
+            "saves": true,
+            "sharesOnVideo": true,
+            "showsChapters": true,
+            "fitsScreen": true,
+        ])
         showsDislikes = saved.bool(forKey: "showsDislikes")
         autoplays = saved.bool(forKey: "autoplays")
         goesOn = saved.bool(forKey: "goesOn")
         turnsAlong = saved.bool(forKey: "turnsAlong")
+        turnsPastLock = saved.bool(forKey: "turnsPastLock")
+        isAmbient = saved.bool(forKey: "ambient")
         voice = saved.string(forKey: "voice") ?? "original"
         usualSpeed = saved.double(forKey: "usualSpeed")
         holdSpeed = saved.double(forKey: "holdSpeed")
@@ -80,6 +129,8 @@ final class Watching {
         fitsScreen = saved.bool(forKey: "fitsScreen")
         wifiHeight = saved.integer(forKey: "wifiHeight")
         mobileHeight = saved.integer(forKey: "mobileHeight")
+        shortsHeight = saved.integer(forKey: "shortsHeight")
+        leadsQuality = Quality.isOurs
         network.pathUpdateHandler = { path in
             let isMobile = path.isExpensive
             Task { @MainActor in Watching.shared.isMobile = isMobile }
@@ -124,7 +175,11 @@ struct WatchingPage: View {
             Rows(title: "Playing") {
                 toggle("Autoplay", "The next video starts by itself.", $watching.autoplays)
                 toggle("Go on where you stopped", "Also after watching in YouTube's own app, with your account. Turning it off forgets all places on this iPhone.", $watching.goesOn)
-                toggle("Full screen when you turn the phone", "Also with the iPhone's rotation lock on.", $watching.turnsAlong)
+                toggle("Full screen when you turn the phone", "As long as the iPhone's rotation lock is off. The full screen button always works.", $watching.turnsAlong.animation(Motion.spatial))
+                if watching.turnsAlong {
+                    toggle("Even with the rotation lock on", "Feels how you hold the phone while a video is open.", $watching.turnsPastLock)
+                }
+                toggle("Ambient mode", "On a black background, light in the colors of the video glows around it. Uses a little more battery, and stops while the phone saves power.", $watching.isAmbient)
                 toggle("Swipe for brightness and volume", "In full screen, at the left and the right side. Turned off, a swipe down makes the video small.", $watching.slides)
                 toggle("Double tap to like", "In the middle of a video. Needs your account.", $watching.likesByTap)
                 toggle("Chapters on the video", "The name beside the time. Tap it to see all chapters and jump to one.", $watching.showsChapters)
@@ -143,9 +198,10 @@ struct WatchingPage: View {
             Rows(title: "Speed and quality") {
                 choice("Speed", $watching.usualSpeed, Speeds.all.map(Double.init)) { Speeds.name(Float($0)) }
                 choice("Speed while you hold the video", $watching.holdSpeed, [1.25, 1.5, 1.75, 2, 2.5, 3, 4, 5]) { Speeds.name(Float($0)) }
-                choice("Quality on Wi-Fi", $watching.wifiHeight, [0, 2160, 1440, 1080, 720, 480, 360], height)
-                choice("Quality on mobile data", $watching.mobileHeight, [0, 1080, 720, 480, 360, 240, 144], height)
+                choice("Quality on Wi-Fi", $watching.wifiHeight, [0, 2160, 1440, 1080, 720, 480, 360], Self.height)
+                choice("Quality on mobile data", $watching.mobileHeight, [0, 1080, 720, 480, 360, 240, 144], Self.height)
                 toggle("Save internet", "With automatic quality: as sharp as the screen can show and not more, and less with the screen off. A quality you choose yourself is always loaded.", $watching.fitsScreen)
+                toggle("Quick quality", "Automatic quality starts as sharp as your internet allowed last time, and gets sharper at once when the internet gets faster. Turned off, the player chooses alone. Counts from the next video on.", $watching.leadsQuality)
                 toggle("Remember for each channel", "A channel keeps the speed and captions you choose while watching it.", features.toggle(.habits))
                 if features.isOn(.habits), !features.habits.isEmpty {
                     Button { Router.shared.show(.habits) } label: {
@@ -182,7 +238,7 @@ struct WatchingPage: View {
         }
     }
 
-    private func height(_ height: Int) -> String { height == 0 ? said("Automatic") : said("Up to %lldp").replacingOccurrences(of: "%lld", with: String(height)) }
+    static func height(_ height: Int) -> String { height == 0 ? said("Automatic") : said("Up to %lldp").replacingOccurrences(of: "%lld", with: String(height)) }
 
     private func toggle(_ name: String, _ words: String, _ isOn: Binding<Bool>) -> some View {
         Toggle(isOn: isOn) { Explained(name: name, words: words) }.toggleStyle(MaterialSwitch()).row(palette)

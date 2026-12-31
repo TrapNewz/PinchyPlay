@@ -111,19 +111,24 @@ struct Feed: Codable, Hashable, Sendable {
         return feed
     }
 
-    /// Adds the next part and leaves out what is already there. Two cards with
-    /// the same id would confuse the list.
-    /// Nothing but the playlists in it.
-    var playlists: Feed {
+    private func only(_ isWanted: (Item) -> Bool) -> Feed {
         var feed = self
         feed.blocks = blocks.compactMap { block in
             var block = block
-            block.items.removeAll { $0.kind != .playlist }
+            block.items.removeAll { !isWanted($0) }
             return block.items.isEmpty ? nil : block
         }
         return feed
     }
 
+    /// Nothing but the playlists in it.
+    var playlists: Feed { only { $0.kind == .playlist } }
+
+    /// Nothing but the videos that nobody has watched here.
+    func videos(without watched: [String]) -> Feed { only { $0.kind == .video && !watched.contains($0.id) } }
+
+    /// Adds the next part and leaves out what is already there. Two cards with
+    /// the same id would confuse the list.
     mutating func add(_ next: Feed) {
         var seen = Set(blocks.flatMap(\.items).map(\.id))
         for var block in next.blocks {

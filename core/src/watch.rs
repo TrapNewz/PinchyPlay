@@ -1,7 +1,7 @@
 //! The page below the player.
 
 use crate::{
-    feed::{Channel, Feed, continuation, feed, is_id, picture},
+    feed::{Channel, Feed, continuation, feed, is_id, logo},
     json::Json,
     words::{Chapter, chapters},
 };
@@ -57,7 +57,7 @@ pub fn watch(reply: &Json) -> Watch {
                     .text_at("navigationEndpoint/browseEndpoint/browseId")
                     .filter(|id| is_id(id))
                     .map(str::to_owned),
-                avatar: picture(o.list_at("thumbnail/thumbnails")),
+                avatar: logo(o.list_at("thumbnail/thumbnails")),
                 verified: !o.list_at("badges").is_empty(),
             })
         }),

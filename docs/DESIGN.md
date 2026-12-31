@@ -34,15 +34,21 @@ The core never touches the network or the disk. It turns questions into requests
 | `core/src/request.rs` | What to ask, as which of YouTube's apps, and where the account is named |
 | `core/src/json.rs` | Reads replies and steps over what nobody needs |
 | `core/src/feed.rs`, `watch.rs` | Lists and the page below a video |
+| `core/src/fresh.rs`, `pictures.rs` | What is new on the home page comes first, and which size of a picture to load |
 | `core/src/player.rs`, `hls.rs` | Picks streams, writes playlists for Apple's player |
+| `core/src/quality.rs` | How sharp a video may be right now, from the speed of the internet and what is loaded |
 | `core/src/account.rs` | Signing in with a code, history |
 | `core/src/theme.rs` | Colors, the same as in the [Firefox extension](https://github.com/TrapNewz/PinchyPlay-Firefox) |
+| `core/src/glow.rs` | Ambient mode: the light around a video on a black page |
+| `core/src/report.rs` | "Report a bug" and "Request a feature": the address of GitHub's page with it filled in. The forms are in `.github/ISSUE_TEMPLATE` |
 | `core/src/lib.rs` | The functions Swift calls. Bytes in, bytes out |
 | `app/Sources/YouTube.swift` | Sends requests, remembers replies, starts loading early |
 | `app/Sources/Player.swift` | Plays, also in the background |
+| `app/Sources/Quality.swift` | Tells the core what it sees and sets its answer as a limit, for videos and Shorts. Its automatic choice is off at first: Apple's player beat an earlier rule, and this one is not measured yet. A quality chosen by hand always goes through here |
 | `app/Sources/WatchScreen.swift` | The large player, the small one and everything between |
+| `app/Sources/Ambient.swift` | Takes a tiny picture of the video every two seconds for that light, while someone sees it |
 | `app/Sources/Parts.swift`, `Theme.swift` | Material parts and springs |
-| `Core`, `Account`, `YouTube`, `Stores`, `Places`, `Opened`, `Pictures`, `Theme` in `app/Sources`, and `app/Resources` | Also used by [PinchyPlay TV](https://github.com/TrapNewz/PinchyPlay-TV), which has this repository as a folder |
+| `Core`, `Account`, `YouTube`, `Stores`, `Places`, `Opened`, `Pictures`, `Quality`, `Theme` in `app/Sources`, and `app/Resources` | Also used by [PinchyPlay TV](https://github.com/TrapNewz/PinchyPlay-TV), which has this repository as a folder |
 
 ## Why it is fast
 
@@ -50,6 +56,7 @@ The core never touches the network or the disk. It turns questions into requests
 - Loading starts when a finger touches a card, not when it lifts. The video and its page are asked for at the same time.
 - The last home page is shown at once when the app starts, and the new one follows.
 - Phones that can decode AV1 get it: the same picture with less data.
+- Lists name small pictures. The sharp one is loaded as WebP, half of what JPEG needs, and only where a card is large enough.
 - Pictures are made small and decoded away from the main thread.
 - Nothing is loaded for ads, reports or tracking.
 - One other service is asked, and it can be turned off: Return YouTube Dislike gets the video id.
@@ -63,6 +70,8 @@ There is no ad blocker, because nothing has to be blocked. The core picks videos
 ## Privacy
 
 - Requests about the account carry its key. Searching, video pages and streams never do; a test checks that.
+- Lists of an account have no pictures of channels. Each one is asked for alone, a few hundred bytes and without the account.
+- What was on the home page is remembered on the device only, so that the next list starts with something new.
 - No cookies, and a new visitor code each time the app starts.
 - Once a day GitHub is asked for the newest version, without anything about the person. There is a switch.
 - Two reports can be sent per video, "started" and "got this far", so that history and recommendations work. Only with an account, and there is a switch.

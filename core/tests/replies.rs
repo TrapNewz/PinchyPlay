@@ -3,7 +3,7 @@
 
 use rusttube_core::{
     feed::{Feed, Kind, Layout, feed, flat, mix},
-    hls,
+    hls::{self, Wish},
     json::read,
     player::{Player, player},
     watch::watch,
@@ -202,6 +202,8 @@ fn mixed_lists_take_turns_without_what_was_watched() {
     let mixed = mix(&[one, two], &["wwwwwwwwwww".to_owned()]);
     assert_eq!(ids(&mixed), ["aaaaaaaaaaa", "ccccccccccc", "bbbbbbbbbbb"]);
     assert!(mix(&[], &[]).blocks.is_empty());
+    let longer = Feed::of(mixed.blocks[0].items.clone(), Some("next".into()));
+    assert_eq!(mix(&[mixed, longer], &[]).more.as_deref(), Some("next"));
 }
 
 #[test]
@@ -362,9 +364,9 @@ fn a_broken_table_of_contents_gives_no_playlist() {
 }
 
 #[test]
-fn the_first_playlist_starts_with_a_small_picture_and_keeps_to_the_limit() {
+fn the_first_playlist_starts_with_a_small_picture_and_has_all_of_them() {
     let player = play(&streams(), false);
-    let all = hls::master(&player, None).unwrap();
+    let all = hls::master(&player, &Wish::default()).unwrap();
     let place = |itag: u64| all.find(&format!("rusttube://stream/{itag}.m3u8"));
     // There is no 480p here, so the smallest comes first
     assert!(place(136) < place(137) && place(141).is_some());
@@ -374,14 +376,42 @@ fn the_first_playlist_starts_with_a_small_picture_and_keeps_to_the_limit() {
     let mut smaller = stream.clone();
     (smaller.itag, smaller.height) = (134, 360);
     more.video.extend([stream, smaller]);
-    let all = hls::master(&more, None).unwrap();
+    let all = hls::master(&more, &Wish::default()).unwrap();
     let place = |itag: u64| all.find(&format!("rusttube://stream/{itag}.m3u8"));
     assert!([136, 137, 134].iter().all(|i| place(135) < place(*i)));
-    let small = hls::master(&player, Some(720)).unwrap();
-    assert!(small.contains("136.m3u8") && !small.contains("137.m3u8"));
+    let only = |size: u64| {
+        let only = Some(size);
+        hls::master(
+            &player,
+            &Wish {
+                only,
+                ..Wish::default()
+            },
+        )
+        .unwrap()
+    };
+    assert!(only(720).contains("136.m3u8") && !only(720).contains("137.m3u8"));
+    assert!(only(1080).contains("137.m3u8") && !only(1080).contains("136.m3u8"));
     // Better a picture that is too large than none
-    let tiny = hls::master(&player, Some(100)).unwrap();
-    assert!(tiny.contains("136.m3u8"));
+    assert!(only(100).contains("136.m3u8"));
+}
+
+#[test]
+fn the_app_can_say_which_quality_comes_first() {
+    let player = play(&streams(), false);
+    let first = |size: u64| {
+        let first = Some(size);
+        let all = hls::master(
+            &player,
+            &Wish {
+                first,
+                ..Wish::default()
+            },
+        )
+        .unwrap();
+        all.find("137.m3u8") < all.find("136.m3u8")
+    };
+    assert!(first(1080) && !first(720));
 }
 
 #[test]
@@ -396,7 +426,15 @@ fn a_tall_video_is_measured_by_its_width() {
             .iter()
             .any(|s| s.height == 1920 && s.size() == 1080)
     );
-    let small = hls::master(&player, Some(1080)).unwrap();
+    let only = Some(1080);
+    let small = hls::master(
+        &player,
+        &Wish {
+            only,
+            ..Wish::default()
+        },
+    )
+    .unwrap();
     assert!(small.contains("RESOLUTION=1080x1920"));
 }
 
@@ -407,6 +445,57 @@ fn a_subscribed_channel_has_its_picture() {
     assert_eq!(channel.name, "Mine");
     assert_eq!(channel.id.as_deref(), Some("UCsomeone"));
     assert_eq!(channel.avatar.as_deref(), Some("https://i.ytimg.com/t.jpg"));
+}
+
+/// The newer pages for televisions have everything in one line, no picture of the channel
+/// and a small one of the video.
+#[test]
+fn a_tile_with_everything_in_one_line() {
+    let word = |text: &str| json!({ "lineItemRenderer": { "text": { "simpleText": text } } });
+    let mut tile = tile("aaaaaaaaaaa", "VIDEO");
+    tile["tileRenderer"]["metadata"]["tileMetadataRenderer"]["lines"] = json!([
+        { "lineRenderer": { "items": [
+            { "lineItemRenderer": { "text": { "runs": [{
+                "text": "Cy ", "navigationEndpoint": { "browseEndpoint": { "browseId": "UCcy" } },
+            }] } } },
+            word("   "),
+            { "lineItemRenderer": { "icon": { "iconType": "PLAY_ARROW_OUTLINED" } } },
+            word("38K"),
+            word("   "),
+            word("21h ago"),
+        ] } },
+        { "lineRenderer": { "items": [
+            { "lineItemRenderer": { "badge": { "metadataBadgeRenderer": { "label": "New" } } } },
+        ] } },
+    ]);
+    let feed = list(&tile);
+    let item = &feed.blocks[0].items[0];
+    let channel = item.channel.as_ref().unwrap();
+    assert_eq!(channel.name, "Cy");
+    assert_eq!(channel.id.as_deref(), Some("UCcy"));
+    assert_eq!(item.views.as_deref(), Some("38K views"));
+    assert_eq!(item.age.as_deref(), Some("21h ago"));
+}
+
+/// What YouTube answers when only the picture of a channel is asked for.
+#[test]
+fn a_logo_is_found_in_both_answers() {
+    let picture = |size: u32| json!({ "url": format!("https://yt3.ggpht.com/ab_c=s{size}-c-k-no-rj"), "width": size });
+    let channel = json!({ "metadata": { "channelMetadataRenderer": { "avatar": { "thumbnails": [picture(900)] } } } });
+    let owner = json!({ "videoOwnerRenderer": { "thumbnail": { "thumbnails": [picture(48), picture(88)] } } });
+    let video = json!({ "contents": { "twoColumnWatchNextResults": { "results": { "results": {
+        "contents": [{}, {}, { "videoSecondaryInfoRenderer": { "owner": owner } }, {}],
+    } } } } });
+    for reply in [channel, video] {
+        let reply = reply.to_string();
+        // SAFETY: the text lives longer than the call.
+        let answer = unsafe { rusttube_core::rt_logo(reply.as_ptr(), reply.len()) };
+        assert!(!answer.data.is_null());
+        // SAFETY: the core made it, and gets it back.
+        let text = unsafe { std::slice::from_raw_parts(answer.data, answer.len) }.to_vec();
+        unsafe { rusttube_core::rt_free(answer) };
+        assert_eq!(text, b"https://yt3.ggpht.com/ab_c=s176-c-k-no-rj");
+    }
 }
 
 #[test]

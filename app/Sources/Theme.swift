@@ -55,6 +55,8 @@ struct ColorChoice: Identifiable {
     var name: String
     var light: Palette
     var dark: Palette
+    /// Without a light side, whatever the phone says.
+    var isAlwaysBlack: Bool
 }
 
 @MainActor @Observable
@@ -83,6 +85,17 @@ final class ThemeStore {
     /// How frosted the glass is: 0 is clear, 1 hides nearly everything behind it.
     var frost: Double { didSet { UserDefaults.standard.set(frost, forKey: "frost") } }
     var movement: Movement { didSet { save(movement.rawValue, "movement") } }
+
+    var isAlwaysBlack: Bool { choices.first { $0.id == color }?.isAlwaysBlack ?? false }
+
+    /// Whether the app is dark, on a phone that looks like this.
+    func isDark(on phone: ColorScheme) -> Bool { isAlwaysBlack || (mode == .system ? phone == .dark : mode == .dark) }
+
+    /// Whether the page behind everything is really black. `scheme` is the one of the app.
+    func isBlack(in scheme: ColorScheme) -> Bool { isAlwaysBlack || scheme == .dark && isBlack }
+
+    /// What iOS makes its own things in, nil for what the phone says.
+    var wished: ColorScheme? { isAlwaysBlack || mode == .dark ? .dark : mode == .light ? .light : nil }
 
     /// What the core answers.
     struct Painted {
@@ -133,6 +146,7 @@ final class ThemeStore {
                 var name: String
                 var light: [String: String]
                 var dark: [String: String]
+                var always_black: Bool
             }
             var light: [String: String]
             var dark: [String: String]
@@ -146,7 +160,7 @@ final class ThemeStore {
             light: Palette(answer.light),
             dark: Palette(answer.dark),
             choices: answer.choices.map {
-                ColorChoice(id: $0.id, name: $0.name, light: Palette($0.light), dark: Palette($0.dark))
+                ColorChoice(id: $0.id, name: $0.name, light: Palette($0.light), dark: Palette($0.dark), isAlwaysBlack: $0.always_black)
             }
         )
     }

@@ -107,16 +107,39 @@ final class HomeStore {
     /// When YouTube was asked last.
     @ObservationIgnored private(set) var asked = Date.distantPast
 
+    /// What was on the screen, the last one last. YouTube often sends the same videos again,
+    /// and then the ones that nobody has seen yet come first.
+    @ObservationIgnored private var seen: [String] = []
+
     private nonisolated static let file = URL.cachesDirectory.appending(path: "home.json")
+    private nonisolated static let seenFile = URL.cachesDirectory.appending(path: "seen.json")
 
     private init() {
         // The last list is there at once, the new one follows.
         if let data = try? Data(contentsOf: Self.file), let feed = try? JSONDecoder().decode(Feed.self, from: data) {
             list.feed = feed
         }
+        if let data = try? Data(contentsOf: Self.seenFile) { seen = (try? JSONDecoder().decode([String].self, from: data)) ?? [] }
     }
 
-    nonisolated static func forgetSaved() { try? FileManager.default.removeItem(at: file) }
+    static func forgetSaved() {
+        shared.seen = []
+        for file in [file, seenFile] { try? FileManager.default.removeItem(at: file) }
+        Logos.shared.forget()
+    }
+
+    /// Called when a card comes onto the screen.
+    func saw(_ item: Item) {
+        guard topic == nil, seen.last != item.id else { return }
+        seen.removeAll { $0 == item.id }
+        seen.append(item.id)
+        if seen.count > 200 { seen.removeFirst() }
+    }
+
+    /// A second tap looks for something new.
+    func choose(_ topic: String?) {
+        if topic == self.topic { load(keeps: true) } else { open(topic) }
+    }
 
     var hasOwn: Bool { Account.shared.isSignedIn || !Watched.all.isEmpty }
 
@@ -139,15 +162,37 @@ final class HomeStore {
         let topic = topic
         list.load(keeps: keeps) {
             if let topic { return try await YouTube.shared.search(said(topic)) }
-            let feed = Account.shared.isSignedIn
-                ? try await YouTube.shared.mine("home", key: Account.shared.key())
-                : try await YouTube.shared.basedOn(Watched.all)
-            Task.detached(priority: .utility) { try? JSONEncoder().encode(feed).write(to: Self.file, options: .completeFileProtection) }
+            let key = Account.shared.isSignedIn ? try await Account.shared.key() : nil
+            let first = if let key { try await YouTube.shared.mine("home", key: key) } else { try await YouTube.shared.basedOn(Watched.all) }
+            let feed = try await self.fresh(first, key: key)
+            Task.detached(priority: .utility) { [seen = self.seen] in
+                try? JSONEncoder().encode(feed).write(to: Self.file, options: .completeFileProtection)
+                try? JSONEncoder().encode(seen).write(to: Self.seenFile, options: .completeFileProtection)
+            }
             return feed
         }
     }
 
-    func more() { list.more(kind: topic == nil ? "minemore" : "searchmore", account: topic == nil) }
+    /// New videos on top. When there are hardly any, the next parts of the list help out.
+    private func fresh(_ first: Feed, key: String?) async throws -> Feed {
+        var feed = first
+        for part in 0..<3 {
+            guard let sorted = await YouTube.shared.sorted(feed, seen: seen) else { break }
+            feed = sorted.feed
+            guard part < 2, sorted.new < 6, let token = feed.more,
+                  let next = try? await YouTube.shared.more(token, kind: key == nil ? "watchmore" : "minemore", key: key)
+            else { break }
+            feed.add(key == nil ? next.videos(without: Watched.all) : next)
+        }
+        try Task.checkCancellation()
+        return feed
+    }
+
+    func more() {
+        guard topic == nil else { return list.more(kind: "searchmore") }
+        if Account.shared.isSignedIn { return list.more(kind: "minemore", account: true) }
+        list.more(kind: "watchmore") { $0.videos(without: Watched.all) }
+    }
 }
 
 // MARK: The account's channels and playlists
@@ -238,6 +283,75 @@ final class Subscribed {
             if let id = channel.id, let theirs = one.id { return id == theirs }
             return one.name == channel.name
         }?.avatar
+    }
+}
+
+/// Pictures of channels that a list left out. YouTube's pages for televisions, so all those of
+/// an account, never have them. Asked for without the account, for the cards on the screen.
+@MainActor @Observable
+final class Logos {
+    static let shared = Logos()
+
+    private struct Logo: Codable {
+        var address: String
+        var since = Date()
+    }
+
+    /// By the channel's id, or by its name where a list has nothing else.
+    private var found: [String: Logo] = [:]
+    @ObservationIgnored private var asking: Set<String> = []
+    /// YouTube has none for these.
+    @ObservationIgnored private var missing: Set<String> = []
+    /// Grows when all of them are forgotten, so that late answers are dropped.
+    @ObservationIgnored private var round = 0
+
+    private nonisolated static let file = URL.cachesDirectory.appending(path: "logos.json")
+
+    private init() {
+        guard let data = try? Data(contentsOf: Self.file), let saved = try? JSONDecoder().decode([String: Logo].self, from: data) else { return }
+        // Now and then a channel gets another one.
+        found = saved.filter { -$0.value.since.timeIntervalSinceNow < 30 * 86400 }
+    }
+
+    private static func key(_ channel: Channel) -> String { channel.id ?? channel.name }
+
+    func picture(of channel: Channel?) -> String? { channel.flatMap { found[Self.key($0)]?.address } }
+
+    func look(for channel: Channel, video: String?) async {
+        let key = Self.key(channel)
+        guard channel.id != nil || video != nil else { return }
+        // Not for a card that only flies past, and again when the internet was gone.
+        for wait in [0.25, 4, 15] {
+            try? await Task.sleep(for: .seconds(wait))
+            while !Task.isCancelled, asking.count >= 4 { try? await Task.sleep(for: .milliseconds(100)) }
+            guard !Task.isCancelled, found[key] == nil, !missing.contains(key) else { return }
+            // Another card asks for the same channel.
+            guard asking.insert(key).inserted else { continue }
+            // Goes on without the card: the next one may be of the same channel.
+            await Task { await ask(key, channel.id, video) }.value
+        }
+    }
+
+    private func ask(_ key: String, _ channel: String?, _ video: String?) async {
+        defer { asking.remove(key) }
+        let address: String?
+        let mine = round
+        do { address = try await YouTube.shared.logo(of: channel, video: video) } catch { return }
+        guard mine == round else { return }
+        guard let address else {
+            missing.insert(key)
+            return
+        }
+        if found.count >= 500, let oldest = found.min(by: { $0.value.since < $1.value.since }) { found[oldest.key] = nil }
+        withAnimation(Motion.effect) { found[key] = Logo(address: address) }
+        let all = found
+        Task.detached(priority: .utility) { try? JSONEncoder().encode(all).write(to: Self.file, options: .completeFileProtection) }
+    }
+
+    func forget() {
+        round += 1
+        (found, missing) = ([:], [])
+        try? FileManager.default.removeItem(at: Self.file)
     }
 }
 

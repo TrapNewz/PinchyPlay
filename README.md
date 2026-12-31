@@ -31,7 +31,7 @@ This is about the iPhone app. The Android app is a bit smaller: no Shorts tab, f
 - **SponsorBlock:** jumps over paid parts and more, off until you turn it on
 - **Finding things:** all chapters of a video in one list, search inside a video for a word, a mix that fits the time you have, folders for subscriptions
 - **Captions** in two languages at once
-- **Your look:** Material or Liquid Glass, eight colors, light, dark and black, three app icons for light and dark, and movement you can calm down
+- **Your look:** Material or Liquid Glass, eight colors or none at all, light, dark and black, three app icons for light and dark, and movement you can calm down
 - **Less tracking:** no usage reports, no ads and no ad tracking, no cookies. [What YouTube still sees](docs/DESIGN.md#privacy)
 - English, French and Chinese
 

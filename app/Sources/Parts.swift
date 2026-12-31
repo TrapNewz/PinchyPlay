@@ -154,7 +154,8 @@ struct MaterialSwitch: ToggleStyle {
     @Environment(\.isGlass) private var isGlass
 
     func makeBody(configuration: Configuration) -> some View {
-        if isGlass {
+        // Its knob is white and couldn't be seen on a white switch.
+        if isGlass, !ThemeStore.shared.isAlwaysBlack {
             // The iPhone's own one is made of glass already. The whole row counts, as with the other.
             HStack(spacing: 16) {
                 Button { configuration.isOn.toggle() } label: {

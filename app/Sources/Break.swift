@@ -192,7 +192,7 @@ private struct HoldToEnd: View {
             .padding(.horizontal, 22)
             .frame(height: 44)
             .background(alignment: .leading) {
-                GeometryReader { area in palette[.primaryContainer].frame(width: isHeld ? area.size.width : 0) }
+                GeometryReader { area in palette[.secondaryContainer].frame(width: isHeld ? area.size.width : 0) }
             }
             .background(palette[.surfaceHigh])
             .clipShape(Capsule())

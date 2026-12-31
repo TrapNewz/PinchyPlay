@@ -14,8 +14,8 @@ android {
         applicationId = "com.trapnewz.rusttube"
         minSdk = 26
         targetSdk = 36
-        versionCode = 5
-        versionName = "0.3.9"
+        versionCode = 6
+        versionName = "0.4.0"
         // For trying out how a video goes on, see Trial.kt.
         buildConfigField("int", "TRY_BREAKS", (findProperty("tryBreaks") ?: "0").toString())
     }

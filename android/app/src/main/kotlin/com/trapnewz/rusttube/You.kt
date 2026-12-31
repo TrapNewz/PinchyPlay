@@ -13,6 +13,7 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -27,6 +28,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -40,6 +42,7 @@ import androidx.compose.material.icons.automirrored.rounded.OpenInNew
 import androidx.compose.material.icons.automirrored.rounded.PlaylistPlay
 import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.Bolt
+import androidx.compose.material.icons.rounded.BugReport
 import androidx.compose.material.icons.rounded.Campaign
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.DarkMode
@@ -50,6 +53,7 @@ import androidx.compose.material.icons.rounded.Home
 import androidx.compose.material.icons.rounded.HourglassBottom
 import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.KeyboardArrowUp
+import androidx.compose.material.icons.rounded.Lightbulb
 import androidx.compose.material.icons.rounded.LocalCafe
 import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.MusicNote
@@ -82,6 +86,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.heading
@@ -93,14 +98,14 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.launch
 
-fun Context.browse(address: String) {
-    runCatching { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(address)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
-}
+/** Whether there was an app for it. */
+fun Context.browse(address: String): Boolean =
+    runCatching { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(address)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }.isSuccess
 
 @Composable
-private fun SettingsPage(title: String, page: Page, room: PaddingValues, hasBack: Boolean = true, content: @Composable ColumnScope.() -> Unit) {
+fun SettingsPage(title: String, page: Page, room: PaddingValues, hasBack: Boolean = true, content: @Composable ColumnScope.() -> Unit) {
     Column(
-        Modifier.verticalScroll(page.rows).padding(room).padding(bottom = 16.dp),
+        Modifier.imePadding().verticalScroll(page.rows).padding(room).padding(bottom = 16.dp),
         verticalArrangement = Arrangement.spacedBy(20.dp),
     ) {
         Column {
@@ -143,6 +148,8 @@ fun YouPage(page: Page, room: PaddingValues) = SettingsPage("You", page, room, h
         }
     }
     Rows("App") {
+        row("Report a bug", Icons.Rounded.BugReport, Place.Report(isBug = true), "Something doesn't work")
+        row("Request a feature", Icons.Rounded.Lightbulb, Place.Report(isBug = false), "Something you wish for")
         row("About PinchyPlay", Icons.Rounded.Info, Place.About, "Code and thanks")
     }
     if (Account.isSignedIn) Pill(said("Sign out")) { Account.signOut() }
@@ -255,6 +262,7 @@ fun WatchingPage(page: Page, room: PaddingValues) = SettingsPage("Watching", pag
             Settings.goesOn = it
             if (!it) Places.clear()
         }
+        SwitchRow("Ambient mode", "On a black background, light in the colors of the video glows around it. Uses a little more battery, and stops while the phone saves power.", Settings.isAmbient) { Settings.isAmbient = it }
         SwitchRow("Swipe for brightness and volume", "In full screen, at the left and the right side. Turned off, a swipe down makes the video small.", Settings.slides) { Settings.slides = it }
         SwitchRow("Double tap to like", "In the middle of a video. Needs your account.", Settings.likesByTap) { Settings.likesByTap = it }
         SwitchRow("Chapters on the video", "The name beside the time. Tap it to see all chapters and jump to one.", Settings.showsChapters) { Settings.showsChapters = it }
@@ -275,6 +283,7 @@ fun WatchingPage(page: Page, room: PaddingValues) = SettingsPage("Watching", pag
             Settings.savesInternet = it
             Playing.fit()
         }
+        SwitchRow("Quick quality", "Automatic quality starts as sharp as your internet allowed last time, and gets sharper at once when the internet gets faster. Turned off, the player chooses alone. Counts from the next video on.", Settings.leadsQuality) { Settings.leadsQuality = it }
     }
     Rows("Language") {
         ChoiceRow("Sound", null, listOf("original", "phone") + Settings.languages, Settings.voice, title = {
@@ -313,7 +322,10 @@ private fun Unfolding(isOpen: Boolean, content: @Composable ColumnScope.() -> Un
 
 @Composable
 fun ShortsPage(page: Page, room: PaddingValues) = SettingsPage("Shorts", page, room) {
-    Rows(null) { SwitchRow("Hide Shorts", "Leaves them out of every list.", Settings.hidesShorts) { Settings.hidesShorts = it } }
+    Rows(null) {
+        SwitchRow("Hide Shorts", "Leaves them out of every list.", Settings.hidesShorts) { Settings.hidesShorts = it }
+        ChoiceRow("Quality", null, listOf(0, 2160, 1440, 1080, 720, 480, 360), Settings.shortsHeight, title = ::heightName) { Settings.shortsHeight = it }
+    }
     Rows("Break from Shorts") {
         SwitchRow("Remind me to take a break", "Asks after some Shorts if you want to go on. Turned off, you can watch as many as you like.", ShortsBreak.isOn) { ShortsBreak.isOn = it }
         Unfolding(ShortsBreak.isOn) {
@@ -362,16 +374,24 @@ fun LookPage(page: Page, room: PaddingValues) = SettingsPage("Customization", pa
                 val colors = if (isDark) choice.dark else choice.light
                 val isOn = Settings.color == choice.id
                 Column(Modifier.width(78.dp).soft { Settings.color = choice.id }, horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Box(
-                        Modifier.size(56.dp).clip(if (isOn) RoundedCornerShape(18.dp) else CircleShape).background(Colors.parse(colors["primary"])),
-                        contentAlignment = Alignment.Center,
-                    ) { if (isOn) Icon(Icons.Rounded.Check, null, tint = Colors.parse(colors["on-primary"])) }
+                    val (front, back) = Colors.parse(colors["on-primary"]) to Colors.parse(colors["primary"])
+                    val edge = if (isOn) RoundedCornerShape(18.dp) else CircleShape
+                    if (choice.isAlwaysBlack) {
+                        // Half white and half black. One of them is always as bright or as dark as what is behind.
+                        Box(
+                            Modifier.size(56.dp).clip(edge).background(Brush.horizontalGradient(0.5f to back, 0.5f to front))
+                                .border(1.dp, MaterialTheme.colorScheme.outline, edge),
+                            contentAlignment = Alignment.Center,
+                        ) { if (isOn) Icon(Icons.Rounded.Check, null, Modifier.clip(CircleShape).background(back).padding(3.dp), front) }
+                    } else {
+                        Box(Modifier.size(56.dp).clip(edge).background(back), contentAlignment = Alignment.Center) { if (isOn) Icon(Icons.Rounded.Check, null, tint = front) }
+                    }
                     Text(said(choice.name), textAlign = TextAlign.Center, style = MaterialTheme.typography.labelSmall)
                 }
             }
         }
     }
-    Rows("Light or dark") {
+    if (Colors.isAlwaysBlack(Settings.color)) Note("Always black, day and night. The other colors can be light, too.") else Rows("Light or dark") {
         ChoiceRow("Light or dark", null, listOf("system", "light", "dark"), Settings.mode, title = {
             when (it) {
                 "light" -> said("Light")

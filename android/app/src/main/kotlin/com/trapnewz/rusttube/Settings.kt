@@ -39,6 +39,8 @@ object Settings {
 
     fun open(context: Context) {
         store = context.getSharedPreferences("settings", Context.MODE_PRIVATE)
+        // Up to 0.3.9 one choice was for both, and nobody should load more than before.
+        if ("shortsHeight" !in store && "height" in store) store.edit { putInt("shortsHeight", store.getInt("height", 0)) }
     }
 
     // Watching
@@ -50,6 +52,13 @@ object Settings {
     var holdSpeed by Saved("holdSpeed", 2f)
     /** The tallest picture, 0 for automatic. */
     var height by Saved("height", 0)
+    /** The same for Shorts. */
+    var shortsHeight by Saved("shortsHeight", 0)
+    /** The core chooses the automatic quality, and not Android's player. From the next video on. */
+    var leadsQuality by Saved("leadsQuality", true)
+    /** Bits in a second, as they were the last time. */
+    var wifiSpeed by Saved("wifiSpeed", 0)
+    var mobileSpeed by Saved("mobileSpeed", 0)
     var voice by Saved("voice", "original")
     /** Goes on above other apps when someone leaves the app. */
     var opensPip by Saved("opensPip", true)
@@ -60,6 +69,8 @@ object Settings {
     var showsChapters by Saved("showsChapters", true)
     /** Watch later and the playlists of the account */
     var saves by Saved("saves", true)
+    /** Light from the video on a black page. Many take black to save power, and light on it needs some. */
+    var isAmbient by Saved("ambient", false)
     /** With automatic quality nothing is loaded that the screen can't show. */
     var savesInternet by Saved("savesInternet", true)
 
@@ -94,6 +105,12 @@ object Settings {
     // Privacy
     var keepsHistory by Saved("keepsHistory", true)
     var keepsWatched by Saved("keepsWatched", true)
+
+    // Reports that are being written
+    var bugTitle by Saved("bugTitle", "")
+    var bugWords by Saved("bugWords", "")
+    var ideaTitle by Saved("ideaTitle", "")
+    var ideaWords by Saved("ideaWords", "")
 
     // Updates
     var tellsUpdates by Saved("tellsUpdates", true)

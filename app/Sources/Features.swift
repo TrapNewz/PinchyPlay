@@ -290,6 +290,7 @@ struct ShortsPage: View {
                 toggle("Shorts tab", "Adds Shorts to the dock, to swipe through one after the other.", Binding { router.has(.shorts) } set: { router.set(.shorts, isThere: $0) })
                 toggle("Hide Shorts", "Leaves them out of every list.", $hidesShorts)
                 toggle("Double tap to like", "Anywhere on a Short. Needs your account.", $watching.likesShortsByTap)
+                ChoiceRow(name: "Quality", value: $watching.shortsHeight, all: [0, 2160, 1440, 1080, 720, 480, 360], words: WatchingPage.height)
             }
             Rows(title: "Break from Shorts") {
                 toggle("Remind me to take a break", "Asks after some Shorts if you want to go on. Turned off, you can swipe as long as you like.", $rest.isOn.animation(Motion.spatial))

@@ -10,13 +10,18 @@ final class Opened {
     let item: AVPlayerItem
     /// The player doesn't keep it, so this has to.
     private let playlists: Playlists
+    /// These are our own streams, and not a playlist YouTube made.
+    let isOurs: Bool
     private let output = AVPlayerItemVideoOutput(pixelBufferAttributes: nil)
 
-    init?(_ loaded: Loaded) {
+    /// `first` is the height it starts with, and `only` the one height it may have.
+    init?(_ loaded: Loaded, first: Int? = nil, only: Int? = nil) {
         let video = loaded.player
         let options = [AVURLAssetHTTPUserAgentKey: YouTube.agent]
         playlists = Playlists(loaded)
-        if !video.live, !video.video.isEmpty, video.audio != nil {
+        (playlists.first, playlists.only) = (first, only)
+        isOurs = !video.live && !video.video.isEmpty && video.audio != nil
+        if isOurs {
             let asset = AVURLAsset(url: URL(string: "rusttube://stream/master.m3u8")!, options: options)
             asset.resourceLoader.setDelegate(playlists, queue: .global(qos: .userInitiated))
             item = AVPlayerItem(asset: asset)
@@ -64,7 +69,10 @@ enum Watched {
 /// video itself comes straight from YouTube's servers.
 final class Playlists: NSObject, AVAssetResourceLoaderDelegate, @unchecked Sendable {
     private let loaded: Loaded
-    var limit: Int?
+    /// The player starts with it.
+    var first: Int?
+    /// No other quality at all.
+    var only: Int?
     /// The server doesn't take the addresses anymore. Apple's player only hears that something went wrong.
     var refused: (@Sendable () -> Void)?
 
@@ -94,7 +102,7 @@ final class Playlists: NSObject, AVAssetResourceLoaderDelegate, @unchecked Senda
 
     private func playlist(_ name: String) async throws -> Data {
         guard let itag = Int(name) else {
-            guard let list = Core.call(rt_master, Core.joined(Loaded.Phone(voice: loaded.voice, tallest: limit), loaded.reply)) else { throw Problem.unreadable }
+            guard let list = Core.call(rt_master, Core.joined(Loaded.Phone(voice: loaded.voice, first: first, only: only), loaded.reply)) else { throw Problem.unreadable }
             return list
         }
         let all = loaded.player.video + [loaded.player.audio].compactMap { $0 }

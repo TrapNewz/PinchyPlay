@@ -237,7 +237,7 @@ private fun HoldToEnd() {
             },
         contentAlignment = Alignment.Center,
     ) {
-        Box(Modifier.matchParentSize()) { Box(Modifier.fillMaxWidth(share).fillMaxHeight().background(colors.primaryContainer)) }
+        Box(Modifier.matchParentSize()) { Box(Modifier.fillMaxWidth(share).fillMaxHeight().background(colors.secondaryContainer)) }
         Text(said("Hold to end the break"), Modifier.padding(horizontal = 22.dp, vertical = 10.dp), colors.onSurfaceVariant, style = MaterialTheme.typography.labelLarge)
     }
 }

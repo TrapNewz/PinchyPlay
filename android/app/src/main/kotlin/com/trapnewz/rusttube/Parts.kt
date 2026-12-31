@@ -215,8 +215,10 @@ fun <T> ChoiceRow(name: String, words: String?, all: List<T>, chosen: T, color: 
 // Cards
 
 @Composable
-fun Avatar(channel: Channel?, size: Dp) {
-    val picture = channel?.avatar ?: Subscribed.picture(channel)
+fun Avatar(channel: Channel?, size: Dp, video: String? = null) {
+    val picture = channel?.avatar ?: Subscribed.picture(channel) ?: Logos.picture(channel)
+    // One of its videos helps with a list that doesn't even say which channel it is.
+    if (picture == null && channel != null) LaunchedEffect(channel) { Logos.look(channel, video) }
     Box(Modifier.size(size).clip(CircleShape).background(MaterialTheme.colorScheme.primaryContainer), contentAlignment = Alignment.Center) {
         Text(channel?.name?.firstOrNull()?.uppercase().orEmpty(), color = MaterialTheme.colorScheme.onPrimaryContainer, style = MaterialTheme.typography.titleMedium)
         if (picture != null) AsyncImage(picture, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
@@ -314,7 +316,7 @@ fun LargeCard(item: Item, all: List<Item>) = Touchable(item, all) {
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Thumbnail(item, Modifier.fillMaxWidth().aspectRatio(16f / 9f), 22.dp)
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            Avatar(item.channel, 40.dp)
+            Avatar(item.channel, 40.dp, item.id.takeIf { item.kind == Kind.VIDEO })
             Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Text(item.title, maxLines = 2, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.titleMedium)
                 Text(
@@ -369,6 +371,8 @@ fun FeedList(
     retry: () -> Unit,
     refresh: () -> Unit,
     more: () -> Unit,
+    /** A card came onto the screen. */
+    saw: (Item) -> Unit = {},
     top: @Composable () -> Unit,
 ) {
     val feed = list.feed
@@ -393,6 +397,11 @@ fun FeedList(
                 val whole: androidx.compose.foundation.lazy.grid.LazyGridItemSpanScope.() -> GridItemSpan = { GridItemSpan(maxLineSpan) }
                 item("top", whole, "top") { top() }
                 if (!isEmpty) {
+                    // There is still something to see, but it is not new.
+                    val problem = list.problem
+                    if (problem != null && !feed.isEmpty) {
+                        item("problem", whole) { Text(problem, Modifier.padding(horizontal = 20.dp), MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall) }
+                    }
                     for ((place, block) in blocks.withIndex()) {
                         val title = block.title ?: if (block.items.firstOrNull()?.kind == Kind.SHORT) "Shorts" else null
                         if (title != null) {
@@ -403,11 +412,15 @@ fun FeedList(
                         if (block.layout == Layout.SHELF) {
                             item("shelf $place", whole, "shelf") {
                                 LazyRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                                    items(block.items, { "${it.kind} ${it.id}" }) { if (it.kind == Kind.SHORT) ShortCard(it, order) else Box(Modifier.width(280.dp)) { LargeCard(it, order) } }
+                                    items(block.items, { "${it.kind} ${it.id}" }) {
+                                        LaunchedEffect(it.id) { saw(it) }
+                                        if (it.kind == Kind.SHORT) ShortCard(it, order) else Box(Modifier.width(280.dp)) { LargeCard(it, order) }
+                                    }
                                 }
                             }
                         } else {
                             items(block.items, { "$place ${it.kind} ${it.id}" }, contentType = { it.kind }) {
+                                LaunchedEffect(it.id) { saw(it) }
                                 Box(Modifier.padding(horizontal = if (columns == 1) 16.dp else 8.dp)) { if (it.kind == Kind.CHANNEL) SmallCard(it, order) else LargeCard(it, order) }
                             }
                         }

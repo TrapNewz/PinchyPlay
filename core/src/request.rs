@@ -40,6 +40,12 @@ pub enum Ask {
         video: String,
         visitor: Option<String>,
     },
+    /// Only the picture of a channel, for [`crate::feed::logo`]. Where the channel has no id,
+    /// one of its videos does as well.
+    Logo {
+        channel: Option<String>,
+        video: Option<String>,
+    },
     /// The front page, for [`crate::account::stamp`] and [`visitor`].
     Front,
     /// Shorts to swipe through: the next part, those after a video, or a first one.
@@ -282,6 +288,23 @@ pub fn request(ask: &Ask, place: &Place, key: Option<&str>) -> Option<Request> {
             }
             Some(request)
         }
+        Ask::Logo { channel, video } => {
+            let (mut request, fields) = match (channel, video) {
+                (Some(id), _) if is_id(id) => (
+                    web("browse", json!({ "browseId": id }))?,
+                    "metadata/channelMetadataRenderer/avatar",
+                ),
+                (None, Some(id)) if is_video_id(id) => (
+                    web("next", json!({ "videoId": id }))?,
+                    "contents/twoColumnWatchNextResults/results/results/contents/videoSecondaryInfoRenderer/owner/videoOwnerRenderer/thumbnail",
+                ),
+                _ => return None,
+            };
+            // The whole page is a thousand times as much.
+            request.url.push_str("&fields=");
+            request.url.push_str(fields);
+            Some(request)
+        }
         Ask::Visitor => web("visitor_id", json!({})),
         Ask::Front => Some(page("https://www.youtube.com/", DESKTOP)),
         Ask::Shorts { token, video } => {
@@ -494,7 +517,7 @@ fn base64(bytes: &[u8]) -> String {
 }
 
 /// Makes text safe inside an address.
-fn escaped(text: &str) -> String {
+pub fn escaped(text: &str) -> String {
     use std::fmt::Write;
     text.bytes().fold(String::new(), |mut out, b| {
         if b.is_ascii_alphanumeric() || matches!(b, b'-' | b'_' | b'.' | b'~') {
@@ -616,6 +639,20 @@ mod tests {
             assert!(request.url.starts_with("https://www.youtube.com/"));
             assert_eq!(ask(&question, None), None, "nothing to ask without a key");
         }
+    }
+
+    #[test]
+    fn a_logo_is_asked_for_alone_and_without_the_account() {
+        for (question, path) in [
+            (r#"{"ask":"logo","channel":"UCbob"}"#, "/browse?"),
+            (r#"{"ask":"logo","video":"jNQXAC9IVRw"}"#, "/next?"),
+        ] {
+            let request = ask(question, Some("SECRET")).unwrap();
+            assert!(request.url.contains(path) && request.url.contains("&fields="));
+            assert!(!format!("{request:?}").contains("SECRET"));
+        }
+        assert_eq!(ask(r#"{"ask":"logo"}"#, None), None);
+        assert_eq!(ask(r#"{"ask":"logo","channel":"a/b"}"#, None), None);
     }
 
     #[test]

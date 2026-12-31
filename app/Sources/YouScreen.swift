@@ -31,6 +31,8 @@ struct YouScreen: View {
                 }
                 Rows(title: "App") {
                     row("Updates", "arrow.down.circle", .updates, String(localized: "Version \(Updates.mine)"))
+                    row("Report a bug", "ladybug", .report(.bug), "Something doesn't work")
+                    row("Request a feature", "lightbulb", .report(.idea), "Something you wish for")
                     row("About PinchyPlay", "info.circle", .about, "Code and thanks")
                 }
                 if account.isSignedIn {
@@ -344,15 +346,24 @@ struct LookPage: View {
                 }
                 .row(palette)
             }
-            Rows(title: "Light or dark") {
-                segments([(.system, "Like iPhone"), (.light, "Light"), (.dark, "Dark")], $theme.mode)
-                if theme.mode != .light {
-                    Toggle(isOn: $theme.isBlack.animation(Motion.effect)) {
-                        Explained(name: "Black", words: "Real black instead of dark grey. Saves battery on screens that turn black pixels off.")
+            if theme.isAlwaysBlack {
+                Text("Always black, day and night. The other colors can be light, too.")
+                    .font(.small)
+                    .foregroundStyle(palette[.onSurfaceVariant])
+                    .padding(.horizontal, 16)
+                    .transition(.opacity)
+            } else {
+                Rows(title: "Light or dark") {
+                    segments([(.system, "Like iPhone"), (.light, "Light"), (.dark, "Dark")], $theme.mode)
+                    if theme.mode != .light {
+                        Toggle(isOn: $theme.isBlack.animation(Motion.effect)) {
+                            Explained(name: "Black", words: "Real black instead of dark grey. Saves battery on screens that turn black pixels off.")
+                        }
+                        .toggleStyle(MaterialSwitch())
+                        .row(palette)
                     }
-                    .toggleStyle(MaterialSwitch())
-                    .row(palette)
                 }
+                .transition(.opacity)
             }
             if UIApplication.shared.supportsAlternateIcons { Rows(title: "App icon") { IconChoice().row(palette) } }
             Rows(title: "Tabs") {
@@ -403,15 +414,20 @@ struct LookPage: View {
     private func swatch(_ choice: ColorChoice) -> some View {
         let colors = scheme == .dark ? choice.dark : choice.light
         let isOn = theme.color == choice.id
+        let edge = RoundedRectangle(cornerRadius: isOn ? 20 : 30, style: .continuous)
         return Button { withAnimation(Motion.spatial) { theme.color = choice.id } } label: {
             VStack(spacing: 6) {
                 ZStack {
                     colors[.secondaryContainer]
                     HStack(spacing: 0) {
                         colors[.primary]
-                        VStack(spacing: 0) {
-                            colors[.tertiary]
-                            colors[.secondaryContainer]
+                        if choice.isAlwaysBlack {
+                            colors[.surface]
+                        } else {
+                            VStack(spacing: 0) {
+                                colors[.tertiary]
+                                colors[.secondaryContainer]
+                            }
                         }
                     }
                     Image(systemName: "checkmark")
@@ -423,7 +439,9 @@ struct LookPage: View {
                         .opacity(isOn ? 1 : 0)
                 }
                 .frame(width: 60, height: 60)
-                .clipShape(RoundedRectangle(cornerRadius: isOn ? 20 : 30, style: .continuous))
+                .clipShape(edge)
+                // One half of it is always as bright or as dark as what is behind.
+                .overlay { if choice.isAlwaysBlack { edge.strokeBorder(palette[.outline], lineWidth: 1) } }
                 Text(said(choice.name))
                     .font(.google(12, isOn ? .semibold : .regular, like: .caption))
                     .foregroundStyle(palette[.onSurface])

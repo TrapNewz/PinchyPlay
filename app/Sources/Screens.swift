@@ -37,6 +37,7 @@ final class Router {
         case look
         case privacy
         case about
+        case report(ReportPage.Kind)
         case updates
         case shorts
         case sponsor
@@ -169,7 +170,7 @@ struct HomeScreen: View {
         FeedList(
             // Loading from the first moment on, so that the page is never just empty.
             feed: store.list.feed, isLoading: store.list.problem == nil, problem: store.list.problem, filters: true, hasStopped: store.list.hasStopped,
-            retry: { store.load() }, more: { store.more() }
+            saw: { store.saw($0) }, retry: { store.load() }, more: { store.more() }
         ) {
             VStack(alignment: .leading, spacing: 14) {
                 bar
@@ -226,9 +227,9 @@ struct HomeScreen: View {
     private var chips: some View {
         ScrollView(.horizontal) {
             HStack(spacing: 8) {
-                if store.hasOwn { Chip(words: said("For you"), isOn: store.topic == nil) { store.open(nil) } }
+                if store.hasOwn { Chip(words: said("For you"), isOn: store.topic == nil) { store.choose(nil) } }
                 ForEach(HomeStore.topics, id: \.self) { topic in
-                    Chip(words: said(topic), isOn: store.topic == topic) { store.open(topic) }
+                    Chip(words: said(topic), isOn: store.topic == topic) { store.choose(topic) }
                 }
             }
             .glassGroup(8)
