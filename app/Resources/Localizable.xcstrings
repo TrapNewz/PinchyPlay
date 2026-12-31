@@ -8833,25 +8833,25 @@
         }
       }
     },
-    "YouTube takes this connection for a bot. Signing in doesn't change that. Turn off a VPN or change between Wi-Fi and mobile data, then try again.": {
+    "YouTube refuses PinchyPlay on this connection. That happens a lot with a VPN: another server can help.": {
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "YouTube takes this connection for a bot. Signing in doesn't change that. Turn off a VPN or change between Wi-Fi and mobile data, then try again."
+            "value": "YouTube refuses PinchyPlay on this connection. That happens a lot with a VPN: another server can help."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "YouTube prend cette connexion pour un robot. Se connecter n'y change rien. Désactive ton VPN ou passe du Wi-Fi aux données mobiles, puis réessaie."
+            "value": "YouTube refuse PinchyPlay sur cette connexion. Ça arrive souvent avec un VPN : un autre serveur peut aider."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "YouTube 将此网络连接视为机器人，登录也无济于事。请关闭 VPN，或在 Wi-Fi 与移动数据之间切换，然后重试。"
+            "value": "YouTube 拒绝 PinchyPlay 使用此网络连接。使用 VPN 时经常会这样，换一个服务器可能有帮助。"
           }
         }
       }
@@ -10557,6 +10557,52 @@
           "stringUnit": {
             "state": "translated",
             "value": "时间旁边的章节名称。点一下可查看所有章节并跳转。"
+          }
+        }
+      }
+    },
+    "Start sooner": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Start sooner"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Démarrer plus vite"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "更快开始播放"
+          }
+        }
+      }
+    },
+    "The start of the video you will most likely tap and of the next Short is loaded already. Uses more internet, on mobile data only for Shorts.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The start of the video you will most likely tap and of the next Short is loaded already. Uses more internet, on mobile data only for Shorts."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Le début de la vidéo que tu vas sûrement toucher et du prochain Short est déjà chargé. Utilise plus d'Internet, en données mobiles seulement pour les Shorts."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "提前加载你最可能点开的视频和下一个 Short 的开头。会多用一些流量，使用移动数据时只加载 Short。"
           }
         }
       }

@@ -23,8 +23,16 @@ final class ShortsModel {
     /// How far it is, from 0 to 1.
     private(set) var share = 0.0
 
-    @ObservationIgnored let surface = PlayerSurface()
-    @ObservationIgnored private let player = AVPlayer()
+    @ObservationIgnored private(set) var surface = PlayerSurface()
+    /// Behind it, with the first picture of the next one.
+    @ObservationIgnored private var spareSurface = PlayerSurface()
+    /// Both of them. It moves into the page that is open.
+    @ObservationIgnored let stage = UIView()
+    /// One plays, the other one has the next short ready.
+    @ObservationIgnored private var player = AVPlayer()
+    @ObservationIgnored private var spare = AVPlayer()
+    @ObservationIgnored private var buffered: Buffered?
+    @ObservationIgnored private var buffering: Task<Void, Never>?
     @ObservationIgnored private var opened: Opened?
     @ObservationIgnored private let sharpness = Sharpness()
     @ObservationIgnored private var loaded: Loaded?
@@ -54,31 +62,45 @@ final class ShortsModel {
     @ObservationIgnored private var renewing: (task: Task<Loaded, Error>, since: Date)?
     /// Where it really was, also after it failed.
     @ObservationIgnored private var seconds = 0.0
+    /// When it was swiped to, for the times in the log.
+    @ObservationIgnored private var openedAt = Date()
     /// The last picture of a short that broke off, until it goes on.
     private(set) var still: CGImage?
     var isSounding: Bool { player.timeControlStatus != .paused }
 
+    /// The next short, with its start loaded in `spare`.
+    private struct Buffered {
+        var id: String
+        var opened: Opened
+        var loaded: Loaded
+        /// The height that was chosen then, 0 for automatic.
+        var chosen: Int
+    }
+
+    private func time(_ words: String) { PlayerModel.shared.note("short, \(Int(-openedAt.timeIntervalSinceNow * 1000)) ms: \(words)") }
+
     private init() {
-        surface.playerLayer.player = player
-        surface.playerLayer.videoGravity = .resizeAspect
-        surface.resized = { [weak self] in
-            self?.fit()
-            self?.fitToLimit()
+        for (one, its) in [(surface, player), (spareSurface, spare)] {
+            one.playerLayer.player = its
+            one.playerLayer.videoGravity = .resizeAspect
+            one.frame = stage.bounds
+            one.autoresizingMask = [.flexibleWidth, .flexibleHeight]
+            stage.addSubview(one)
+            one.resized = { [weak self, weak one] in
+                guard let self, one === surface else { return }
+                fit()
+                fitToLimit()
+            }
+            one.playerLayer.publisher(for: \.isReadyForDisplay).receive(on: RunLoop.main).sink { [weak self, weak one] isReady in
+                guard let self, one === surface else { return }
+                shows(isReady)
+            }.store(in: &watching)
         }
+        spareSurface.isHidden = true
         sharpness.note = { PlayerModel.shared.note("short " + $0) }
         sharpness.missed = { [weak self] in self?.insist() }
-        player.publisher(for: \.currentItem?.presentationSize).receive(on: RunLoop.main).sink { [weak self] size in
-            guard let self else { return }
-            let lines = size.map { Int(min($0.width, $0.height)) } ?? 0
-            let height = lines > 0 ? streams.map(\.size).min { abs($0 - lines) < abs($1 - lines) } : nil
-            if height != shownHeight { withAnimation(Motion.effect) { self.shownHeight = height } }
-        }.store(in: &watching)
-        surface.playerLayer.publisher(for: \.isReadyForDisplay).receive(on: RunLoop.main).sink { [weak self] isReady in
-            guard let self, isReady != hasPicture else { return }
-            if isReady { fit() }
-            withAnimation(Motion.effect) { self.hasPicture = isReady }
-            if isReady { still = nil }
-        }.store(in: &watching)
+        watch(player)
+        watch(spare)
         NotificationCenter.default.publisher(for: AVPlayerItem.didPlayToEndTimeNotification).receive(on: RunLoop.main).sink { [weak self] message in
             // Again from the start, as people know it from Shorts.
             guard let self, message.object as? AVPlayerItem === player.currentItem, player.currentItem != nil else { return }
@@ -86,9 +108,35 @@ final class ShortsModel {
             player.seek(to: .zero, toleranceBefore: .zero, toleranceAfter: .zero)
             if isActive, !isPaused { player.play() }
         }.store(in: &watching)
-        player.addPeriodicTimeObserver(forInterval: CMTime(value: 1, timescale: 4), queue: .main) { [weak self] time in
+    }
+
+    private func shows(_ isReady: Bool) {
+        guard isReady != hasPicture else { return }
+        if isReady {
+            fit()
+            time("shows the first picture")
+        }
+        withAnimation(Motion.effect) { hasPicture = isReady }
+        guard isReady else { return }
+        still = nil
+        bufferNext()
+    }
+
+    private func measured(_ size: CGSize?) {
+        let lines = size.map { Int(min($0.width, $0.height)) } ?? 0
+        let height = lines > 0 ? streams.map(\.size).min { abs($0 - lines) < abs($1 - lines) } : nil
+        if height != shownHeight { withAnimation(Motion.effect) { shownHeight = height } }
+    }
+
+    /// What it tells only counts while it is the one that plays.
+    private func watch(_ one: AVPlayer) {
+        one.publisher(for: \.currentItem?.presentationSize).receive(on: RunLoop.main).sink { [weak self, weak one] size in
+            guard let self, one === player else { return }
+            measured(size)
+        }.store(in: &watching)
+        one.addPeriodicTimeObserver(forInterval: CMTime(value: 1, timescale: 4), queue: .main) { [weak self, weak one] time in
             MainActor.assumeIsolated {
-                guard let self, let item = self.player.currentItem, item.status == .readyToPlay else { return }
+                guard let self, one === self.player, let item = self.player.currentItem, item.status == .readyToPlay else { return }
                 if time.seconds > 0 { self.seconds = time.seconds }
                 let length = item.duration.seconds
                 guard length.isFinite, length > 0 else { return }
@@ -130,6 +178,7 @@ final class ShortsModel {
                     if new.isEmpty, token == nil { break }
                 }
                 if items.isEmpty { problem = "YouTube has no Shorts right now." }
+                bufferNext()
             } catch {
                 if mine == round, items.isEmpty { problem = error.localizedDescription }
             }
@@ -140,6 +189,7 @@ final class ShortsModel {
     func startAnew() {
         round += 1
         leave()
+        dropBuffered()
         (items, item, token, isLoading, standings) = ([], nil, nil, false, [:])
     }
 
@@ -157,6 +207,7 @@ final class ShortsModel {
         let isSwipe = item != nil
         leave()
         item = items[place]
+        openedAt = Date()
         isPaused = false
         if isSwipe { ShortsBreak.shared.swiped() }
         opening = Task {
@@ -164,9 +215,12 @@ final class ShortsModel {
             do {
                 let loaded = try await YouTube.shared.player(id)
                 guard !Task.isCancelled, item?.id == id else { return }
+                time("knows the video")
                 start(loaded)
             } catch {
-                if !Task.isCancelled, item?.id == id { itemProblem = error.localizedDescription }
+                guard !Task.isCancelled, item?.id == id else { return }
+                time("got no video")
+                itemProblem = error.localizedDescription
             }
             await page
         }
@@ -187,7 +241,9 @@ final class ShortsModel {
     }
 
     /// The height that is chosen, or the next smaller one this short has. Nothing for automatic.
-    var chosenHeight: Int? {
+    var chosenHeight: Int? { chosen(of: streams) }
+
+    private func chosen(of streams: [Stream]) -> Int? {
         let wanted = Watching.shared.shortsHeight
         guard wanted > 0 else { return nil }
         return streams.map(\.size).filter { $0 <= wanted }.max() ?? streams.map(\.size).min()
@@ -219,10 +275,48 @@ final class ShortsModel {
         if hasStopped { player.pause() }
     }
 
-    private func wish() -> Sharpness.Wish {
+    /// The start of the next one, as soon as this one plays. YouTube isn't asked for more: the
+    /// addresses are there already.
+    private func bufferNext() {
+        guard hasPicture, Watching.shared.startsSooner, !Watching.shared.isSaving, isActive, let id = item?.id,
+              let place = items.firstIndex(where: { $0.id == id }), items.indices.contains(place + 1) else { return }
+        let next = items[place + 1].id
+        guard buffered?.id != next else { return }
+        buffering?.cancel()
+        buffering = Task {
+            guard !(await YouTube.shared.isResting), let loaded = try? await YouTube.shared.player(next) else { return }
+            guard !Task.isCancelled, isActive, item?.id == id, !loaded.player.live else { return }
+            let wish = self.wish(for: loaded.player.video)
+            let first = self.first(of: loaded, wish)
+            guard let new = Opened(loaded, first: first), new.isOurs else { return }
+            // Only the start. The rest is loaded when it plays.
+            new.item.preferredForwardBufferDuration = 3
+            let side = Quality.side(wish.chosen > 0 ? wish.chosen : wish.most, loaded.player.video)
+            new.item.preferredMaximumResolution = CGSize(width: side, height: side)
+            // It must not play by itself.
+            spare.pause()
+            spare.replaceCurrentItem(with: new.item)
+            buffered = Buffered(id: next, opened: new, loaded: loaded, chosen: wish.chosen)
+        }
+    }
+
+    private func dropBuffered() {
+        buffering?.cancel()
+        guard buffered != nil else { return }
+        spare.replaceCurrentItem(with: nil)
+        buffered = nil
+    }
+
+    private func first(of loaded: Loaded, _ wish: Sharpness.Wish) -> Int? {
+        wish.chosen > 0 ? wish.chosen : Quality.first(of: loaded.player, most: wish.most)?.size
+    }
+
+    private func wish() -> Sharpness.Wish { wish(for: streams) }
+
+    private func wish(for streams: [Stream]) -> Sharpness.Wish {
         // A short is over soon, and most of them are left before that.
         let ahead = Watching.shared.fitsScreen ? 20.0 : 0
-        if let chosenHeight { return Sharpness.Wish(chosen: chosenHeight, ahead: ahead) }
+        if let chosenHeight = chosen(of: streams) { return Sharpness.Wish(chosen: chosenHeight, ahead: ahead) }
         // Mobile data can have a limit for everything.
         var most = Watching.shared.usualLimit ?? 0
         if Watching.shared.fitsScreen, !streams.isEmpty {
@@ -240,12 +334,25 @@ final class ShortsModel {
         self.loaded = loaded
         streams = loaded.player.video
         let wish = self.wish()
-        let first = wish.chosen > 0 ? wish.chosen : Quality.first(of: loaded.player, most: wish.most)?.size
-        guard let new = Opened(loaded, first: first, only: insists && wish.chosen > 0 ? wish.chosen : nil) else {
+        let first = self.first(of: loaded, wish)
+        // Not after it broke off, and only with the same addresses.
+        let ready = buffered.flatMap { ready in
+            ready.id == item?.id && ready.chosen == wish.chosen && ready.loaded.reply == loaded.reply && place == 0 && !insists
+                && ready.opened.item.status != .failed && !Recovery.isRefused(ready.opened.item) ? ready.opened : nil
+        }
+        guard let new = ready ?? Opened(loaded, first: first, only: insists && wish.chosen > 0 ? wish.chosen : nil) else {
             itemProblem = "This short can't be played right now."
             return
         }
         opened = new
+        if ready != nil {
+            time("was ready")
+            buffered = nil
+            (player, spare) = (spare, player)
+            (surface, spareSurface) = (spareSurface, surface)
+        } else {
+            dropBuffered()
+        }
         // A failed one has no time that goes on, so nobody else would notice.
         failing = []
         new.item.publisher(for: \.status).receive(on: DispatchQueue.main).sink { [weak self] status in
@@ -270,7 +377,14 @@ final class ShortsModel {
         // that is some seconds earlier.
         if place > 0.1 { new.item.seek(to: CMTime(seconds: place, preferredTimescale: 600), toleranceBefore: .zero, toleranceAfter: .zero, completionHandler: nil) }
         sharpness.follow(new.item, in: player, loaded.player, isOurs: new.isOurs, wish: wish)
-        player.replaceCurrentItem(with: new.item)
+        if ready != nil {
+            (surface.isHidden, spareSurface.isHidden) = (false, true)
+            measured(new.item.presentationSize)
+            // The layer doesn't tell again what it knows already.
+            shows(surface.playerLayer.isReadyForDisplay)
+        } else {
+            player.replaceCurrentItem(with: new.item)
+        }
         if asking == nil { askAccount() }
         if isActive { go() }
     }
@@ -317,7 +431,8 @@ final class ShortsModel {
                     start(loaded, at: place)
                     return
                 case .failure(let error):
-                    if Problem.isGone(error) || turn == 0, turn < 3 { continue }
+                    // After taking the app for a bot YouTube isn't asked again.
+                    if !Problem.isBot(error), Problem.isGone(error) || turn == 0, turn < 3 { continue }
                     repairing = nil
                     itemProblem = error.localizedDescription
                     return
@@ -340,8 +455,13 @@ final class ShortsModel {
         owner = active ? screen : nil
         guard active != isActive else { return }
         isActive = active
-        guard !active else { return go() }
+        guard !active else {
+            go()
+            bufferNext()
+            return
+        }
         player.pause()
+        dropBuffered()
         // The music of another app may go on.
         Task {
             try? await Task.sleep(for: .milliseconds(600))
@@ -375,12 +495,21 @@ final class ShortsModel {
     func retry() {
         guard let id = item?.id else { return }
         Task {
-            await YouTube.shared.changeVisitor()
+            await YouTube.shared.askAgain()
+            await YouTube.shared.forget(id)
             guard item?.id == id else { return }
             leave()
             item = nil
             open(id)
         }
+    }
+
+    /// The phone is on another network, and there YouTube may answer. A short that plays stays as it is.
+    func networkChanged() {
+        dropBuffered()
+        // Paused means that the small player is heard.
+        if isActive, itemProblem != nil, !isPaused { return retry() }
+        bufferNext()
     }
 
     private func leave() {
@@ -390,6 +519,7 @@ final class ShortsModel {
         (repairing, renewing, recovery, seconds, still) = (nil, nil, Recovery(), 0, nil)
         failing = []
         sharpness.stop()
+        player.pause()
         player.replaceCurrentItem(with: nil)
         (streams, loaded, insists) = ([], nil, false)
         (opened, asking, itemProblem, share, hasPicture) = (nil, nil, nil, 0, false)
@@ -634,26 +764,14 @@ private struct ShortPage: View {
             }
             .clipShape(UnevenRoundedRectangle(bottomLeadingRadius: 28, bottomTrailingRadius: 28, style: .continuous))
             .padding(.bottom, room - 8)
-            if isCurrent {
-                if let problem = model.itemProblem {
-                    // A tap tries again, like everywhere on a short.
-                    VStack(spacing: 14) {
-                        Text(said(problem)).font(.words).multilineTextAlignment(.center)
-                        Label("Try again", systemImage: "arrow.clockwise").font(.label)
-                    }
-                    .padding(40)
-                    .background(.black.opacity(0.6))
-                } else if !model.hasPicture {
-                    Loader(size: 56)
-                }
-            }
+            if isCurrent, model.itemProblem == nil, !model.hasPicture { Loader(size: 56) }
             LinearGradient(colors: [.clear, .black.opacity(0.7)], startPoint: .center, endPoint: .bottom)
                 .padding(.bottom, room - 8)
                 .allowsHitTesting(false)
             Color.clear.contentShape(Rectangle()).onTapGesture(coordinateSpace: .local) { place in if isCurrent { tap(at: place) } }
                 .accessibilityLabel(model.isPaused ? "Play" : "Pause")
                 .accessibilityAddTraits(.isButton)
-            if isCurrent, model.isPaused {
+            if isCurrent, model.isPaused, model.itemProblem == nil {
                 Image(systemName: "play.fill")
                     .font(.system(size: 34, weight: .semibold))
                     .foregroundStyle(palette[.onPrimaryContainer])
@@ -665,7 +783,10 @@ private struct ShortPage: View {
             LikeBurst(burst: liked)
             VStack(spacing: 12) {
                 HStack(alignment: .bottom, spacing: 12) {
-                    words
+                    VStack(alignment: .leading, spacing: 12) {
+                        if isCurrent, let problem = model.itemProblem { trouble(problem).frame(maxWidth: .infinity, maxHeight: .infinity) }
+                        words.layoutPriority(1)
+                    }
                     buttons
                 }
                 Capsule().fill(.white.opacity(0.3)).frame(height: 3)
@@ -675,10 +796,22 @@ private struct ShortPage: View {
             }
             .padding(.leading, sides.leading + 16)
             .padding(.trailing, sides.trailing + 16)
+            .padding(.top, sides.top + 8)
             .padding(.bottom, room + 8)
             .frame(maxHeight: .infinity, alignment: .bottom)
         }
         .foregroundStyle(.white)
+    }
+
+    /// Why nothing plays, between the clock, the words and the buttons. A tap tries again, like
+    /// everywhere on a short.
+    private func trouble(_ problem: String) -> some View {
+        VStack(spacing: 14) {
+            Text(said(problem)).font(.words).foregroundStyle(palette[.onSurface]).multilineTextAlignment(.center).minimumScaleFactor(0.5)
+            Button("Try again") { model.retry() }.buttonStyle(MaterialButton(look: .filled))
+        }
+        .padding(20)
+        .paper(palette[.surfaceContainer], in: RoundedRectangle(cornerRadius: 28, style: .continuous))
     }
 
     /// Once pauses, twice likes. Pausing waits a moment for the second tap, or the sound would
@@ -797,10 +930,10 @@ private struct ShortPicture: UIViewRepresentable {
     func makeUIView(context: Context) -> UIView {
         let view = UIView()
         view.isUserInteractionEnabled = false
-        let surface = ShortsModel.shared.surface
-        surface.frame = view.bounds
-        surface.autoresizingMask = [.flexibleWidth, .flexibleHeight]
-        view.addSubview(surface)
+        let stage = ShortsModel.shared.stage
+        stage.frame = view.bounds
+        stage.autoresizingMask = [.flexibleWidth, .flexibleHeight]
+        view.addSubview(stage)
         return view
     }
 

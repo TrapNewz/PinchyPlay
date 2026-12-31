@@ -73,6 +73,8 @@ object Settings {
     var isAmbient by Saved("ambient", false)
     /** With automatic quality nothing is loaded that the screen can't show. */
     var savesInternet by Saved("savesInternet", true)
+    /** The next video is prepared before anyone taps it, see Ahead.kt. */
+    var startsSooner by Saved("startsSooner", true)
 
     // Lists
     var hidesShorts by Saved("hidesShorts", false)

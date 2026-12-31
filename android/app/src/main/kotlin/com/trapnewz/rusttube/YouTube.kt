@@ -3,7 +3,13 @@
 package com.trapnewz.rusttube
 
 import android.media.MediaCodecList
+import android.net.Uri
 import android.os.Build
+import androidx.media3.common.util.UnstableApi
+import androidx.media3.datasource.DataSourceUtil
+import androidx.media3.datasource.DataSpec
+import androidx.media3.datasource.DefaultHttpDataSource
+import androidx.media3.datasource.HttpDataSource
 import java.io.IOException
 import java.nio.ByteBuffer
 import java.util.Collections
@@ -23,7 +29,6 @@ import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.currentCoroutineContext
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -42,9 +47,7 @@ import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
 import okhttp3.Response
 
-private const val BOT = "YouTube takes this connection for a bot. " +
-    "Signing in doesn't change that. " +
-    "Turn off a VPN or change between Wi-Fi and mobile data, then try again."
+private const val BOT = "YouTube refuses PinchyPlay on this connection. That happens a lot with a VPN: another server can help."
 
 sealed class Problem(words: String) : Exception(words) {
     class Offline : Problem(said("No connection to YouTube. Check your internet and try again."))
@@ -54,7 +57,16 @@ sealed class Problem(words: String) : Exception(words) {
     class FromYouTube(words: String) : Problem(said(words))
 
     /** YouTube wants to know who asks: for its bot check, or because of someone's age. */
-    class Stranger(words: String) : Problem(if ("bot" in words.lowercase() || "机器人" in words) said(BOT) else words)
+    class Stranger(words: String) : Problem(if (Refusal.isAboutBot(words)) said(BOT) else words) {
+        val isBot = Refusal.isAboutBot(words)
+    }
+
+    companion object {
+        /** What a video gets while the app rests, see [Refusal]. */
+        fun bot(): Problem = Stranger("bot")
+
+        fun isBot(problem: Throwable) = problem is Stranger && problem.isBot
+    }
 }
 
 /** What the phone gets for one video: the core's reading, and the reply itself for building playlists from. */
@@ -104,6 +116,10 @@ object YouTube {
     /** The code that YouTube's video servers were asked about, see [isWelcome]. */
     @Volatile private var welcome: String? = null
     @Volatile private var stamp: Int? = null
+
+    private val refusal = Refusal()
+    /** Counts the networks, so that a refusal on the last one doesn't hold on this one. */
+    @Volatile private var networks = 0
 
     // Sending
 
@@ -174,14 +190,39 @@ object YouTube {
             scope.async {
                 try {
                     if (stream.index.size != 2) throw Problem.Unreadable()
-                    val range = "bytes=${stream.index[0]}-${stream.index[1]}"
-                    load(Request.Builder().url(stream.url).header("User-Agent", AGENT).header("Range", range).build())
+                    part(stream.url, stream.index[0], stream.index[1])
                 } catch (problem: Exception) {
                     indexes.remove(stream.url)
                     throw problem
                 }
             }
         }
+    }
+
+    /**
+     * Asks the way the player does, and not with [client]: that would open connections of its own, and the player had to
+     * greet the same server once more before the first picture. This way it finds one for the picture and one for the sound.
+     */
+    @androidx.annotation.OptIn(UnstableApi::class)
+    private suspend fun part(address: String, from: Long, to: Long): ByteArray = withContext(Dispatchers.IO) {
+        val web = DefaultHttpDataSource.Factory().setUserAgent(AGENT).createDataSource()
+        try {
+            web.open(DataSpec(Uri.parse(address), from, to - from + 1))
+            DataSourceUtil.readToEnd(web)
+        } catch (refused: HttpDataSource.InvalidResponseCodeException) {
+            throw Problem.Refused(refused.responseCode)
+        } catch (_: IOException) {
+            throw Problem.Offline()
+        } finally {
+            DataSourceUtil.closeQuietly(web)
+        }
+    }
+
+    /** The two a video starts with. */
+    private fun loadIndexes(player: Player) {
+        if (player.live) return
+        Quality.first(player)?.let(::indexTask)
+        player.audio?.let(::indexTask)
     }
 
     // Lists
@@ -293,19 +334,46 @@ object YouTube {
 
     // Videos
 
-    /** Starts loading before anyone asks for it, the moment a finger touches a card. */
-    fun prepare(video: String) {
-        pageTask(video)
-        playerTask(video)
+    /**
+     * Starts loading before anyone asks for it, the moment a finger touches a card. Before that, see [Ahead], only the
+     * video: the page is quick, and four times as large.
+     */
+    fun prepare(video: String, withPage: Boolean = true) {
+        if (withPage) pageTask(video)
+        if (!isResting) playerTask(video)
     }
 
     suspend fun page(video: String): Watch = pageTask(video).await()
 
-    suspend fun player(video: String): Loaded = playerTask(video).await()
+    suspend fun player(video: String): Loaded {
+        // What was loaded before still plays.
+        if (isResting && players[video]?.isFresh != true) throw Problem.bot()
+        return playerTask(video).await()
+    }
+
+    /** YouTube took the app for a bot a moment ago, so it isn't asked for videos. */
+    val isResting get() = refusal.isResting()
+
+    /** Someone tapped "Try again". The visitor stays, but the addresses may have run out. */
+    fun askAgain(video: String) {
+        refusal.askAgain()
+        players.remove(video)
+    }
+
+    /** The refusal was about the old network, and so are the addresses of streams. The visitor stays. */
+    fun networkChanged() {
+        networks++
+        refusal.askAgain()
+        welcome = null
+        players.clear()
+        // Not one of them leads anywhere now, and waiting for that takes seconds.
+        client.connectionPool.evictAll()
+    }
 
     /**
      * The video servers refuse this visitor. The same one would only be refused again, and what
-     * was asked for already belongs to it, too.
+     * was asked for already belongs to it, too. A refusal as a bot stays: another visitor would
+     * only be a way around it.
      */
     fun changeVisitor() {
         visitor = null
@@ -344,37 +412,39 @@ object YouTube {
     }
 
     /**
-     * Asks as another visitor when YouTube doesn't want the first one. Only about a third of them
-     * are welcome everywhere.
+     * Asks as another visitor when the video servers cut the first one off. Only about a third of
+     * them are welcome everywhere. When YouTube takes the app for a bot, it ends at once.
      */
     private suspend fun find(video: String): Loaded {
+        val network = networks
         var refusals = 0
-        val known = welcome
         /** Better than nothing: it plays for a while. */
         var last: Loaded? = null
         while (true) {
-            val code = visitorCode()
             try {
+                if (Trial.isRefused) throw Problem.bot()
+                val code = visitorCode()
+                // Another video was refused meanwhile.
+                if (isResting) throw Problem.bot()
                 val loaded = ask(video, code)
+                if (network == networks) refusal.worked()
+                // While the servers are asked about the visitor, and not after it.
+                loadIndexes(loaded.player)
                 if (loaded.player.live || code != null && code == welcome || refusals >= 5) return loaded
                 if (isWelcome(loaded.player) ?: return loaded) {
                     welcome = code
                     return loaded
                 }
                 last = loaded
+                refusals++
+                isQuick = false
+                // Another video may have changed it already.
+                if (visitor == code) visitor = null
             } catch (problem: Problem.Stranger) {
-                // "Sign in to confirm you're not a bot" is about the visitor, and not about the account.
-                if (refusals >= 3) {
-                    // They all said the same, so it is about the video, like someone's age. The good one stays.
-                    if (known != null && welcome == known) visitor = known
-                    return last ?: throw problem
-                }
-                delay(400)
+                // About the connection or about someone's age. Nobody else is sent to ask again.
+                if (network == networks && problem.isBot && !isResting) refusal.refused()
+                return last ?: throw problem
             }
-            refusals++
-            isQuick = false
-            // Another video may have changed it already.
-            if (visitor == code) visitor = null
         }
     }
 
@@ -405,13 +475,7 @@ object YouTube {
         while (players.size >= 12) players.entries.minByOrNull { it.value.since }?.let { players.remove(it.key) }
         val task = scope.async {
             try {
-                val loaded = find(video)
-                val player = loaded.player
-                if (!player.live) {
-                    Quality.first(player)?.let(::indexTask)
-                    player.audio?.let(::indexTask)
-                }
-                loaded
+                find(video)
             } catch (problem: Exception) {
                 // There can be a newer one already, for another visitor.
                 val mine = currentCoroutineContext()[Job]

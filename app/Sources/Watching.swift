@@ -66,6 +66,10 @@ final class Watching {
             ShortsModel.shared.fitToLimit()
         }
     }
+    /// The next video is prepared before anyone taps it, see Ahead.swift and `Buffered` in Shorts.swift.
+    var startsSooner: Bool { didSet { save(startsSooner, "startsSooner") } }
+    /// iOS's own "Low Data Mode".
+    fileprivate(set) var isSaving = false
     /// The tallest picture on Wi-Fi and on mobile data, 0 for automatic.
     var wifiHeight: Int { didSet { save(wifiHeight, "wifiHeight") } }
     var mobileHeight: Int { didSet { save(mobileHeight, "mobileHeight") } }
@@ -90,6 +94,9 @@ final class Watching {
         }
     }
     @ObservationIgnored private let network = NWPathMonitor()
+    @ObservationIgnored private var route = Route()
+    @ObservationIgnored private var moving: Task<Void, Never>?
+    @ObservationIgnored private var hasMoved = false
 
     private init() {
         let saved = UserDefaults.standard
@@ -110,6 +117,7 @@ final class Watching {
             "sharesOnVideo": true,
             "showsChapters": true,
             "fitsScreen": true,
+            "startsSooner": true,
         ])
         showsDislikes = saved.bool(forKey: "showsDislikes")
         autoplays = saved.bool(forKey: "autoplays")
@@ -127,15 +135,49 @@ final class Watching {
         sharesOnVideo = saved.bool(forKey: "sharesOnVideo")
         showsChapters = saved.bool(forKey: "showsChapters")
         fitsScreen = saved.bool(forKey: "fitsScreen")
+        startsSooner = saved.bool(forKey: "startsSooner")
         wifiHeight = saved.integer(forKey: "wifiHeight")
         mobileHeight = saved.integer(forKey: "mobileHeight")
         shortsHeight = saved.integer(forKey: "shortsHeight")
         leadsQuality = Quality.isOurs
         network.pathUpdateHandler = { path in
-            let isMobile = path.isExpensive
-            Task { @MainActor in Watching.shared.isMobile = isMobile }
+            let (isMobile, isSaving) = (path.isExpensive, path.isConstrained)
+            // The first one is used. The others only wait, but a VPN always counts.
+            let interfaces = Set(path.availableInterfaces.enumerated().filter { $0.offset == 0 || $0.element.type == .other }.map { $0.element.name })
+            let gateways = Set(path.gateways.map { "\($0)" })
+            let isThere = path.status == .satisfied
+            Task { @MainActor in
+                (Watching.shared.isMobile, Watching.shared.isSaving) = (isMobile, isSaving)
+                guard Watching.shared.route.isAnother(interfaces, gateways: gateways, isThere: isThere) else { return }
+                Watching.shared.moved()
+            }
         }
-        network.start(queue: .global(qos: .utility))
+        // The VPN is switched in Control Center or in its own app, while this one isn't active.
+        NotificationCenter.default.addObserver(forName: UIApplication.didBecomeActiveNotification, object: nil, queue: .main) { _ in
+            MainActor.assumeIsolated { Watching.shared.tryAgain() }
+        }
+        // One after the other, or "gone" could come after "back".
+        network.start(queue: DispatchQueue(label: "network", qos: .utility))
+    }
+
+    /// A VPN tells many small steps while it connects. Only the last one counts.
+    private func moved() {
+        moving?.cancel()
+        moving = Task {
+            try? await Task.sleep(for: .seconds(1))
+            guard !Task.isCancelled else { return }
+            await YouTube.shared.networkChanged()
+            hasMoved = true
+            tryAgain()
+        }
+    }
+
+    /// What shows a problem since the last network is tried once.
+    private func tryAgain() {
+        guard hasMoved, UIApplication.shared.applicationState == .active else { return }
+        hasMoved = false
+        PlayerModel.shared.networkChanged()
+        ShortsModel.shared.networkChanged()
     }
 
     private func save(_ value: Any, _ key: String) { UserDefaults.standard.set(value, forKey: key) }
@@ -201,6 +243,7 @@ struct WatchingPage: View {
                 choice("Quality on Wi-Fi", $watching.wifiHeight, [0, 2160, 1440, 1080, 720, 480, 360], Self.height)
                 choice("Quality on mobile data", $watching.mobileHeight, [0, 1080, 720, 480, 360, 240, 144], Self.height)
                 toggle("Save internet", "With automatic quality: as sharp as the screen can show and not more, and less with the screen off. A quality you choose yourself is always loaded.", $watching.fitsScreen)
+                toggle("Start sooner", "The start of the video you will most likely tap and of the next Short is loaded already. Uses more internet, on mobile data only for Shorts.", $watching.startsSooner)
                 toggle("Quick quality", "Automatic quality starts as sharp as your internet allowed last time, and gets sharper at once when the internet gets faster. Turned off, the player chooses alone. Counts from the next video on.", $watching.leadsQuality)
                 toggle("Remember for each channel", "A channel keeps the speed and captions you choose while watching it.", features.toggle(.habits))
                 if features.isOn(.habits), !features.habits.isEmpty {

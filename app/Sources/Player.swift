@@ -137,6 +137,18 @@ final class PlayerModel: NSObject {
     @ObservationIgnored private var opened = Date()
     /// The next video that is already asked for.
     @ObservationIgnored private var prepared: String?
+    @ObservationIgnored private var early: String?
+
+    /// The first seconds of a video somebody may tap next. They wait in the player while nothing else is in it.
+    private struct Held {
+        var id: String
+        var loaded: Loaded
+        var playlists: Playlists
+        var item: AVPlayerItem
+        var startAt: Double?
+        var since = Date()
+    }
+    @ObservationIgnored private var held: Held?
 
     /// The ways to play one video, best first. If one fails, the next is tried.
     private enum Way {
@@ -206,10 +218,11 @@ final class PlayerModel: NSObject {
     }
 
     private func start(_ new: Item, isOpen: Bool) {
-        leave()
+        leave(for: new.id)
         Smooth.shared.keep()
         opened = Date()
         item = new
+        hadPicture = hasPicture && held != nil
         queue.removeAll { $0.id == new.id }
         self.isOpen = isOpen
         startAt = Places.shared.start(of: new)
@@ -243,12 +256,20 @@ final class PlayerModel: NSObject {
         stopRepairing()
         recovery = Recovery()
         Task {
-            // As someone else, because the same visitor would only hear the same again.
-            await YouTube.shared.changeVisitor()
+            await YouTube.shared.askAgain()
+            // The addresses may have run out. After a refusal there are none.
+            await YouTube.shared.forget(item.id)
             // Another one was opened meanwhile.
             guard self.item?.id == item.id else { return }
             load(item)
         }
+    }
+
+    /// The phone is on another network, and there YouTube may answer. Only for a video that shows
+    /// a problem: one that plays stays as it is.
+    func networkChanged() {
+        if item == nil { return drop() }
+        if problem != nil, isOpen { retry() }
     }
 
     func close() {
@@ -272,7 +293,7 @@ final class PlayerModel: NSObject {
     }
 
     /// Finishes with the current video.
-    private func leave() {
+    private func leave(for next: String? = nil) {
         report(isLast: true)
         keepPlace(isLeaving: true)
         opening?.cancel()
@@ -288,7 +309,10 @@ final class PlayerModel: NSObject {
         watchingItem = []
         sharpness.stop()
         surface.keep(nil)
-        player.replaceCurrentItem(with: nil)
+        if held == nil || held?.id != next {
+            held = nil
+            player.replaceCurrentItem(with: nil)
+        }
         (page, pageProblem, problem, history, playlists) = (nil, nil, nil, nil, nil)
         (voices, voice, loadedVideo) = ([], nil, nil)
         (recovery, hadPicture) = (Recovery(), false)
@@ -302,6 +326,12 @@ final class PlayerModel: NSObject {
         problem = nil
         pageProblem = nil
         isWaiting = true
+        // Before the page is drawn, which takes a tenth of a second. Its addresses are good for some hours.
+        if let held, held.id == item.id, -held.since.timeIntervalSinceNow < 3000 {
+            play(held.loaded)
+            opening = Task { await loadPage(item.id) }
+            return
+        }
         opening = Task {
             // Both at once, and each shows up as soon as it is there.
             async let video: Void = loadVideo(item.id)
@@ -335,7 +365,7 @@ final class PlayerModel: NSObject {
         else { return }
         note("YouTube goes on at \(place)")
         if place > 120 { resumed = place }
-        if player.currentItem?.status == .readyToPlay, startAt == nil { seek(to: place) } else { startAt = place }
+        if held == nil, player.currentItem?.status == .readyToPlay, startAt == nil { seek(to: place) } else { startAt = place }
     }
 
     private func loadVideo(_ id: String) async {
@@ -465,7 +495,9 @@ final class PlayerModel: NSObject {
         let ours: Way? = video.live || video.video.isEmpty || video.audio == nil ? nil : .streams
         ways = [ours, theirs, simple].compactMap { $0 }
         if recovery.avoidsStreams, ours != nil, ways.count > 1 { ways.append(ways.removeFirst()) }
-        let new = Playlists(loaded)
+        // Only where it goes on at the same place, with the same addresses.
+        if let held, held.loaded.reply != loaded.reply || held.startAt != startAt || insists || held.item.status == .failed || Recovery.isRefused(held.item) { drop() }
+        let new = held?.playlists ?? Playlists(loaded)
         playlists = new
         new.only = insists ? limit : nil
         let mark = ObjectIdentifier(new)
@@ -507,38 +539,83 @@ final class PlayerModel: NSObject {
             letGo()
             return
         }
-        let asset: AVURLAsset
         var isOurs = false
-        // The video servers want to see the same agent that asked for the video.
-        let options = [AVURLAssetHTTPUserAgentKey: YouTube.agent]
+        let next: AVPlayerItem
+        // It is in the player already.
+        var isThere = false
         switch ways.removeFirst() {
         case .streams:
-            asset = AVURLAsset(url: URL(string: "rusttube://stream/master.m3u8")!, options: options)
             isOurs = true
-            asset.resourceLoader.setDelegate(playlists, queue: .global(qos: .userInitiated))
+            isThere = held != nil
+            next = held?.item ?? Self.item(of: playlists)
         case .youtubes(let url), .simple(let url):
-            asset = AVURLAsset(url: url, options: options)
+            // The video servers want to see the same agent that asked for the video.
+            next = AVPlayerItem(asset: AVURLAsset(url: url, options: [AVURLAssetHTTPUserAgentKey: YouTube.agent]))
         }
-        let next = AVPlayerItem(asset: asset)
+        held = nil
+        if !player.allowsExternalPlayback { player.allowsExternalPlayback = true }
         next.audioTimePitchAlgorithm = .spectral
         speak(next)
         let wish = sharpnessWish()
         if let video = loadedVideo?.player { playlists?.first = isByHand ? limit : Quality.first(of: video, most: wish.most)?.size }
         sharpness.follow(next, in: player, loadedVideo?.player, isOurs: isOurs, wish: wish)
         watch(next)
-        try? AVAudioSession.sharedInstance().setCategory(.playback, mode: .moviePlayback)
-        try? AVAudioSession.sharedInstance().setActive(true)
         (isJumping, wasReady) = (false, false)
         let isRestart = isExact
-        if let startAt, startAt > 0 {
-            // Before it loads anything, so that it doesn't load the start of the video
-            // for nothing. Rather a bit earlier than missing something.
-            let early = CMTime(seconds: isExact ? 0 : 8, preferredTimescale: 600)
-            next.seek(to: CMTime(seconds: startAt, preferredTimescale: 600), toleranceBefore: early, toleranceAfter: .zero, completionHandler: nil)
+        if !isThere {
+            if let startAt, startAt > 0 { Self.begin(next, at: startAt, isExact: isExact) }
+            player.replaceCurrentItem(with: next)
         }
-        player.replaceCurrentItem(with: next)
-        note("opens another way, \(ways.count) left, from \(startAt ?? 0)")
+        note(isThere ? "was ready, with a picture: \(hasPicture)" : "opens another way, \(ways.count) left, from \(startAt ?? 0)")
+        // It loads meanwhile: iOS can take a while for this.
+        try? AVAudioSession.sharedInstance().setCategory(.playback, mode: .moviePlayback)
+        try? AVAudioSession.sharedInstance().setActive(true)
         if staysPaused { player.pause() } else { go(patiently: isRestart) }
+    }
+
+    private static func item(of playlists: Playlists?) -> AVPlayerItem {
+        // The video servers want to see the same agent that asked for the video.
+        let asset = AVURLAsset(url: URL(string: "rusttube://stream/master.m3u8")!, options: [AVURLAssetHTTPUserAgentKey: YouTube.agent])
+        asset.resourceLoader.setDelegate(playlists, queue: .global(qos: .userInitiated))
+        let item = AVPlayerItem(asset: asset)
+        // Its index is there already. Left to itself iOS takes another one, and has to wait for that.
+        item.startsOnFirstEligibleVariant = true
+        return item
+    }
+
+    /// Before it loads anything, so that it doesn't load the start of the video for nothing.
+    /// Rather a bit earlier than missing something.
+    private static func begin(_ item: AVPlayerItem, at place: Double, isExact: Bool) {
+        let early = CMTime(seconds: isExact ? 0 : 8, preferredTimescale: 600)
+        item.seek(to: CMTime(seconds: place, preferredTimescale: 600), toleranceBefore: early, toleranceAfter: .zero, completionHandler: nil)
+    }
+
+    /// Loads the first seconds of a video that isn't open. Only while there is no other one.
+    func preload(_ new: Item, _ loaded: Loaded) {
+        let video = loaded.player
+        guard item == nil, held?.id != new.id || held?.loaded.reply != loaded.reply, !video.live, !video.video.isEmpty, video.audio != nil,
+              UIApplication.shared.applicationState == .active, surface.playerLayer.player != nil else { return }
+        let playlists = Playlists(loaded)
+        let first = Quality.first(of: video, most: Watching.shared.usualLimit)?.size
+        playlists.first = first
+        let next = Self.item(of: playlists)
+        let side = Quality.side(first ?? 0, video.video)
+        // The rest and more pixels are loaded when it plays.
+        (next.preferredForwardBufferDuration, next.preferredMaximumResolution) = (3, CGSize(width: side, height: side))
+        let place = Places.shared.start(of: new)
+        if let place, place > 0 { Self.begin(next, at: place, isExact: false) }
+        player.pause()
+        // Not on a television.
+        player.allowsExternalPlayback = false
+        player.replaceCurrentItem(with: next)
+        note("loads the start of a card at \(first ?? 0)p")
+        held = Held(id: new.id, loaded: loaded, playlists: playlists, item: next, startAt: place)
+    }
+
+    private func drop() {
+        guard held != nil else { return }
+        (held, hadPicture) = (nil, false)
+        player.replaceCurrentItem(with: nil)
     }
 
     /// Plays at the chosen speed. Every way to start goes through here. `patiently` loads
@@ -619,7 +696,7 @@ final class PlayerModel: NSObject {
         // Whoever goes back doesn't want the next video yet.
         if upNext != nil { stayHere() }
         // Still loading: it goes there as soon as it can.
-        guard player.currentItem?.status == .readyToPlay else {
+        guard held == nil, player.currentItem?.status == .readyToPlay else {
             let time = length > 0 ? min(max(time, 0), max(length - 0.2, 0)) : max(time, 0)
             (startAt, seconds, hasEnded, isExact) = (time, time, false, true)
             jumps += 1
@@ -741,7 +818,7 @@ final class PlayerModel: NSObject {
         Sponsor.shared.seek = { [weak self] in self?.seek(to: $0) }
         player.addPeriodicTimeObserver(forInterval: CMTime(value: 1, timescale: 4), queue: .main) { [weak self] time in
             MainActor.assumeIsolated {
-                guard let self, self.player.currentItem != nil, time.isNumeric, !self.isJumping, self.startAt == nil else { return }
+                guard let self, self.item != nil, self.player.currentItem != nil, time.isNumeric, !self.isJumping, self.startAt == nil else { return }
                 self.seconds = time.seconds
                 self.passQuickly()
                 Sponsor.shared.pass(self.seconds)
@@ -755,7 +832,7 @@ final class PlayerModel: NSObject {
 
         surface.playerLayer.publisher(for: \.isReadyForDisplay).receive(on: DispatchQueue.main).sink { [weak self] isReady in
             guard let self, isReady != hasPicture else { return }
-            if isReady {
+            if isReady, item != nil {
                 note("shows the first picture")
                 hadPicture = true
                 surface.keep(nil)
@@ -774,6 +851,7 @@ final class PlayerModel: NSObject {
         }.store(in: &watching)
         center.publisher(for: UIApplication.didEnterBackgroundNotification).sink { [weak self] _ in
             guard let self else { return }
+            if item == nil { drop() }
             // Nobody turns a phone they don't look at, and the sensors need power.
             Turning.follow(false)
             report(isLast: true)
@@ -1040,6 +1118,12 @@ final class PlayerModel: NSObject {
 
     /// Asked for shortly before the end, so that it starts without a wait.
     private func prepareNext() {
+        // Once somebody stays with a video: the first one below it is what they most likely tap.
+        if hasPicture, isOpen, -opened.timeIntervalSinceNow > 3, Ahead.isAllowed, let next, !next.live, early != next.id {
+            early = next.id
+            guard Ahead.shared.mayAsk(for: next.id) else { return }
+            Task { await YouTube.shared.lookAhead(next.id) }
+        }
         guard length > 40, length - seconds < 25, let next, prepared != next.id,
               !queue.isEmpty || Watching.shared.autoplays, !loops, sleep != .end else { return }
         prepared = next.id

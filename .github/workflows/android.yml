@@ -53,6 +53,12 @@ jobs:
           # One that acts as if YouTube cut videos off, to see how they go on. Nobody gets it.
           (cd android && ./gradlew --console=plain :app:assembleRelease -PtryBreaks=2)
           cp android/app/build/outputs/apk/release/app-release.apk build/RustTube-breaks.apk
+          # One that acts as if YouTube refused every video, and doesn't ask it for any.
+          (cd android && ./gradlew --console=plain :app:assembleRelease -PtryRefused=1)
+          cp android/app/build/outputs/apk/release/app-release.apk build/RustTube-refused.apk
+          # One that writes to the log how long a video takes to start.
+          (cd android && ./gradlew --console=plain :app:assembleRelease -PtryTimes=1)
+          cp android/app/build/outputs/apk/release/app-release.apk build/RustTube-times.apk
 
       - uses: actions/upload-artifact@v7
         with:
@@ -62,6 +68,16 @@ jobs:
       - uses: actions/upload-artifact@v7
         with:
           path: build/RustTube-breaks.apk
+          archive: false
+
+      - uses: actions/upload-artifact@v7
+        with:
+          path: build/RustTube-refused.apk
+          archive: false
+
+      - uses: actions/upload-artifact@v7
+        with:
+          path: build/RustTube-times.apk
           archive: false
 
       - uses: actions/upload-artifact@v7

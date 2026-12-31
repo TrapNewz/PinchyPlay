@@ -32,6 +32,10 @@ jobs:
         run: |
           swiftc app/Sources/DockRule.swift tools/dock-test.swift -o "$RUNNER_TEMP/dock"
           "$RUNNER_TEMP/dock"
+      - name: When YouTube is asked again
+        run: |
+          swiftc app/Sources/Refusal.swift tools/refusal-test.swift -o "$RUNNER_TEMP/refusal"
+          "$RUNNER_TEMP/refusal"
 
   app:
     name: iPhone app

@@ -1,5 +1,10 @@
 What is new in each Android version. The Publish button and the popup in the app show it.
 
+## 0.4.2
+- Videos start sooner: the one you will most likely tap is prepared before you tap it. A switch is under Watching: Start sooner
+- When YouTube refuses the app, for example with a VPN, you are told at once. Before, the app asked four times first, and again for every video
+- Another network or another VPN server: the app tries the video again by itself
+
 ## 0.4.0
 - Thumbnails are sharp again. Next to a video and in "For you", YouTube only names small pictures, so the app now asks for the big one
 - Channel logos show up instead of the first letter of the name, also with an account

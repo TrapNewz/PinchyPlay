@@ -53,6 +53,14 @@ enum Problem: LocalizedError {
     /// YouTube wants to know who asks: for its bot check, or because of someone's age.
     case stranger(String)
 
+    /// What a video gets while the app rests, see `Refusal`.
+    static let bot = Problem.stranger("bot")
+
+    static func isBot(_ error: Error) -> Bool {
+        guard case .stranger(let words) = error as? Problem else { return false }
+        return Refusal.isAboutBot(words)
+    }
+
     var errorDescription: String? {
         switch self {
         case .offline: said("No connection to YouTube. Check your internet and try again.")
@@ -62,8 +70,8 @@ enum Problem: LocalizedError {
         case .youtube(let words): said(words)
         // Theirs says to sign in, and that doesn't help here.
         case .stranger(let words):
-            ["bot", "бот", "机器人", "機器人", "ロボット", "로봇", "봇"].contains { words.lowercased().contains($0) }
-                ? said("YouTube takes this connection for a bot. Signing in doesn't change that. Turn off a VPN or change between Wi-Fi and mobile data, then try again.")
+            Refusal.isAboutBot(words)
+                ? said("YouTube refuses PinchyPlay on this connection. That happens a lot with a VPN: another server can help.")
                 : words
         }
     }
@@ -135,6 +143,9 @@ actor YouTube {
     private var isQuick = true
     /// The code that YouTube's video servers were asked about, see `isWelcome`.
     private var welcome: String?
+    private var refusal = Refusal()
+    /// Counts the networks, so that a refusal on the last one doesn't hold on this one.
+    private var networks = 0
     private var pages: [String: Kept<Watch>] = [:]
     private var players: [String: Kept<Loaded>] = [:]
     private var stamp: Int?
@@ -220,6 +231,13 @@ actor YouTube {
         if indexes.count > 40 { indexes = [:] }
         indexes[stream.url] = task
         return task
+    }
+
+    /// The two a video starts with.
+    private func loadIndexes(of player: Player) {
+        guard !player.live else { return }
+        if let video = Quality.first(of: player) { _ = indexTask(video) }
+        if let sound = player.audio { _ = indexTask(sound) }
     }
 
     /// Part of a file.
@@ -376,8 +394,13 @@ actor YouTube {
     /// Starts loading before anyone asks for it, the moment a finger touches a
     /// card. By the time it is lifted, part of the wait is over.
     func prepare(_ video: String) {
-        _ = playerTask(video)
+        if !isResting { _ = playerTask(video) }
         _ = pageTask(video)
+    }
+
+    /// For a card somebody may tap next. Only the video: the page is quick, and four times as large.
+    func lookAhead(_ video: String) {
+        if !isResting { _ = playerTask(video) }
     }
 
     func page(_ video: String) async throws -> Watch {
@@ -389,17 +412,36 @@ actor YouTube {
         }
     }
 
+    /// YouTube took the app for a bot a moment ago, so it isn't asked for videos.
+    var isResting: Bool { refusal.isResting() }
+
+    /// Someone tapped "Try again". The visitor stays.
+    func askAgain() { refusal.askAgain() }
+
+    /// The refusal was about the old network, and so are the addresses of streams. The visitor stays.
+    func networkChanged() {
+        networks += 1
+        refusal.askAgain()
+        players = [:]
+    }
+
     func player(_ video: String) async throws -> Loaded {
+        // What was loaded before still plays.
+        if isResting, players[video]?.isFresh != true { throw Problem.bot }
+        let network = networks
         do {
             return try await playerTask(video).value
         } catch {
+            // A question from the old network says nothing about this one.
+            if network != networks, !(error is CancellationError) { return try await playerTask(video).value }
             players[video] = nil
             throw error
         }
     }
 
     /// The video servers refuse this visitor. The same one would only be refused again, and what
-    /// was asked for already belongs to it, too.
+    /// was asked for already belongs to it, too. A refusal as a bot stays: another visitor would
+    /// only be a way around it.
     func changeVisitor() {
         (visitor, visitorRequest, welcome, isQuick) = (nil, nil, nil, false)
         players = [:]
@@ -456,11 +498,7 @@ actor YouTube {
                 players[video] = nil
                 throw error
             }
-            let player = loaded.player
-            if !player.live {
-                if let video = Quality.first(of: player) { _ = indexTask(video) }
-                if let sound = player.audio { _ = indexTask(sound) }
-            }
+            loadIndexes(of: loaded.player)
             return loaded
         }
         players = players.filter { $0.value.isFresh }
@@ -468,16 +506,25 @@ actor YouTube {
         return task
     }
 
-    /// Asks as another visitor when YouTube doesn't want the first one. Only about a third of
-    /// them are welcome everywhere.
+    /// Asks as another visitor when the video servers cut the first one off. Only about a third of
+    /// them are welcome everywhere. When YouTube takes the app for a bot, it ends at once.
     private func find(_ video: String) async throws -> Loaded {
+        let network = networks
         var refusals = 0
         /// Better than nothing: it plays for a while.
         var last: Loaded?
         while true {
             let code = await visitorCode()
+            // Another video was refused meanwhile.
+            if isResting {
+                if let last { return last }
+                throw Problem.bot
+            }
             do {
                 let loaded = try await ask(for: video, as: code)
+                if network == networks { refusal.worked() }
+                // While the servers are asked about the visitor, and not after it.
+                loadIndexes(of: loaded.player)
                 if loaded.player.live || code != nil && code == welcome || refusals >= 5 { return loaded }
                 guard let isWelcome = await isWelcome(loaded) else { return loaded }
                 if isWelcome {
@@ -486,14 +533,10 @@ actor YouTube {
                 }
                 last = loaded
             } catch Problem.stranger(let words) {
-                guard refusals < 3 else {
-                    // Four visitors heard the same, so it is about the video. The good one stays.
-                    if let welcome { (visitor, visitorRequest) = (welcome, nil) }
-                    if let last { return last }
-                    throw Problem.stranger(words)
-                }
-                // "Sign in to confirm you're not a bot" is about the visitor, and not about the account.
-                try await Task.sleep(for: .milliseconds(400))
+                // About the connection or about someone's age. Nobody else is sent to ask again.
+                if network == networks, Refusal.isAboutBot(words) { refusal.refused() }
+                if let last { return last }
+                throw Problem.stranger(words)
             }
             refusals += 1
             isQuick = false
@@ -521,6 +564,8 @@ actor YouTube {
         }
         visitorRequest = request
         let code = await request.value
+        // Dropped meanwhile, for example because this is another network.
+        guard visitorRequest == request else { return visitor ?? code }
         visitor = visitor ?? code
         if code == nil { visitorRequest = nil }
         return visitor

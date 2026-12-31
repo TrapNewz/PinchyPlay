@@ -283,6 +283,7 @@ fun WatchingPage(page: Page, room: PaddingValues) = SettingsPage("Watching", pag
             Settings.savesInternet = it
             Playing.fit()
         }
+        SwitchRow("Start sooner", "The video you will most likely tap is prepared already. Uses a little more internet.", Settings.startsSooner) { Settings.startsSooner = it }
         SwitchRow("Quick quality", "Automatic quality starts as sharp as your internet allowed last time, and gets sharper at once when the internet gets faster. Turned off, the player chooses alone. Counts from the next video on.", Settings.leadsQuality) { Settings.leadsQuality = it }
     }
     Rows("Language") {

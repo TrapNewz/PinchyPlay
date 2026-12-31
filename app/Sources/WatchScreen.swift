@@ -733,6 +733,8 @@ private struct Controls: View {
         ZStack {
             LinearGradient(colors: [.black.opacity(0.55), .black.opacity(0.15), .black.opacity(0.65)], startPoint: .top, endPoint: .bottom)
                 .allowsHitTesting(false)
+            // Words have to be read, also over a bright picture with words of its own.
+            if model.problem != nil { Color.black.opacity(0.6).allowsHitTesting(false) }
             if let problem = model.problem {
                 VStack(spacing: 14) {
                     Text(said(problem)).font(.words).multilineTextAlignment(.center).lineLimit(4)

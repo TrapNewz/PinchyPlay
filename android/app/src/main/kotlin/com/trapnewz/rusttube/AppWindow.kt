@@ -103,6 +103,8 @@ class App : Application() {
         HomeStore.open(this)
         Logos.open(this)
         Playing.open(this)
+        Ahead.open(this)
+        Networks.open(this)
         Updates.open(this)
         Sharp.open()
     }

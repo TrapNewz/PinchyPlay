@@ -38,7 +38,10 @@ enum Quality {
     static func first(of player: Player, most: Int? = nil) -> Stream? {
         // Who loads early doesn't know the screen yet. It is hardly ever another one than before.
         let most = most ?? known.withLock { $0.most }
-        let small = most > 0 ? min(most, 480) : 480
+        // Sharp from the start where the internet was fast enough for it the last time.
+        let (known, sound) = (speed, player.audio?.bitrate ?? 0)
+        let quick = player.video.first { $0.size <= (most > 0 ? most : 720) && known > 3 * Double($0.bitrate + sound) }?.size ?? 0
+        let small = max(quick, most > 0 ? min(most, 480) : 480)
         let size = isOurs ? Core.answer(Now(player, speed: speed, most: most))?.size : small
         return player.video.first { $0.size <= size ?? small } ?? player.video.last
     }
@@ -132,6 +135,8 @@ final class Sharpness {
     private var watching: AnyCancellable?
     /// These are our own streams, and every one of them is in the list.
     private var isOurs = false
+    /// On mobile data when it began. A speed counts only for the network it was measured on.
+    private var wasMobile = false
     /// Since when it should load the height that was chosen.
     private var since: Date?
     var note: (String) -> Void = { _ in }
@@ -146,6 +151,7 @@ final class Sharpness {
         stop()
         (self.item, self.player, self.video, self.wish, self.isOurs) = (item, player, video, wish, isOurs)
         since = nil
+        wasMobile = Quality.isMobile
         isLed = isOurs && Quality.isOurs
         (memory, counted, asked) = (nil, (0, 0, 0), Date())
         look()
@@ -198,8 +204,12 @@ final class Sharpness {
 
     func stop() {
         looking?.cancel()
+        if let memory, memory.measured {
+            Quality.speed = memory.speed
+        } else if let item, wasMobile == Quality.isMobile, case let speed = speed(item), speed > 0 {
+            Quality.speed = speed
+        }
         (looking, watching, item) = (nil, nil, nil)
-        if let memory, memory.measured { Quality.speed = memory.speed }
         memory = nil
     }
 
@@ -220,6 +230,7 @@ final class Sharpness {
 
     private func look() {
         guard let item else { return }
+        if memory == nil { Quality.keep(most: wish.most) }
         guard isLed, let video, let answer = ask(item, video) else {
             return set(item, size: wish.chosen > 0 ? wish.chosen : wish.most, ahead: wish.ahead)
         }
@@ -229,7 +240,6 @@ final class Sharpness {
 
     private func ask(_ item: AVPlayerItem, _ video: Player) -> Quality.Answer? {
         var now = Quality.Now(video, speed: Quality.speed, most: wish.most)
-        if memory == nil { Quality.keep(most: wish.most) }
         let events = item.accessLog()?.events ?? []
         // Everything since the start of the video
         let sum = (
