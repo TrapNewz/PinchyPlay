@@ -1,6 +1,8 @@
 // Only for trying things out: with -PtryBreaks=2 the app acts as if YouTube refused the first
-// two loads of a video, 15 and 30 seconds after they began. Without it nothing of this is in
-// the app.
+// two loads of a video, 15 and 30 seconds after they began. With -PtryRefused=1 it acts as if
+// YouTube took it for a bot at every video, and doesn't ask for any. With -PtryTimes=1 it only
+// writes the log, with the times since the tap: adb logcat -s PinchyPlay. Without them nothing of
+// this is in the app.
 
 package com.trapnewz.rusttube
 
@@ -16,8 +18,10 @@ import androidx.media3.datasource.HttpDataSource
 object Trial {
     private var loads = 0
 
+    val isRefused get() = BuildConfig.TRY_REFUSED > 0
+
     inline fun note(words: () -> String) {
-        if (BuildConfig.TRY_BREAKS > 0) Log.i("PinchyPlay", words())
+        if (BuildConfig.TRY_BREAKS > 0 || BuildConfig.TRY_TIMES > 0) Log.i("PinchyPlay", words())
     }
 
     fun breaking(web: DataSource.Factory): DataSource.Factory {

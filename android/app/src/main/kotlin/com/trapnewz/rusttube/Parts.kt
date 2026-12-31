@@ -88,6 +88,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.onVisibilityChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.semantics.Role
@@ -312,7 +313,7 @@ fun Context.share(address: String) {
 }
 
 @Composable
-fun LargeCard(item: Item, all: List<Item>) = Touchable(item, all) {
+fun LargeCard(item: Item, all: List<Item>) = Touchable(item, all, Modifier.onVisibilityChanged(minFractionVisible = 0.7f) { Ahead.shows(item, it) }) {
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Thumbnail(item, Modifier.fillMaxWidth().aspectRatio(16f / 9f), 22.dp)
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
