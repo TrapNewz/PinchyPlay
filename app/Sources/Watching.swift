@@ -52,14 +52,14 @@ final class Watching {
         didSet {
             save(fitsScreen, "fitsScreen")
             PlayerModel.shared.fitToScreen()
+            ShortsModel.shared.fitToLimit()
         }
     }
     /// The tallest picture on Wi-Fi and on mobile data, 0 for automatic.
     var wifiHeight: Int { didSet { save(wifiHeight, "wifiHeight") } }
     var mobileHeight: Int { didSet { save(mobileHeight, "mobileHeight") } }
 
-    /// The tallest picture of a Short, 0 for automatic. Not the same as for videos: a Short is
-    /// small and over soon.
+    /// The tallest picture of a Short, 0 for automatic. The button in Shorts changes it, too.
     var shortsHeight: Int {
         didSet {
             save(shortsHeight, "shortsHeight")
@@ -67,7 +67,17 @@ final class Watching {
         }
     }
 
-    fileprivate(set) var isMobile = false { didSet { if isMobile != oldValue { PlayerModel.shared.fitToScreen() } } }
+    /// The core decides how sharp a video gets, and not Apple's player. From the next video on.
+    var leadsQuality: Bool { didSet { Quality.isOurs = leadsQuality } }
+
+    fileprivate(set) var isMobile = false {
+        didSet {
+            guard isMobile != oldValue else { return }
+            Quality.isMobile = isMobile
+            PlayerModel.shared.fitToScreen()
+            ShortsModel.shared.fitToLimit()
+        }
+    }
     @ObservationIgnored private let network = NWPathMonitor()
 
     private init() {
@@ -105,6 +115,7 @@ final class Watching {
         wifiHeight = saved.integer(forKey: "wifiHeight")
         mobileHeight = saved.integer(forKey: "mobileHeight")
         shortsHeight = saved.integer(forKey: "shortsHeight")
+        leadsQuality = Quality.isOurs
         network.pathUpdateHandler = { path in
             let isMobile = path.isExpensive
             Task { @MainActor in Watching.shared.isMobile = isMobile }
@@ -140,6 +151,12 @@ enum Sleep: Hashable {
 struct WatchingPage: View {
     @State private var watching = Watching.shared
     @State private var pip = PiP.shared
+    #if DEBUG
+    // MEASURE
+    @AppStorage("tryWay") private var way = 3
+    @AppStorage("tryNet") private var net = 0
+    @AppStorage("tryFlush") private var flush = false
+    #endif
     @State private var features = Features.shared
     @Environment(\.palette) private var palette
     @Environment(\.isGlass) private var isGlass
@@ -168,9 +185,17 @@ struct WatchingPage: View {
             Rows(title: "Speed and quality") {
                 choice("Speed", $watching.usualSpeed, Speeds.all.map(Double.init)) { Speeds.name(Float($0)) }
                 choice("Speed while you hold the video", $watching.holdSpeed, [1.25, 1.5, 1.75, 2, 2.5, 3, 4, 5]) { Speeds.name(Float($0)) }
-                choice("Quality on Wi-Fi", $watching.wifiHeight, [0, 2160, 1440, 1080, 720, 480, 360], height)
-                choice("Quality on mobile data", $watching.mobileHeight, [0, 1080, 720, 480, 360, 240, 144], height)
+                choice("Quality on Wi-Fi", $watching.wifiHeight, [0, 2160, 1440, 1080, 720, 480, 360], Self.height)
+                choice("Quality on mobile data", $watching.mobileHeight, [0, 1080, 720, 480, 360, 240, 144], Self.height)
                 toggle("Save internet", "With automatic quality: as sharp as the screen can show and not more, and less with the screen off. A quality you choose yourself is always loaded.", $watching.fitsScreen)
+                toggle("Quick quality", "PinchyPlay itself chooses the automatic quality: it starts as sharp as your internet allowed the last time, and follows it. Turned off, Apple's player chooses. Counts from the next video on.", $watching.leadsQuality)
+                #if DEBUG
+                // MEASURE
+                ChoiceRow(name: "Way", value: $way, all: [0, 1, 2, 3]) { "way \($0)" }
+                ChoiceRow(name: "Net", value: $net, all: [0, 600, 1500, 3000, 6000, 12000, 20000]) { "\($0) kbit" }
+                Toggle("Flush", isOn: $flush)
+                Button("Forget speed") { UserDefaults.standard.set(0, forKey: "wifiSpeed"); UserDefaults.standard.set(0, forKey: "mobileSpeed") }
+                #endif
                 toggle("Remember for each channel", "A channel keeps the speed and captions you choose while watching it.", features.toggle(.habits))
                 if features.isOn(.habits), !features.habits.isEmpty {
                     Button { Router.shared.show(.habits) } label: {
@@ -207,7 +232,7 @@ struct WatchingPage: View {
         }
     }
 
-    private func height(_ height: Int) -> String { height == 0 ? said("Automatic") : said("Up to %lldp").replacingOccurrences(of: "%lld", with: String(height)) }
+    static func height(_ height: Int) -> String { height == 0 ? said("Automatic") : said("Up to %lldp").replacingOccurrences(of: "%lld", with: String(height)) }
 
     private func toggle(_ name: String, _ words: String, _ isOn: Binding<Bool>) -> some View {
         Toggle(isOn: isOn) { Explained(name: name, words: words) }.toggleStyle(MaterialSwitch()).row(palette)

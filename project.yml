@@ -25,6 +25,8 @@ targets:
         # Sound goes on when the phone is locked
         UIBackgroundModes: [audio]
         UIAppFonts: [GoogleSansFlex.ttf]
+        # MEASURE
+        NSAppTransportSecurity: {NSAllowsLocalNetworking: true, NSAllowsArbitraryLoads: true}
         # 120 pictures a second on phones that can
         CADisableMinimumFrameDurationOnPhone: true
         ITSAppUsesNonExemptEncryption: false
