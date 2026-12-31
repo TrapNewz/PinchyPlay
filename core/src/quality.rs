@@ -133,7 +133,13 @@ pub fn decide(now: &Now) -> Option<Answer> {
         let is_whole = now.left > 0.0 && now.buffered > now.left - 1.0;
         let falls = now.buffered < memory.buffered && !is_whole;
         if now.stalls > 0 {
-            memory.patience = (memory.patience * 2.0).clamp(10.0, 60.0);
+            // On a fast connection that is soon over, and then it may be sharp again.
+            let calm = if need(current) * 3.0 <= speed {
+                THIN
+            } else {
+                CALM
+            };
+            memory.patience = (memory.patience * 2.0).clamp(calm, 60.0);
             if is_whole {
                 current.size
             } else {
@@ -349,6 +355,22 @@ mod tests {
             ..now()
         };
         assert_eq!(decide(&own).unwrap().ahead, 0.0);
+    }
+
+    #[test]
+    fn after_a_stop_it_waits_longer_on_a_slow_connection() {
+        let patience = |speed: f64| {
+            let stop = Now {
+                stalls: 1,
+                buffered: 0.0,
+                memory: known(1080, speed),
+                ..now()
+            };
+            let answer = decide(&stop).unwrap();
+            assert_eq!(answer.size, 720);
+            answer.memory.patience
+        };
+        assert!(patience(100e6) < patience(5e6));
     }
 
     // A whole video on an invented connection, once with this and once the way Android's

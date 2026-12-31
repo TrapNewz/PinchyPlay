@@ -155,7 +155,7 @@ object Playing {
     private var recovery = Recovery()
     /** What is in the player got as far as playing. */
     private var wasReady = false
-    /** When it jumped last. It loads then, and that says nothing about the internet. */
+    /** When it jumped last or got another quality. It loads then, and that says nothing about the internet. */
     private var jumped = 0L
     /** Someone chose the place. Nothing may move it by itself anymore. */
     private var hasJumped = false
@@ -695,6 +695,8 @@ object Playing {
         limit = height
         // Whoever watches one Short after the other doesn't want to choose again each time.
         if (item?.kind == Kind.SHORT) Settings.shortsHeight = height
+        // The player loads what comes next again, and that is no fault of the internet.
+        jumped = SystemClock.elapsedRealtime()
         applyLimit()
     }
 

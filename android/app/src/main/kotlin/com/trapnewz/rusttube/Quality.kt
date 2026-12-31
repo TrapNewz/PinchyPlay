@@ -38,7 +38,7 @@ object Quality {
         var memory: JsonElement? = null
         var size = Int.MAX_VALUE
         var asked = 0L
-        var stalls = 0
+        var stalls = Quality.stalls
     }
 
     @Volatile private var now: Now? = null
@@ -101,7 +101,7 @@ object Quality {
         if (now != null) 0L else DEFAULT_MIN_DURATION_FOR_QUALITY_INCREASE_MS.toLong(),
         if (now != null) Int.MAX_VALUE.toLong() else DEFAULT_MAX_DURATION_FOR_QUALITY_DECREASE_MS.toLong(),
         // Full screen gets sharp after these seconds, and not only once everything small has played.
-        12_000L, DEFAULT_MAX_WIDTH_TO_DISCARD, DEFAULT_MAX_HEIGHT_TO_DISCARD, DEFAULT_BANDWIDTH_FRACTION,
+        if (now != null) 8_000L else 12_000L, DEFAULT_MAX_WIDTH_TO_DISCARD, DEFAULT_MAX_HEIGHT_TO_DISCARD, DEFAULT_BANDWIDTH_FRACTION,
         DEFAULT_BUFFERED_FRACTION_TO_LIVE_EDGE_FOR_QUALITY_INCREASE, checkpoints, Clock.DEFAULT,
     ) {
         override fun updateSelectedTrack(
