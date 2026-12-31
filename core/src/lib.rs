@@ -9,6 +9,7 @@
 pub mod account;
 pub mod comments;
 pub mod feed;
+pub mod glow;
 pub mod hls;
 pub mod json;
 pub mod newest;
@@ -270,4 +271,7 @@ functions! {
 
     /// RGBA pixels in, the colour that suits the picture best out, as `#rrggbb`.
     rt_seed(input) { Some(format!("#{:06x}", theme::seed_from_pixels(input)).into_bytes()) }
+
+    /// A tiny picture of a video as RGBA pixels in, the light around it out, see [`glow::glow`].
+    rt_glow(input) { glow::glow(input) }
 }
