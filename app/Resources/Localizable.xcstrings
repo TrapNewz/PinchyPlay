@@ -8557,25 +8557,25 @@
         }
       }
     },
-    "Turned off, they are out of the way and nobody is asked at the start. Nothing in them is lost.": {
+    "Turned off, nobody is asked at the start, and Profiles moves down to App on that page. Nothing in them is lost.": {
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Turned off, they are out of the way and nobody is asked at the start. Nothing in them is lost."
+            "value": "Turned off, nobody is asked at the start, and Profiles moves down to App on that page. Nothing in them is lost."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Désactivés, ils ne gênent plus et rien n'est demandé au démarrage. Rien de leur contenu n'est perdu."
+            "value": "Désactivés, rien n'est demandé au démarrage et Profils passe plus bas, sous App, sur cette page. Rien de leur contenu n'est perdu."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "关闭后它们会隐藏，启动时也不再询问。其中的内容不会丢失。"
+            "value": "关闭后，启动时不再询问，“个人资料”会移到该页面下方的“应用”里。其中的内容不会丢失。"
           }
         }
       }

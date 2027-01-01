@@ -446,7 +446,7 @@ struct ProfilesPage: View {
             }
             Rows(title: "On the page You") {
                 Toggle(isOn: $profiles.isShown.animation(Motion.effect)) {
-                    Explained(name: "Profiles on the You page", words: "Turned off, they are out of the way and nobody is asked at the start. Nothing in them is lost.")
+                    Explained(name: "Profiles on the You page", words: "Turned off, nobody is asked at the start, and Profiles moves down to App on that page. Nothing in them is lost.")
                 }
                 .toggleStyle(MaterialSwitch())
                 .row(palette)

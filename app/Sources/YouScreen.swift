@@ -33,6 +33,8 @@ struct YouScreen: View {
                     }
                 }
                 Rows(title: "App") {
+                    // The way back to them when they are not on top of this page.
+                    if !profiles.isShown, !profiles.current.isAnonymous { row("Profiles", "person.2", .profiles, "Names, colors, and how the app starts") }
                     row("Updates", "arrow.down.circle", .updates, String(localized: "Version \(Updates.mine)"))
                     row("Report a bug", "ladybug", .report(.bug), "Something doesn't work")
                     row("Request a feature", "lightbulb", .report(.idea), "Something you wish for")
