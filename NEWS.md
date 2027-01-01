@@ -2,6 +2,14 @@
 
 The button "Publish" on GitHub shows the part of the current version.
 
+## 0.4.3
+
+- Profiles: everyone who uses the app can have their own, at the top of You. Each has its own YouTube sign-in, history, searches, recommendations, folders and hidden words. What you have now stays as it is and becomes the first one
+- Anonymous: a profile for searching and watching without an account. It saves nothing, and it is empty again when you leave it or close the app. YouTube and your network still see your connection
+- When the app starts, it opens the last profile, or asks who is watching. You choose that under Manage profiles
+- Changing the profile closes the video. Its place stays with the profile that watched it
+- Don't need profiles? Turn them off under Manage profiles
+
 ## 0.4.2
 
 - Videos start sooner: the one you will most likely tap is prepared before you tap it. On the iPhone its first seconds are loaded on Wi-Fi, and so is the start of the next Short. So that YouTube has less reason to refuse the app, it asks for twenty videos in ten minutes at most this way. A switch is under Watching: Start sooner

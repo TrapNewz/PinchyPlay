@@ -178,7 +178,7 @@ struct ListsPage: View {
                 Toggle(isOn: $suggests) { Explained(name: "Suggestions while you search", words: "YouTube gets the letters while you type, without your name, and says what fits.") }
                     .toggleStyle(MaterialSwitch()).row(palette)
                 Toggle(isOn: $searches.isKept) { Explained(name: "Remember searches", words: "The last 12, on this iPhone only. Turning it off forgets them.") }
-                    .toggleStyle(MaterialSwitch()).row(palette)
+                    .toggleStyle(MaterialSwitch()).disabled(Profiles.shared.current.isAnonymous).row(palette)
             }
             Rows(title: "Hidden words") {
                 toggle("Hide videos by their title", "On Home, under Subscriptions and below videos. Searching still finds them.", features.toggle(.words))

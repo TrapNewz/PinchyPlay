@@ -274,7 +274,7 @@ private struct CommentsSheet: View {
                     .accessibilityLabel("Send")
                 }
             } else {
-                Text("Sign in under You to write a comment.").font(.small).foregroundStyle(palette[.onSurfaceVariant])
+                Text(said(Profiles.shared.current.isAnonymous ? "Not while you are anonymous" : "Sign in under You to write a comment.")).font(.small).foregroundStyle(palette[.onSurfaceVariant])
             }
         }
         .padding(.horizontal, 16)

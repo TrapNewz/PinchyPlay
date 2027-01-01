@@ -556,7 +556,7 @@ private struct Controls: View {
             if model.isWaiting, model.problem == nil { Loader(size: 60).allowsHitTesting(false) }
             if let jump { ring(jump) }
             LikeBurst(burst: liked)
-            if wantsAccount { pill("Sign in to like", "person.crop.circle").frame(maxHeight: .infinity, alignment: .top).padding(.top, 14) }
+            if wantsAccount { pill(Profiles.shared.current.isAnonymous ? "Not while you are anonymous" : "Sign in to like", Profiles.shared.current.isAnonymous ? "sunglasses" : "person.crop.circle").frame(maxHeight: .infinity, alignment: .top).padding(.top, 14) }
             CaptionLine(isWide: isWide, isRaised: isVisible)
             if model.isQuiet, !model.isHeld { pill("Silence", "hare.fill").frame(maxHeight: .infinity, alignment: .top).padding(.top, 14) }
             if model.isHeld { pill(Speeds.name(model.heldSpeed), "forward.fill").frame(maxHeight: .infinity, alignment: .top).padding(.top, 14) }

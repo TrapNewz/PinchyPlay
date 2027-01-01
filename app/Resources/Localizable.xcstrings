@@ -691,6 +691,52 @@
         }
       }
     },
+    "Anonymous": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Anonymous"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Anonyme"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "匿名"
+          }
+        }
+      }
+    },
+    "Anonymous: nothing is saved": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Anonymous: nothing is saved"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Anonyme : rien n'est enregistré"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "匿名：不会保存任何内容"
+          }
+        }
+      }
+    },
     "Another mix": {
       "extractionState": "manual",
       "localizations": {
@@ -806,6 +852,29 @@
         }
       }
     },
+    "Ask which profile": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ask which profile"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Demander quel profil"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "询问使用哪个资料"
+          }
+        }
+      }
+    },
     "Asking GitHub": {
       "extractionState": "manual",
       "localizations": {
@@ -917,6 +986,29 @@
           "stringUnit": {
             "state": "translated",
             "value": "后退 10 秒"
+          }
+        }
+      }
+    },
+    "Back to %@": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Back to %@"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Revenir à %@"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "返回“%@”"
           }
         }
       }
@@ -1151,6 +1243,29 @@
         }
       }
     },
+    "Change profile": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Change profile"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Modifier le profil"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "更改资料"
+          }
+        }
+      }
+    },
     "Check for updates": {
       "extractionState": "manual",
       "localizations": {
@@ -1285,6 +1400,29 @@
           "stringUnit": {
             "state": "translated",
             "value": "颜色"
+          }
+        }
+      }
+    },
+    "Color %lld": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Color %lld"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Couleur %lld"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "颜色 %lld"
           }
         }
       }
@@ -1745,6 +1883,29 @@
           "stringUnit": {
             "state": "translated",
             "value": "不再提醒更新"
+          }
+        }
+      }
+    },
+    "Each one has its own sign-in, history and searches, and none sees those of another. YouTube can still tell that they come from the same internet address.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Each one has its own sign-in, history and searches, and none sees those of another. YouTube can still tell that they come from the same internet address."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Chacun a sa connexion, son historique et ses recherches, et aucun ne voit ceux d'un autre. YouTube peut quand même voir qu'ils viennent de la même adresse Internet."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "每个资料都有自己的登录、历史记录和搜索，互相看不到。YouTube 仍能看出它们来自同一个互联网地址。"
           }
         }
       }
@@ -3037,6 +3198,29 @@
         }
       }
     },
+    "It gets its own YouTube sign-in, history, searches and recommendations.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "It gets its own YouTube sign-in, history, searches and recommendations."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Il a sa propre connexion YouTube, son historique, ses recherches et ses recommandations."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "它有自己的 YouTube 登录、历史记录、搜索和推荐。"
+          }
+        }
+      }
+    },
     "It goes away on the way down and comes back on the way up.": {
       "extractionState": "manual",
       "localizations": {
@@ -3079,6 +3263,52 @@
           "stringUnit": {
             "state": "translated",
             "value": "由其社区标记要跳过的片段。CC BY-NC-SA 4.0"
+          }
+        }
+      }
+    },
+    "Its sign-in, history, searches, folders and places in videos are deleted from this iPhone. What is in its YouTube account stays there.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Its sign-in, history, searches, folders and places in videos are deleted from this iPhone. What is in its YouTube account stays there."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sa connexion, son historique, ses recherches, ses dossiers et ses positions dans les vidéos sont effacés de cet iPhone. Ce qui est dans son compte YouTube y reste."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "它的登录信息、历史记录、搜索、文件夹和视频进度都会从此 iPhone 删除。YouTube 账号中的内容会保留。"
+          }
+        }
+      }
+    },
+    "Its YouTube sign-in, history, searches, recommendations, folders, hidden words, and what is remembered for a channel. The look of the app and the player are the same for all.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Its YouTube sign-in, history, searches, recommendations, folders, hidden words, and what is remembered for a channel. The look of the app and the player are the same for all."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sa connexion YouTube, son historique, ses recherches, ses recommandations, ses dossiers, ses mots masqués et ce qui est retenu pour une chaîne. L'apparence de l'app et le lecteur sont les mêmes pour tous."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "YouTube 登录、历史记录、搜索、推荐、文件夹、隐藏词，以及为频道记住的设置。App 外观和播放器对所有资料都相同。"
           }
         }
       }
@@ -3681,6 +3911,29 @@
         }
       }
     },
+    "Manage profiles": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Manage profiles"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Gérer les profils"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "管理个人资料"
+          }
+        }
+      }
+    },
     "Many videos have dubs made by a computer. Original always plays the language the video was made in, also when a video doesn't have the language you choose here. Second captions show up below the normal ones once you turn those on in the player. Tap them to hear a sentence again.": {
       "extractionState": "manual",
       "localizations": {
@@ -3723,6 +3976,29 @@
           "stringUnit": {
             "state": "translated",
             "value": "Material"
+          }
+        }
+      }
+    },
+    "Me": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Me"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Moi"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "我"
           }
         }
       }
@@ -3865,6 +4141,52 @@
         }
       }
     },
+    "Name": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Name"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nom"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "名称"
+          }
+        }
+      }
+    },
+    "Name, color, remove": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Name, color, remove"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nom, couleur, suppression"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "名称、颜色、移除"
+          }
+        }
+      }
+    },
     "Name, like Gaming": {
       "extractionState": "manual",
       "localizations": {
@@ -3884,6 +4206,29 @@
           "stringUnit": {
             "state": "translated",
             "value": "名称，例如“游戏”"
+          }
+        }
+      }
+    },
+    "Names, colors, and who is asked at the start": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Names, colors, and who is asked at the start"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Noms, couleurs et choix au démarrage"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "名称、颜色和启动时的选择"
           }
         }
       }
@@ -3934,6 +4279,29 @@
         }
       }
     },
+    "New": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "New"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nouveau"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "新建"
+          }
+        }
+      }
+    },
     "New folder": {
       "extractionState": "manual",
       "localizations": {
@@ -3953,6 +4321,29 @@
           "stringUnit": {
             "state": "translated",
             "value": "新建文件夹"
+          }
+        }
+      }
+    },
+    "New profile": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "New profile"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nouveau profil"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "新建资料"
           }
         }
       }
@@ -4233,6 +4624,75 @@
         }
       }
     },
+    "Nobody is signed in there, and the app keeps nothing: no history, no searches, no places in videos. YouTube, your internet provider and your network still see your connection, so it doesn't hide you from them.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nobody is signed in there, and the app keeps nothing: no history, no searches, no places in videos. YouTube, your internet provider and your network still see your connection, so it doesn't hide you from them."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Personne n'y est connecté, et l'app ne garde rien : ni historique, ni recherches, ni positions dans les vidéos. YouTube, ton fournisseur d'accès et ton réseau voient toujours ta connexion : ça ne te cache pas d'eux."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "匿名时没有登录任何账号，App 也不保留任何内容：没有历史记录、搜索或视频进度。YouTube、你的网络运营商和所用网络仍能看到你的连接，因此它不会让你对他们隐身。"
+          }
+        }
+      }
+    },
+    "Nobody is signed in, and no video, search or place in a video is saved. All of it is gone when you leave or close the app.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nobody is signed in, and no video, search or place in a video is saved. All of it is gone when you leave or close the app."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Personne n'est connecté, et aucune vidéo, recherche ou position n'est enregistrée. Tout disparaît quand tu quittes ce profil ou fermes l'app."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "没有登录任何账号，也不会保存视频、搜索或进度。离开匿名或关闭 App 后全部消失。"
+          }
+        }
+      }
+    },
+    "Nobody is signed in, and nothing you search for or watch is saved here. YouTube and your network still see your connection.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nobody is signed in, and nothing you search for or watch is saved here. YouTube and your network still see your connection."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Personne n'est connecté, et rien de ce que tu cherches ou regardes n'est enregistré ici. YouTube et ton réseau voient toujours ta connexion."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "没有登录任何账号，你搜索和观看的内容都不会保存在这里。YouTube 和你的网络仍能看到你的连接。"
+          }
+        }
+      }
+    },
     "Nobody says that.": {
       "extractionState": "manual",
       "localizations": {
@@ -4252,6 +4712,29 @@
           "stringUnit": {
             "state": "translated",
             "value": "没有人说过这个。"
+          }
+        }
+      }
+    },
+    "None are kept. YouTube gets a new visitor code each time PinchyPlay starts, and another one for each profile.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "None are kept. YouTube gets a new visitor code each time PinchyPlay starts, and another one for each profile."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Aucun n'est gardé. YouTube reçoit un nouveau code visiteur à chaque démarrage de PinchyPlay, et un autre pour chaque profil."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "不保留任何 Cookie。每次启动 PinchyPlay，YouTube 都会得到新的访客代码，每个资料也各不相同。"
           }
         }
       }
@@ -4325,6 +4808,52 @@
         }
       }
     },
+    "Not signed in": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Not signed in"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Non connecté"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "未登录"
+          }
+        }
+      }
+    },
+    "Not while you are anonymous": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Not while you are anonymous"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pas en mode anonyme"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "匿名时不可用"
+          }
+        }
+      }
+    },
     "Nothing fits right now. Try more time.": {
       "extractionState": "manual",
       "localizations": {
@@ -4367,6 +4896,29 @@
           "stringUnit": {
             "state": "translated",
             "value": "这里什么都没有。"
+          }
+        }
+      }
+    },
+    "Nothing to choose while anonymous": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nothing to choose while anonymous"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Rien à choisir en anonyme"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "匿名时无需选择"
           }
         }
       }
@@ -4555,6 +5107,52 @@
         }
       }
     },
+    "On the page You": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "On the page You"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sur la page Toi"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "在“我的”页面"
+          }
+        }
+      }
+    },
+    "Only after the app was really closed, not each time you come back to it.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Only after the app was really closed, not each time you come back to it."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Seulement après une vraie fermeture de l'app, pas à chaque retour."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "仅在 App 真正关闭后询问，而不是每次返回时。"
+          }
+        }
+      }
+    },
     "Only of this app, at github.com/TrapNewz/PinchyPlay-TV.": {
       "extractionState": "manual",
       "localizations": {
@@ -4624,6 +5222,29 @@
         }
       }
     },
+    "Open now": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Open now"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ouvert"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "当前"
+          }
+        }
+      }
+    },
     "Open PiP by itself": {
       "extractionState": "manual",
       "localizations": {
@@ -4643,6 +5264,52 @@
           "stringUnit": {
             "state": "translated",
             "value": "自动开启画中画"
+          }
+        }
+      }
+    },
+    "Opens the one you used last, also the anonymous one.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Opens the one you used last, also the anonymous one."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ouvre celui que tu as utilisé en dernier, même l'anonyme."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "打开你上次使用的资料，匿名也一样。"
+          }
+        }
+      }
+    },
+    "Opens this profile": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Opens this profile"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ouvre ce profil"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "打开此资料"
           }
         }
       }
@@ -5176,6 +5843,75 @@
         }
       }
     },
+    "Profile %lld": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Profile %lld"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Profil %lld"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "资料 %lld"
+          }
+        }
+      }
+    },
+    "Profiles": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Profiles"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Profils"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "个人资料"
+          }
+        }
+      }
+    },
+    "Profiles on the You page": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Profiles on the You page"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Profils sur la page Toi"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "在“我的”页面显示个人资料"
+          }
+        }
+      }
+    },
     "Quality": {
       "extractionState": "manual",
       "localizations": {
@@ -5567,6 +6303,29 @@
         }
       }
     },
+    "Remove": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Remove"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Supprimer"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "移除"
+          }
+        }
+      }
+    },
     "Remove %@": {
       "extractionState": "manual",
       "localizations": {
@@ -5590,6 +6349,29 @@
         }
       }
     },
+    "Remove %@?": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Remove %@?"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Supprimer %@ ?"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "移除“%@”？"
+          }
+        }
+      }
+    },
     "Remove from queue": {
       "extractionState": "manual",
       "localizations": {
@@ -5609,6 +6391,29 @@
           "stringUnit": {
             "state": "translated",
             "value": "从队列中移除"
+          }
+        }
+      }
+    },
+    "Remove profile": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Remove profile"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Supprimer le profil"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "移除资料"
           }
         }
       }
@@ -6345,6 +7150,29 @@
           "stringUnit": {
             "state": "translated",
             "value": "退出登录"
+          }
+        }
+      }
+    },
+    "Signed in to YouTube": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Signed in to YouTube"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Connecté à YouTube"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已登录 YouTube"
           }
         }
       }
@@ -7568,6 +8396,29 @@
         }
       }
     },
+    "Thumbnails are kept for a while so that lists load quickly. Signing out empties them, and the anonymous profile keeps none.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Thumbnails are kept for a while so that lists load quickly. Signing out empties them, and the anonymous profile keeps none."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Les miniatures sont gardées un moment pour que les listes chargent vite. Se déconnecter les efface, et le profil anonyme n'en garde aucune."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "缩略图会保留一段时间以加快列表加载。退出登录会清空，匿名资料则不保留。"
+          }
+        }
+      }
+    },
     "Thumbnails are kept for a while so that lists load quickly. Signing out empties them.": {
       "extractionState": "manual",
       "localizations": {
@@ -7706,6 +8557,29 @@
         }
       }
     },
+    "Turned off, they are out of the way and nobody is asked at the start. Nothing in them is lost.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Turned off, they are out of the way and nobody is asked at the start. Nothing in them is lost."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Désactivés, ils ne gênent plus et rien n'est demandé au démarrage. Rien de leur contenu n'est perdu."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "关闭后它们会隐藏，启动时也不再询问。其中的内容不会丢失。"
+          }
+        }
+      }
+    },
     "Turned on by themselves when a video has them.": {
       "extractionState": "manual",
       "localizations": {
@@ -7817,6 +8691,29 @@
           "stringUnit": {
             "state": "translated",
             "value": "更新"
+          }
+        }
+      }
+    },
+    "Use the last profile": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Use the last profile"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Utiliser le dernier profil"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "使用上次的资料"
           }
         }
       }
@@ -8097,6 +8994,29 @@
         }
       }
     },
+    "Watching as %@": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Watching as %@"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tu regardes en tant que %@"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "正在以“%@”观看"
+          }
+        }
+      }
+    },
     "What did you do, and what happened?": {
       "extractionState": "manual",
       "localizations": {
@@ -8116,6 +9036,29 @@
           "stringUnit": {
             "state": "translated",
             "value": "你做了什么？发生了什么？"
+          }
+        }
+      }
+    },
+    "What each profile has for itself": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "What each profile has for itself"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ce que chaque profil a pour lui"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "每个资料各自拥有的内容"
           }
         }
       }
@@ -8281,6 +9224,29 @@
         }
       }
     },
+    "When PinchyPlay starts": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "When PinchyPlay starts"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Au démarrage de PinchyPlay"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "PinchyPlay 启动时"
+          }
+        }
+      }
+    },
     "When you leave the app while a video plays.": {
       "extractionState": "manual",
       "localizations": {
@@ -8350,6 +9316,52 @@
         }
       }
     },
+    "Who uses PinchyPlay": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Who uses PinchyPlay"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Qui utilise PinchyPlay"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "谁在使用 PinchyPlay"
+          }
+        }
+      }
+    },
+    "Who's watching?": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Who's watching?"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Qui regarde ?"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "谁在观看？"
+          }
+        }
+      }
+    },
     "With a code on your phone. PinchyPlay never sees your password.": {
       "extractionState": "manual",
       "localizations": {
@@ -8415,6 +9427,29 @@
           "stringUnit": {
             "state": "translated",
             "value": "我的"
+          }
+        }
+      }
+    },
+    "You are anonymous": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "You are anonymous"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tu es anonyme"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "你处于匿名状态"
           }
         }
       }

@@ -105,7 +105,8 @@ final class Profiles {
 
     static let most = 12
 
-    private init() {
+    /// Only `shared` is used. A test makes others, to see how the app would start.
+    init() {
         let saved = UserDefaults.standard
         let all = Self.read()
         let start = saved.string(forKey: "profileStart").flatMap(Start.init) ?? .last
@@ -120,13 +121,31 @@ final class Profiles {
         isAsking = isShown && start == .ask
     }
 
+    #if DEBUG
+    /// For pictures. None of it is saved.
+    func pretend(_ names: [String], isAnonymous: Bool, isAsking: Bool) {
+        for (color, name) in names.enumerated() where color > 0 { all.append(Profile(id: "demo\(color)", name: name, color: color)) }
+        if isAnonymous { current = .anonymous }
+        if isAsking { self.isAsking = true }
+    }
+
+    /// For tests: the first one again, after it was removed.
+    func bringBackFirst() {
+        all.insert(Profile(id: Profile.first, name: said("Me"), color: 0), at: 0)
+        write()
+    }
+    #endif
+
     // MARK: Changing over
 
     /// Ends everything of this profile and opens another one.
     func choose(_ new: Profile) {
         guard !isChanging else { return }
         // Asked at the start, and it is the one that is open already.
-        guard new.id != current.id else { return isAsking = false }
+        guard new.id != current.id else {
+            if isAsking { Places.shared.askYouTube() }
+            return isAsking = false
+        }
         isChanging = true
         Task {
             // The screens go first, or they would show the new profile's things for a moment,

@@ -419,6 +419,11 @@ actor YouTube {
     /// YouTube took the app for a bot a moment ago, so it isn't asked for videos.
     var isResting: Bool { refusal.isResting() }
 
+    #if DEBUG
+    /// For tests: as if YouTube had taken the app for a bot.
+    func pretendRefused() { refusal.refused() }
+    #endif
+
     /// Someone tapped "Try again". The visitor stays.
     func askAgain() { refusal.askAgain() }
 

@@ -36,6 +36,7 @@ final class Router {
         case habits
         case look
         case privacy
+        case profiles
         case about
         case report(ReportPage.Kind)
         case updates
@@ -115,10 +116,14 @@ final class Router {
         return Tab.allCases.first { !hidden.contains($0) && ($0 != .shorts || UserDefaults.standard.bool(forKey: "shortsTab")) } ?? .you
     }
 
+    /// Where the next profile starts, if not at the start.
+    @ObservationIgnored var lands: Tab?
+
     /// Another profile starts at the start, and not on a page the last one had open.
     func leaveProfile() {
         (paths, tops) = ([:], [:])
-        tab = Router.first
+        tab = lands ?? Router.first
+        lands = nil
     }
 
     var tabs: [Tab] { Tab.allCases.filter { has($0) } }

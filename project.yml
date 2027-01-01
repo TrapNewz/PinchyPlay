@@ -54,3 +54,21 @@ targets:
         "LIBRARY_SEARCH_PATHS[sdk=iphoneos*]": $(SRCROOT)/target/aarch64-apple-ios/release
         "LIBRARY_SEARCH_PATHS[sdk=iphonesimulator*]": $(SRCROOT)/target/aarch64-apple-ios-sim/release
         "ARCHS[sdk=iphonesimulator*]": arm64
+    scheme:
+      testTargets: [RustTubeTests]
+
+  # Runs inside the app: whether something of one profile gets into another one
+  RustTubeTests:
+    type: bundle.unit-test
+    platform: iOS
+    sources:
+      - path: app/Tests
+    dependencies:
+      - target: RustTube
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.trapnewz.rusttube.tests
+        SWIFT_VERSION: "5.0"
+        GENERATE_INFOPLIST_FILE: YES
+        SWIFT_INCLUDE_PATHS: $(SRCROOT)/core/include
+        "ARCHS[sdk=iphonesimulator*]": arm64
