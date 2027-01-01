@@ -242,7 +242,7 @@ fun ProfilesCard() {
                 }
             }
         }
-        SettingRow(said("Manage profiles"), said("Names, colors, and who is asked at the start"), Icons.Rounded.ManageAccounts, { Router.show(Place.Profiles) }) {
+        SettingRow(said("Manage profiles"), said("Names, colors, and how the app starts"), Icons.Rounded.ManageAccounts, { Router.show(Place.Profiles) }) {
             Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, null, tint = colors.outline)
         }
     }
