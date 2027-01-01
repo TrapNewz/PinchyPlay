@@ -77,7 +77,7 @@ private struct ProfileChooser: View {
                         .foregroundStyle(palette[.onSurface])
                         .multilineTextAlignment(.center)
                         .accessibilityAddTraits(.isHeader)
-                    LazyVGrid(columns: [GridItem(.adaptive(minimum: 104, maximum: 150), spacing: 16, alignment: .top)], spacing: 28) {
+                    InTheMiddle {
                         ForEach(Array((profiles.all + [.anonymous]).enumerated()), id: \.element.id) { place, profile in
                             Button {
                                 chosen = profile.id
@@ -98,6 +98,43 @@ private struct ProfileChooser: View {
             .scrollBounceBehavior(.basedOnSize)
         }
         .sensoryFeedback(.selection, trigger: chosen)
+    }
+}
+
+/// Rows as even as they get, each in the middle: a grid would leave two faces on the left.
+private struct InTheMiddle: Layout {
+    private typealias Row = [(view: LayoutSubview, height: CGFloat)]
+    private let side: CGFloat = 104
+    private let gaps = CGSize(width: 16, height: 28)
+
+    private func lines(_ views: Subviews, in space: CGFloat) -> [Row] {
+        let fits = max(1, Int((space + gaps.width + 0.5) / (side + gaps.width)))
+        let count = max(1, (views.count + fits - 1) / fits)
+        let each = max(1, (views.count + count - 1) / count)
+        let all: Row = views.map { ($0, $0.sizeThatFits(ProposedViewSize(width: side, height: nil)).height) }
+        return stride(from: 0, to: all.count, by: each).map { Array(all[$0 ..< min($0 + each, all.count)]) }
+    }
+
+    private func height(of row: Row) -> CGFloat { row.map(\.height).max() ?? 0 }
+
+    private func width(of row: Row) -> CGFloat { CGFloat(row.count) * (side + gaps.width) - gaps.width }
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        let all = lines(subviews, in: min(proposal.width ?? 520, 520))
+        let heights = all.map { height(of: $0) }.reduce(0, +) + gaps.height * CGFloat(max(0, all.count - 1))
+        return CGSize(width: all.map { width(of: $0) }.max() ?? 0, height: heights)
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        var top = bounds.minY
+        for row in lines(subviews, in: bounds.width) {
+            var middle = bounds.midX - width(of: row) / 2 + side / 2
+            for (view, _) in row {
+                view.place(at: CGPoint(x: middle, y: top), anchor: .top, proposal: ProposedViewSize(width: side, height: nil))
+                middle += side + gaps.width
+            }
+            top += height(of: row) + gaps.height
+        }
     }
 }
 
