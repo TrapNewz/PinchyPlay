@@ -33,6 +33,24 @@ private class Saved<T>(private val name: String, private val usual: T) : ReadWri
     }
 }
 
+/** One that each profile makes for itself. The anonymous one keeps nothing, whatever anyone chooses. */
+private class Own(private val name: String) : ReadWriteProperty<Any?, Boolean> {
+    private val state = mutableStateOf(false)
+    private var drawer: Drawer? = null
+
+    fun open(drawer: Drawer) {
+        this.drawer = drawer
+        state.value = drawer.bool(name, usual = true)
+    }
+
+    override fun getValue(thisRef: Any?, property: KProperty<*>): Boolean = state.value
+
+    override fun setValue(thisRef: Any?, property: KProperty<*>, value: Boolean) {
+        state.value = value && drawer?.isKept == true
+        drawer?.set(value, name)
+    }
+}
+
 object Settings {
     lateinit var store: SharedPreferences
         private set
@@ -41,6 +59,11 @@ object Settings {
         store = context.getSharedPreferences("settings", Context.MODE_PRIVATE)
         // Up to 0.3.9 one choice was for both, and nobody should load more than before.
         if ("shortsHeight" !in store && "height" in store) store.edit { putInt("shortsHeight", store.getInt("height", 0)) }
+    }
+
+    /** Another profile is open. */
+    fun open(drawer: Drawer) {
+        for (one in listOf(ownHistory, ownWatched)) one.open(drawer)
     }
 
     // Watching
@@ -86,7 +109,6 @@ object Settings {
     /** The subscriptions by age. Turned off, they stay the way YouTube sorts them. */
     var newestFirst by Saved("newestFirst", true)
     var suggests by Saved("suggests", true)
-    var keepsSearches by Saved("keepsSearches", true)
 
     // Getting around
     /** The names of the tabs that aren't in the dock, with commas. */
@@ -105,8 +127,10 @@ object Settings {
     var icon by Saved("icon", "")
 
     // Privacy
-    var keepsHistory by Saved("keepsHistory", true)
-    var keepsWatched by Saved("keepsWatched", true)
+    private val ownHistory = Own("keepsHistory")
+    private val ownWatched = Own("keepsWatched")
+    var keepsHistory by ownHistory
+    var keepsWatched by ownWatched
 
     // Reports that are being written
     var bugTitle by Saved("bugTitle", "")

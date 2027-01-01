@@ -103,7 +103,7 @@ object YouTube {
     private val pages = ConcurrentHashMap<String, Kept<Watch>>()
     private val players = ConcurrentHashMap<String, Kept<Loaded>>()
     private val indexes = ConcurrentHashMap<String, Deferred<ByteArray>>()
-    private val visitorLock = Mutex()
+    private var visitorLock = Mutex()
 
     @Volatile private var visitor: String? = null
 
@@ -117,7 +117,10 @@ object YouTube {
     @Volatile private var welcome: String? = null
     @Volatile private var stamp: Int? = null
 
-    private val refusal = Refusal()
+    /** Counts the profiles, so that a late answer for the last one is dropped. */
+    @Volatile private var round = 0
+
+    internal val refusal = Refusal()
     /** Counts the networks, so that a refusal on the last one doesn't hold on this one. */
     @Volatile private var networks = 0
 
@@ -157,6 +160,7 @@ object YouTube {
                 load(request(ask, key, *fields), anyStatus)
             } catch (problem: Problem.Refused) {
                 if (problem.status != 401 || key == null) throw problem
+                // From whoever gave the old one. Another profile can be open by now.
                 load(request(ask, Account.key(insteadOf = key), *fields), anyStatus)
             }
         }
@@ -228,9 +232,10 @@ object YouTube {
     // Lists
 
     private suspend fun feed(ask: String, vararg fields: Pair<String, Any?>, key: String? = null): Feed {
+        val mine = round
         val reply = send(ask, *fields, key = key)
         return withContext(Dispatchers.Default) {
-            if (key == null && visitor == null) visitor = Core.text("visitor", reply)
+            if (key == null && visitor == null) Core.text("visitor", reply)?.let { take(it, mine) }
             Core.value<Feed>(if (key == null) "feed" else "mine", reply) ?: throw Problem.Unreadable()
         }
     }
@@ -251,11 +256,12 @@ object YouTube {
         val before = held[token]
         if (before == null || key == null) return feed(kind, "token" to token, key = key)
         // Not forgotten earlier: without internet the same part is asked for again.
-        return newest(before, send(kind, "token" to token, key = key)).also { held.remove(token) }
+        val mine = round
+        return newest(before, send(kind, "token" to token, key = key), mine).also { held.remove(token) }
     }
 
     suspend fun mine(page: String, key: String): Feed =
-        if (page == "subscriptions" && Settings.newestFirst) newest(emptyList(), send("mine", "page" to page, key = key)) else feed("mine", "page" to page, key = key)
+        if (page == "subscriptions" && Settings.newestFirst) round.let { mine -> newest(emptyList(), send("mine", "page" to page, key = key), mine) } else feed("mine", "page" to page, key = key)
 
     @Serializable
     private data class Newest(val feed: Feed, val held: List<Item> = emptyList())
@@ -268,9 +274,9 @@ object YouTube {
         override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, List<Item>>) = size > 30
     })
 
-    private suspend fun newest(before: List<Item>, reply: ByteArray): Feed = withContext(Dispatchers.Default) {
+    private suspend fun newest(before: List<Item>, reply: ByteArray, mine: Int): Feed = withContext(Dispatchers.Default) {
         val new = Core.value<Newest>("newest", Core.joined(fields("held" to json.encodeToJsonElement(before)), reply)) ?: throw Problem.Unreadable()
-        new.feed.more?.let { held[it] = new.held }
+        new.feed.more?.let { if (mine == round) held[it] = new.held }
         new.feed
     }
 
@@ -368,6 +374,32 @@ object YouTube {
         players.clear()
         // Not one of them leads anywhere now, and waiting for that takes seconds.
         client.connectionPool.evictAll()
+    }
+
+    /**
+     * Another profile is open. YouTube gets a new visitor, and nothing the last one had loaded is left. The rest after
+     * a refusal goes on: it is about the connection, and changing profiles must not be a way around it.
+     */
+    @Synchronized
+    fun changeProfile() {
+        round++
+        visitor = null
+        welcome = null
+        // Somebody may still wait for a code there.
+        visitorLock = Mutex()
+        // What still loads would go on as the new visitor.
+        for (kept in pages.values + players.values) kept.task.cancel()
+        for (task in indexes.values) task.cancel()
+        pages.clear()
+        players.clear()
+        indexes.clear()
+        held.clear()
+    }
+
+    /** The visitor is kept, if the profile that asked for it is still open. */
+    @Synchronized
+    private fun take(code: String?, mine: Int) {
+        if (mine == round) visitor = code
     }
 
     /**
@@ -497,9 +529,9 @@ object YouTube {
         return Core.run("pieces", Core.joined(phone(loaded.voice, "itag" to itag, "reply" to loaded.reply.size), loaded.reply, index(stream)))
     }
 
-    /** YouTube hands every visitor a code. PinchyPlay asks for a new one each time it starts and never with the account. */
+    /** YouTube hands every visitor a code. PinchyPlay asks for a new one each time it starts and for each profile, and never with the account. */
     private suspend fun visitorCode(): String? = visitor ?: visitorLock.withLock {
-        visitor ?: ((if (isQuick) codeFrom("visitor") else null) ?: codeFrom("browse", "id" to "FEwhat_to_watch")).also { visitor = it }
+        visitor ?: round.let { mine -> ((if (isQuick) codeFrom("visitor") else null) ?: codeFrom("browse", "id" to "FEwhat_to_watch")).also { take(it, mine) } }
     }
 
     private suspend fun codeFrom(ask: String, vararg fields: Pair<String, Any?>): String? = try {

@@ -2,11 +2,9 @@
 
 package com.trapnewz.rusttube
 
-import android.content.Context
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
-import androidx.core.content.edit
 import java.io.File
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
@@ -20,6 +18,9 @@ import kotlinx.serialization.Serializable
 
 private val main = MainScope()
 private val disk = CoroutineScope(SupervisorJob() + Dispatchers.IO.limitedParallelism(1))
+
+/** Waits until everything is written that was on its way to the disk. */
+suspend fun settle() = disk.launch {}.join()
 
 /** A list that loads itself in parts. */
 class ListModel {
@@ -60,17 +61,18 @@ class ListModel {
 
     /** Asked for without the account first. A private one is only there with it. */
     fun loadPlaylist(id: String, keeps: Boolean = false) {
+        val session = Account.session
         load(keeps) {
             val isPrivate = Item.isPrivate(id)
             val feed = if (isPrivate) null else try {
-                YouTube.playlist(id).takeIf { !it.isEmpty || !Account.isSignedIn }
+                YouTube.playlist(id).takeIf { !it.isEmpty || !session.isThere }
             } catch (refused: Problem.Refused) {
                 // Trouble at YouTube says nothing about the playlist.
-                if (refused.status == 429 || refused.status >= 500 || !Account.isSignedIn) throw refused
+                if (refused.status == 429 || refused.status >= 500 || !session.isThere) throw refused
                 null
             }
             isMine = feed == null
-            feed ?: YouTube.ownPlaylist(id, Account.key())
+            feed ?: YouTube.ownPlaylist(id, session.key())
         }
     }
 
@@ -89,9 +91,10 @@ class ListModel {
         if (coming == token) return
         coming = token
         hasStopped = false
+        val session = Account.session
         main.launch {
             try {
-                val next = YouTube.more(token, kind, if (account) Account.key() else null)
+                val next = YouTube.more(token, kind, if (account) session.key() else null)
                 if (feed.more == token) feed = feed.plus(change(next))
             } catch (_: Problem) {
                 if (feed.more == token) hasStopped = true
@@ -116,25 +119,29 @@ object HomeStore {
      * nobody has seen yet come first.
      */
     private var seen: List<String> = emptyList()
-    private lateinit var file: File
-    private lateinit var seenFile: File
+    /** Nothing for the anonymous profile. */
+    private var file: File? = null
+    private var seenFile: File? = null
 
     val hasOwn get() = Account.isSignedIn || Watched.all.isNotEmpty()
 
-    fun open(context: Context) {
-        file = File(context.cacheDir, "home.json")
-        seenFile = File(context.cacheDir, "seen.json")
+    /** The page of a profile. */
+    fun open(drawer: Drawer) {
+        list.clear()
+        topic = null
+        round = -1
+        seen = emptyList()
+        file = drawer.cache("home.json")
+        seenFile = drawer.cache("seen.json")
         // The last list is there at once, the new one follows.
-        runCatching { list.feed = json.decodeFromString<Feed>(file.readText()) }
-        runCatching { seen = json.decodeFromString<List<String>>(seenFile.readText()) }
+        file?.let { runCatching { list.feed = json.decodeFromString<Feed>(it.readText()) } }
+        seenFile?.let { runCatching { seen = json.decodeFromString<List<String>>(it.readText()) } }
     }
 
     fun forgetSaved() {
         seen = emptyList()
-        disk.launch {
-            file.delete()
-            seenFile.delete()
-        }
+        val old = listOfNotNull(file, seenFile)
+        disk.launch { for (one in old) one.delete() }
         Logos.forget()
     }
 
@@ -162,17 +169,18 @@ object HomeStore {
     fun load(keeps: Boolean = false) {
         if (topic == null && !hasOwn) topic = topics[0]
         val topic = topic
-        val mine = Account.round
+        val (session, mine) = Account.session to Account.round
+        val (file, seenFile) = file to seenFile
         list.load(keeps) {
             if (topic != null) return@load YouTube.search(said(topic))
-            val key = if (Account.isSignedIn) Account.key() else null
+            val key = if (session.isThere) session.key() else null
             val feed = fresh(if (key != null) YouTube.mine("home", key) else YouTube.basedOn(Watched.all), key)
-            // Signed out meanwhile: what belongs to that account must not come back.
+            // Signed out or in another profile meanwhile: what belongs to that account must not come back.
             if (mine == Account.round) {
                 val seen = seen
                 disk.launch {
-                    runCatching { file.writeText(json.encodeToString(Feed.serializer(), feed)) }
-                    runCatching { seenFile.writeText(json.encodeToString(seen)) }
+                    runCatching { file?.writeText(json.encodeToString(Feed.serializer(), feed)) }
+                    runCatching { seenFile?.writeText(json.encodeToString(seen)) }
                 }
             }
             feed
@@ -222,16 +230,16 @@ object Subscribed {
         if (round != Account.round) channels = emptyList()
         round = Account.round
         asked = System.currentTimeMillis()
-        val mine = round
+        val (session, mine) = Account.session to round
         main.launch {
             try {
-                var feed = YouTube.mine("channels", Account.key())
+                var feed = YouTube.mine("channels", session.key())
                 // The first ones can be shown while the others come.
                 if (mine == round && channels.isEmpty()) take(feed)
                 // Nobody needs more than a few hundred in a row.
                 for (part in 0 until 6) {
                     val token = feed.more ?: break
-                    feed = feed.plus(YouTube.more(token, "minemore", Account.key()))
+                    feed = feed.plus(YouTube.more(token, "minemore", session.key()))
                     if (feed.more == token) break
                 }
                 if (mine == round) take(feed)
@@ -266,7 +274,8 @@ object Subscribed {
 
 /**
  * Pictures of channels that a list left out. YouTube's pages for televisions, so all those of an account, never have
- * them. Asked for without the account, for the cards on the screen.
+ * them. Asked for without the account, for the cards on the screen. Which channels are in there tells a lot, so each
+ * profile has its own.
  */
 object Logos {
     @Serializable
@@ -274,14 +283,20 @@ object Logos {
 
     /** By the channel's id, or by its name where a list has nothing else. */
     private var found by mutableStateOf<Map<String, Logo>>(emptyMap())
-    private val asking = HashSet<String>()
+    private var asking = HashSet<String>()
 
     /** YouTube has none for these. */
     private val missing = HashSet<String>()
-    private lateinit var file: File
+    private var file: File? = null
+    private var round = 0
 
-    fun open(context: Context) {
-        file = File(context.cacheDir, "logos.json")
+    fun open(drawer: Drawer) {
+        round++
+        found = emptyMap()
+        asking = HashSet()
+        missing.clear()
+        file = drawer.cache("logos.json")
+        val file = file ?: return
         // Now and then a channel gets another one.
         val old = System.currentTimeMillis() - 30L * 86_400_000
         runCatching { found = json.decodeFromString<Map<String, Logo>>(file.readText()).filterValues { it.since > old } }
@@ -307,15 +322,18 @@ object Logos {
     }
 
     private suspend fun ask(key: String, channel: String?, video: String?) {
+        val (mine, asking) = round to asking
         try {
             val address = YouTube.logo(channel, video)
+            // Another profile looked at that one.
+            if (mine != round) return
             if (address == null) {
                 missing += key
                 return
             }
             val oldest = if (found.size >= 500) found.minBy { it.value.since }.key else null
             found = (if (oldest != null) found - oldest else found) + (key to Logo(address, System.currentTimeMillis()))
-            val all = found
+            val (all, file) = found to (file ?: return)
             disk.launch { runCatching { file.writeText(json.encodeToString(all)) } }
         } catch (_: Problem) {
             // Asked again a little later.
@@ -327,20 +345,22 @@ object Logos {
     fun forget() {
         found = emptyMap()
         missing.clear()
+        val file = file ?: return
         disk.launch { file.delete() }
     }
 }
 
 /** The last few videos. Without an account they are what the recommendations are made from. */
 object Watched {
-    val all: List<String> get() = Settings.store.getString("watched", null)?.split(" ")?.filter { it.isNotEmpty() }.orEmpty()
+    private val drawer get() = Profiles.roster.drawer()
+    val all: List<String> get() = (drawer.value("watched") as? String)?.split(" ")?.filter { it.isNotEmpty() }.orEmpty()
 
     fun add(video: String) {
         if (!Settings.keepsWatched) return
-        Settings.store.edit { putString("watched", (listOf(video) + all.filter { it != video }).take(30).joinToString(" ")) }
+        drawer.set((listOf(video) + all.filter { it != video }).take(30).joinToString(" "), "watched")
     }
 
-    fun clear() = Settings.store.edit { remove("watched") }
+    fun clear() = drawer.set(null, "watched")
 }
 
 /** Where someone stopped in a video. */
@@ -353,11 +373,12 @@ object Places {
 
     var all by mutableStateOf<Map<String, Place>>(emptyMap())
         private set
-    private lateinit var file: File
+    /** Nothing for the anonymous profile. */
+    private var file: File? = null
 
-    fun open(context: Context) {
-        file = File(context.noBackupFilesDir, "places.json")
-        all = runCatching { json.decodeFromString<Map<String, Place>>(file.readText()) }.getOrDefault(emptyMap())
+    fun open(drawer: Drawer) {
+        file = drawer.file(Drawer.PLACES)
+        all = file?.let { runCatching { json.decodeFromString<Map<String, Place>>(it.readText()) }.getOrNull() }.orEmpty()
     }
 
     /** Videos to go on with, the last one first. */
@@ -378,7 +399,7 @@ object Places {
     fun isFresh(video: String) = all[video]?.let { System.currentTimeMillis() - it.whenLeft < 300_000 } ?: false
 
     fun keep(item: Item, seconds: Double, length: Double) {
-        if (!Settings.goesOn || length <= 60 || seconds <= 15) return
+        if (file == null || !Settings.goesOn || length <= 60 || seconds <= 15) return
         val new = all + (item.id to Place(item, seconds, length, System.currentTimeMillis()))
         all = if (new.size > 100) new - new.minBy { it.value.whenLeft }.key else new
         write()
@@ -390,7 +411,7 @@ object Places {
     }
 
     private fun write() {
-        val now = all
+        val (now, file) = all to (file ?: return)
         disk.launch {
             // First beside it: the phone can end the app at any moment, and half a file is none.
             runCatching {

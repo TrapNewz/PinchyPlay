@@ -53,7 +53,6 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.core.content.edit
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
@@ -76,6 +75,7 @@ fun Show(page: Page, tab: Router.Tab, room: PaddingValues) {
         Place.Shorts -> ShortsPage(page, room)
         Place.Lists -> ListsPage(page, room)
         Place.Privacy -> PrivacyPage(page, room)
+        Place.Profiles -> ProfilesPage(page, room)
         Place.About -> AboutPage(page, room)
         is Place.Report -> ReportPage(place.isBug, page, room)
     }
@@ -116,14 +116,6 @@ private fun HomePage(page: Page, room: PaddingValues) {
     }
 }
 
-private var searches: List<String>
-    get() = Settings.store.getString("searches", null)?.split("\n")?.filter { it.isNotEmpty() }.orEmpty()
-    set(all) = Settings.store.edit { putString("searches", all.joinToString("\n")) }
-
-fun forgetSearches() {
-    searches = emptyList()
-}
-
 @Composable
 private fun SearchPage(page: Page, room: PaddingValues) {
     var words by page::words
@@ -131,7 +123,6 @@ private fun SearchPage(page: Page, room: PaddingValues) {
     // Coming back in the middle of a word goes on with it.
     var isTyping by remember { mutableStateOf(words != asked) }
     var suggestions by remember { mutableStateOf<List<String>>(emptyList()) }
-    var recent by remember { mutableStateOf(searches) }
     val focus = LocalFocusManager.current
     val keyboard = LocalSoftwareKeyboardController.current
     val field = remember { FocusRequester() }
@@ -145,10 +136,7 @@ private fun SearchPage(page: Page, room: PaddingValues) {
         focus.clearFocus()
         keyboard?.hide()
         // On this phone only.
-        if (Settings.keepsSearches) {
-            recent = (listOf(wanted) + recent.filter { it != wanted }).take(12)
-            searches = recent
-        }
+        Searches.add(wanted)
         page.list.load { YouTube.search(wanted) }
     }
 
@@ -197,7 +185,7 @@ private fun SearchPage(page: Page, room: PaddingValues) {
             FeedList(page.list, page.scroll, PaddingValues(bottom = below), retry = { search(asked) }, refresh = { page.list.load(keeps = true) { YouTube.search(asked) } }, more = { page.list.more("searchmore") }) {}
         } else {
             LazyColumn(Modifier.imePadding(), contentPadding = PaddingValues(top = 14.dp, bottom = below)) {
-                val proposals = if (words.isBlank()) recent else suggestions
+                val proposals = if (words.isBlank()) Searches.all else suggestions
                 items(proposals) { proposal ->
                     Row(
                         Modifier.fillMaxWidth().clickable { search(proposal) }.padding(horizontal = 24.dp, vertical = 14.dp),
@@ -207,13 +195,10 @@ private fun SearchPage(page: Page, room: PaddingValues) {
                         Text(proposal, Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodyLarge)
                     }
                 }
-                if (words.isBlank() && recent.isNotEmpty()) {
+                if (words.isBlank() && Searches.all.isNotEmpty()) {
                     item {
                         Box(Modifier.padding(16.dp)) {
-                            Pill(said("Clear searches")) {
-                                recent = emptyList()
-                                searches = emptyList()
-                            }
+                            Pill(said("Clear searches")) { Searches.clear() }
                         }
                     }
                 }
@@ -232,7 +217,8 @@ private fun MinePage(page: Page, name: String, title: String, isStart: Boolean, 
 
     fun load(keeps: Boolean = false) {
         if (name == "subscriptions") Subscribed.load(again = keeps)
-        page.list.load(keeps) { if (name == "playlists") YouTube.playlists(Account.key()) else YouTube.mine(name, Account.key()) }
+        val session = Account.session
+        page.list.load(keeps) { if (name == "playlists") YouTube.playlists(session.key()) else YouTube.mine(name, session.key()) }
     }
 
     fun loadSingle(of: Channel, keeps: Boolean = false) = single.load(keeps) { YouTube.channel(of.id ?: throw Problem.Unreadable()).named(of) }
@@ -305,7 +291,7 @@ private fun ChannelPage(page: Page, channel: Channel, room: PaddingValues) {
         isSubscribed = null
         if (!Account.isSignedIn || channel.id == null) return@LaunchedEffect
         val key = try {
-            Account.key()
+            Account.session.key()
         } catch (_: Problem) {
             return@LaunchedEffect
         }
@@ -327,9 +313,10 @@ private fun ChannelPage(page: Page, channel: Channel, room: PaddingValues) {
             if (isOn != null && channel.id != null) {
                 Pill(said(if (isOn) "Subscribed" else "Subscribe"), if (isOn) Icons.Rounded.NotificationsActive else null, isStrong = !isOn) {
                     isSubscribed = !isOn
+                    val session = Account.session
                     scope.launch {
                         try {
-                            YouTube.subscribe(channel.id, !isOn, Account.key())
+                            YouTube.subscribe(channel.id, !isOn, session.key())
                             Playing.heard(channel.id, !isOn)
                             Subscribed.changed(named(page.list.feed), !isOn)
                         } catch (_: Problem) {

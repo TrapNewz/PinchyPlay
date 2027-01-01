@@ -172,13 +172,14 @@ fun Rows(title: String?, content: @Composable ColumnScope.() -> Unit) {
 }
 
 @Composable
-fun SettingRow(name: String, words: String? = null, icon: ImageVector? = null, action: (() -> Unit)? = null, end: @Composable RowScope.() -> Unit = {}) {
+fun SettingRow(name: String, words: String? = null, icon: ImageVector? = null, action: (() -> Unit)? = null, start: @Composable () -> Unit = {}, end: @Composable RowScope.() -> Unit = {}) {
     val colors = MaterialTheme.colorScheme
     Row(
         Modifier.fillMaxWidth().background(colors.surfaceContainer).then(if (action != null) Modifier.clickable(onClick = action) else Modifier)
             .heightIn(min = 60.dp).padding(horizontal = 18.dp, vertical = 8.dp),
         horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.CenterVertically,
     ) {
+        start()
         if (icon != null) Icon(icon, null, tint = colors.primary)
         Column(Modifier.weight(1f)) {
             Text(name, style = MaterialTheme.typography.titleMedium)
@@ -189,8 +190,8 @@ fun SettingRow(name: String, words: String? = null, icon: ImageVector? = null, a
 }
 
 @Composable
-fun SwitchRow(name: String, words: String?, isOn: Boolean, change: (Boolean) -> Unit) =
-    Box(Modifier.toggleable(isOn, role = Role.Switch, onValueChange = change)) { SettingRow(said(name), words?.let(::said)) { Switch(isOn, onCheckedChange = null) } }
+fun SwitchRow(name: String, words: String?, isOn: Boolean, isEnabled: Boolean = true, change: (Boolean) -> Unit) =
+    Box(Modifier.toggleable(isOn, isEnabled, role = Role.Switch, onValueChange = change)) { SettingRow(said(name), words?.let(::said)) { Switch(isOn, onCheckedChange = null, enabled = isEnabled) } }
 
 @Composable
 fun <T> ChoiceRow(name: String, words: String?, all: List<T>, chosen: T, color: Color? = null, title: (T) -> String, choose: (T) -> Unit) {

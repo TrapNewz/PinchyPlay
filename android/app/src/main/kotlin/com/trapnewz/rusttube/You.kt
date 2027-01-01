@@ -122,6 +122,8 @@ fun YouPage(page: Page, room: PaddingValues) = SettingsPage("You", page, room, h
     fun row(name: String, icon: ImageVector, place: Place, words: String? = null) =
         SettingRow(said(name), words?.let(::said), icon, { Router.show(place) }) { Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, null, tint = MaterialTheme.colorScheme.outline) }
 
+    // Never without them while anonymous: the way back is in there.
+    if (Profiles.roster.isShown || Profiles.current.isAnonymous) ProfilesCard()
     if (Account.isSignedIn) {
         Rows("YouTube account") {
             row("History", Icons.Rounded.History, Place.Mine("history", "History"))
@@ -199,6 +201,7 @@ private fun FolderTile(folder: Folder, modifier: Modifier) {
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SignInCard(hasRoom: Boolean = true) {
+    if (Profiles.current.isAnonymous) return AnonymousCard(Modifier.padding(horizontal = if (hasRoom) 16.dp else 0.dp))
     var isOpen by remember { mutableStateOf(false) }
     val colors = MaterialTheme.colorScheme
     Column(
@@ -260,7 +263,7 @@ fun WatchingPage(page: Page, room: PaddingValues) = SettingsPage("Watching", pag
         SwitchRow("Autoplay", "The next video starts by itself.", Settings.autoplays) { Settings.autoplays = it }
         SwitchRow("Go on where you stopped", "The places are kept on this phone.", Settings.goesOn) {
             Settings.goesOn = it
-            if (!it) Places.clear()
+            if (!it) Profiles.forgetPlaces()
         }
         SwitchRow("Ambient mode", "On a black background, light in the colors of the video glows around it. Uses a little more battery, and stops while the phone saves power.", Settings.isAmbient) { Settings.isAmbient = it }
         SwitchRow("Swipe for brightness and volume", "In full screen, at the left and the right side. Turned off, a swipe down makes the video small.", Settings.slides) { Settings.slides = it }
@@ -345,10 +348,7 @@ fun ListsPage(page: Page, room: PaddingValues) = SettingsPage("Home and search",
     }
     Rows("Search") {
         SwitchRow("Suggestions while you search", "YouTube gets the letters while you type, without your name, and says what fits.", Settings.suggests) { Settings.suggests = it }
-        SwitchRow("Remember searches", "The last 12, on this phone only. Turning it off forgets them.", Settings.keepsSearches) {
-            Settings.keepsSearches = it
-            if (!it) forgetSearches()
-        }
+        SwitchRow("Remember searches", "The last 12, on this phone only. Turning it off forgets them.", Searches.isKept, isEnabled = !Profiles.current.isAnonymous) { Searches.isKept = it }
     }
     Rows("Lists") {
         SwitchRow("Tap again for new videos", "A tap on the open tab goes to the top. At the top already, it loads new videos.", Settings.tapsRefresh) { Settings.tapsRefresh = it }
@@ -412,6 +412,7 @@ fun LookPage(page: Page, room: PaddingValues) = SettingsPage("Customization", pa
         }
     }
     Note("Turn off the tabs you don't need. You always stays, because the settings are in there.")
+    Rows("Profiles") { ShowsProfiles() }
     Rows("Dock") {
         SwitchRow("Hide it while scrolling", "It goes away on the way down and comes back on the way up.", Settings.hidesDock) {
             Settings.hidesDock = it
@@ -426,7 +427,9 @@ fun PrivacyPage(page: Page, room: PaddingValues) = SettingsPage("Privacy", page,
     @Composable
     fun fact(name: String, words: String) = SettingRow(said(name), said(words))
     Rows("History") {
-        if (Account.isSignedIn) {
+        if (Profiles.current.isAnonymous) {
+            fact("Nothing to choose while anonymous", "Nobody is signed in, and no video, search or place in a video is saved. All of it is gone when you leave or close the app.")
+        } else if (Account.isSignedIn) {
             SwitchRow("Watch history", "Videos you watch go into your YouTube history and shape your recommendations, as usual. Only with an account.", Settings.keepsHistory) { Settings.keepsHistory = it }
         } else {
             SwitchRow("Remember on this phone", "The last 30 videos, for recommendations without an account. They never leave the phone as a list.", Settings.keepsWatched) {
@@ -443,7 +446,8 @@ fun PrivacyPage(page: Page, room: PaddingValues) = SettingsPage("Privacy", page,
     Rows("Never sent") {
         fact("Reports about how you use the app", "YouTube's own app reports what you tap, scroll past and look at. PinchyPlay has no such reports.")
         fact("Ads and ad tracking", "Ads are never asked for, so nobody measures whether you saw one.")
-        fact("Cookies", "None are kept. YouTube gets a new visitor code each time PinchyPlay starts.")
+        fact("Cookies", "None are kept. YouTube gets a new visitor code each time PinchyPlay starts, and another one for each profile.")
+        fact("Profiles", "Each one has its own sign-in, history and searches, and none sees those of another. YouTube can still tell that they come from the same internet address.")
         fact("Your account, where it isn't needed", "Searching and loading videos happen without your name. Only whether you like a video and are subscribed is asked with it, and without a history only for the channel.")
     }
     Rows("Other services that are asked") {

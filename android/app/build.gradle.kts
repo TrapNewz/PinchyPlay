@@ -14,8 +14,8 @@ android {
         applicationId = "com.trapnewz.rusttube"
         minSdk = 26
         targetSdk = 36
-        versionCode = 7
-        versionName = "0.4.2"
+        versionCode = 8
+        versionName = "0.4.3"
         // For trying things out, see Trial.kt.
         buildConfigField("int", "TRY_BREAKS", (findProperty("tryBreaks") ?: "0").toString())
         buildConfigField("int", "TRY_REFUSED", (findProperty("tryRefused") ?: "0").toString())

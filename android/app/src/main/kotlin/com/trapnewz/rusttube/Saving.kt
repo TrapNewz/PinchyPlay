@@ -42,6 +42,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.scale
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.liveRegion
@@ -57,7 +58,7 @@ import kotlinx.coroutines.sync.withLock
 
 object Saving {
     /** Tells for a moment what happened, where there is no sheet to show it. */
-    class Notice(val words: String, val isProblem: Boolean)
+    class Notice(val words: String, val icon: ImageVector)
 
     private val scope = MainScope()
 
@@ -91,9 +92,10 @@ object Saving {
         val video = item?.id ?: return
         problem = null
         asking?.cancel()
+        val session = Account.session
         asking = scope.launch {
             try {
-                val all = YouTube.saves(video, Account.key())
+                val all = YouTube.saves(video, session.key())
                 // Every account has this one, also when YouTube leaves it out.
                 val later = all.firstOrNull { it.id == Item.watchLater.id } ?: Save(Item.watchLater.id, Item.watchLater.title, false)
                 if (item?.id == video) lists = listOf(later) + all.filter { it.id != later.id }
@@ -110,12 +112,15 @@ object Saving {
         val video = item?.id ?: return
         problem = null
         mark(list.id, isIn)
+        val session = Account.session
         scope.launch {
             try {
-                changes.withLock { YouTube.save(video, list.id, isIn, Account.key()) }
+                changes.withLock { YouTube.save(video, list.id, isIn, session.key()) }
             } catch (failed: Problem) {
+                // Another profile is open, and it has nothing to do with that.
+                if (session !== Account.session) return@launch
                 // The sheet can be closed already, but it must not look as if it had worked.
-                if (item?.id != video) return@launch tell(failed.message.orEmpty(), isProblem = true)
+                if (item?.id != video) return@launch tell(failed.message.orEmpty(), Icons.Rounded.WarningAmber)
                 // Whoever tapped again meanwhile keeps that.
                 if (lists.any { it.id == list.id && it.has == isIn }) mark(list.id, !isIn)
                 problem = failed.message
@@ -128,18 +133,28 @@ object Saving {
     }
 
     fun later(item: Item) {
+        val session = Account.session
         scope.launch {
-            try {
-                YouTube.save(item.id, Item.watchLater.id, true, Account.key())
-                tell(said("Saved to Watch later"), isProblem = false)
+            val (words, icon) = try {
+                YouTube.save(item.id, Item.watchLater.id, true, session.key())
+                said("Saved to Watch later") to Icons.Rounded.Check
             } catch (failed: Problem) {
-                tell(failed.message.orEmpty(), isProblem = true)
+                failed.message.orEmpty() to Icons.Rounded.WarningAmber
             }
+            if (session === Account.session) tell(words, icon)
         }
     }
 
-    private fun tell(words: String, isProblem: Boolean) {
-        val new = Notice(words, isProblem)
+    /** Another profile is open, and the sheet was about the playlists of the last one. */
+    fun leaveProfile() {
+        close()
+        lists = emptyList()
+        problem = null
+        notice = null
+    }
+
+    fun tell(words: String, icon: ImageVector) {
+        val new = Notice(words, icon)
         notice = new
         scope.launch {
             delay(2400)
@@ -193,7 +208,7 @@ fun SaveNotice(modifier: Modifier) {
             Modifier.semantics { liveRegion = LiveRegionMode.Polite }.clip(CircleShape).background(colors.inverseSurface).padding(horizontal = 18.dp, vertical = 13.dp),
             horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically,
         ) {
-            Icon(if (notice.isProblem) Icons.Rounded.WarningAmber else Icons.Rounded.Check, null, Modifier.size(20.dp), colors.inverseOnSurface)
+            Icon(notice.icon, null, Modifier.size(20.dp), colors.inverseOnSurface)
             Text(notice.words, color = colors.inverseOnSurface, style = MaterialTheme.typography.labelLarge)
         }
     }
