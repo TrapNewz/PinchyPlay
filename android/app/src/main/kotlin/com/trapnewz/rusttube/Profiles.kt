@@ -245,6 +245,7 @@ object Profiles {
     }
 
     private fun openLink() {
+        if (isAsking || isChanging) return
         val work = link
         link = null
         work?.invoke()
@@ -281,8 +282,12 @@ object Profiles {
             // The screens go first, or they would show the new profile's things for a moment, and load for it what the
             // old one had open.
             delay(60)
+            val wasAsked = isAsking
             change(new, stays)
+            isAsking = false
             isChanging = false
+            // Whoever was asked a moment ago knows it.
+            if (!wasAsked) tell()
             openLink()
         }
     }
@@ -294,7 +299,6 @@ object Profiles {
         Ahead.leaveProfile()
         // What is still written has to be there when somebody comes back at once.
         settle()
-        val wasAsked = isAsking
         roster.open(new)
         openStores()
         Subscribed.clear()
@@ -304,10 +308,25 @@ object Profiles {
         YouTube.changeProfile()
         Router.leaveProfile(if (stays) Router.Tab.YOU else null)
         round++
-        isAsking = false
-        // Whoever was asked a moment ago knows it.
-        if (!wasAsked) {
-            if (new.isAnonymous) Saving.tell(said("Anonymous: nothing is saved"), Sunglasses) else Saving.tell(said("Watching as %@", new.name), Icons.Rounded.Person)
+    }
+
+    private fun tell() {
+        if (current.isAnonymous) Saving.tell(said("Anonymous: nothing is saved"), Sunglasses) else Saving.tell(said("Watching as %@", current.name), Icons.Rounded.Person)
+    }
+
+    /**
+     * Somebody swiped the app away. Android can still keep it in memory, but for them it is closed: nothing anonymous is
+     * left when they open it again, and the question comes again, too.
+     */
+    fun close() {
+        if (isAsking || isChanging) return
+        isAsking = roster.asksFirst
+        if (!current.isAnonymous) return
+        isChanging = true
+        scope.launch {
+            change(current)
+            isChanging = false
+            openLink()
         }
     }
 
@@ -319,6 +338,7 @@ object Profiles {
             if (profile.id == current.id) {
                 delay(60)
                 change(roster.all.first { it.id != profile.id })
+                tell()
             }
             roster.remove(profile)
             val drawer = roster.drawer(profile)

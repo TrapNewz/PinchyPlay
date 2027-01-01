@@ -102,8 +102,8 @@ import kotlinx.coroutines.launch
 val Sunglasses: ImageVector by lazy {
     ImageVector.Builder("Sunglasses", 24.dp, 24.dp, 24f, 24f).addPath(
         addPathNodes(
-            "M2.6 7h18.8c.4 0 .7.3.7.7v1c0 .4-.3.6-.6.8-.2.2-.3.4-.3.7l-.5 2.9c-.4 2.1-1.9 3.5-3.9 3.5s-3.5-1.4-3.8-3.4l-.3-2.1c-.1-.5-.3-.7-.7-.7s-.6.2-.7.7" +
-                "l-.3 2.1c-.3 2-1.8 3.4-3.8 3.4s-3.5-1.4-3.9-3.5l-.5-2.9c0-.3-.1-.5-.3-.7-.3-.2-.6-.4-.6-.8v-1c0-.4.3-.7.7-.7z"
+            "M1.9 6.8h20.2c.5 0 .9.4.9.9v.8c0 .4-.3.8-.7.9v2.5c0 2.6-2.1 4.7-4.7 4.7s-4.7-2.1-4.7-4.7v-1.7c0-.5-.4-.8-.9-.8s-.9.3-.9.8v1.7c0 2.6-2.1 4.7-4.7 4.7" +
+                "s-4.7-2.1-4.7-4.7v-2.5c-.4-.1-.7-.5-.7-.9v-.8c0-.5.4-.9.9-.9z"
         ),
         fill = SolidColor(Color.Black),
     ).build()
@@ -152,13 +152,13 @@ private fun Chooser() {
     }
     BoxWithConstraints(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing)) {
         Column(
-            Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).heightIn(min = maxHeight).padding(24.dp),
+            Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).heightIn(min = maxHeight).padding(horizontal = 12.dp, vertical = 24.dp),
             horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(36.dp, Alignment.CenterVertically),
         ) {
             Text(said("Who's watching?"), Modifier.semantics { heading() }, textAlign = TextAlign.Center, style = MaterialTheme.typography.headlineLarge)
-            FlowRow(Modifier.widthIn(max = 520.dp), horizontalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterHorizontally), verticalArrangement = Arrangement.spacedBy(28.dp)) {
+            FlowRow(Modifier.widthIn(max = 520.dp), horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally), verticalArrangement = Arrangement.spacedBy(28.dp)) {
                 for ((place, profile) in (Profiles.roster.all + Profile.anonymous).withIndex()) {
-                    FaceWithName(profile, 88.dp, Modifier.width(wide(116.dp)).rises(place), isWaiting = Profiles.isChanging && chosen == profile.id) {
+                    FaceWithName(profile, 84.dp, Modifier.width(wide(106.dp)).rises(place), isWaiting = Profiles.isChanging && chosen == profile.id) {
                         chosen = profile.id
                         Profiles.choose(profile)
                     }
@@ -180,7 +180,7 @@ fun Face(profile: Profile, size: Dp) {
     val front = if (isPlain) colors.onSurface else Color.White
     Box(Modifier.size(size).clip(CircleShape).background(back).clearAndSetSemantics {}, contentAlignment = Alignment.Center) {
         if (profile.isAnonymous) {
-            Icon(Sunglasses, null, Modifier.size(size * 0.56f), front)
+            Icon(Sunglasses, null, Modifier.size(size * 0.6f), front)
         } else {
             // As large as the picture is, whatever size the phone's letters have.
             val letters = with(LocalDensity.current) { (size * 0.44f).toSp() }
@@ -193,18 +193,18 @@ fun Face(profile: Profile, size: Dp) {
 @Composable
 private fun wide(width: Dp) = width * LocalDensity.current.fontScale.coerceIn(1f, 1.6f)
 
-/** The open one has a ring. */
+/** The open one has a ring. Where none is open yet, TalkBack doesn't speak of that. */
 @Composable
-private fun FaceWithName(profile: Profile, size: Dp, modifier: Modifier, isOpen: Boolean = false, isWaiting: Boolean = false, action: () -> Unit) {
+private fun FaceWithName(profile: Profile, size: Dp, modifier: Modifier, isOpen: Boolean? = null, isWaiting: Boolean = false, action: () -> Unit) {
     val colors = MaterialTheme.colorScheme
-    Column(modifier.semantics { selected = isOpen }.soft(action), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Box(Modifier.border(3.dp, if (isOpen) colors.primary else Color.Transparent, CircleShape).padding(6.dp), contentAlignment = Alignment.Center) {
+    Column((if (isOpen != null) modifier.semantics { selected = isOpen } else modifier).soft(action), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Box(Modifier.border(3.dp, if (isOpen == true) colors.primary else Color.Transparent, CircleShape).padding(6.dp), contentAlignment = Alignment.Center) {
             Face(profile, size)
             if (isWaiting) Box(Modifier.size(size).clip(CircleShape).background(Color.Black.copy(alpha = 0.45f)), contentAlignment = Alignment.Center) { CircularProgressIndicator(Modifier.size(size / 2), Color.White) }
         }
         Text(
-            profile.title, maxLines = 2, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center, color = if (isOpen) colors.onSurface else colors.onSurfaceVariant,
-            style = MaterialTheme.typography.bodySmall.copy(fontWeight = if (isOpen) FontWeight.SemiBold else FontWeight.Normal),
+            profile.title, maxLines = 2, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center, color = if (isOpen != false) colors.onSurface else colors.onSurfaceVariant,
+            style = MaterialTheme.typography.bodySmall.copy(fontWeight = if (isOpen == true) FontWeight.SemiBold else FontWeight.Normal),
         )
     }
 }
@@ -282,7 +282,8 @@ private fun short(name: String) = name.take(24).let { if (it.lastOrNull()?.isHig
 @Composable
 private fun ProfileSheet(edited: Edited, close: () -> Unit) {
     val (old, isNew) = edited.profile to edited.isNew
-    var name by remember { mutableStateOf(old.name) }
+    // The name it would get anyway is only shown, so that nobody has to delete it first.
+    var name by remember { mutableStateOf(if (isNew) "" else old.name) }
     var color by remember { mutableIntStateOf(old.color) }
     var isRemoving by remember { mutableStateOf(false) }
     val sheet = rememberModalBottomSheetState(skipPartiallyExpanded = true)
@@ -313,9 +314,9 @@ private fun ProfileSheet(edited: Edited, close: () -> Unit) {
                 Text(said(if (isNew) "New profile" else "Change profile"), Modifier.weight(1f).semantics { heading() }, style = MaterialTheme.typography.headlineSmall)
                 Pill(said("Save"), isStrong = true) { save() }
             }
-            Face(Profile(old.id, name, color), 84.dp)
+            Face(Profile(old.id, name.ifBlank { old.name }, color), 84.dp)
             OutlinedTextField(
-                name, { name = short(it) }, Modifier.fillMaxWidth(), label = { Text(said("Name")) }, singleLine = true, shape = RoundedCornerShape(24.dp),
+                name, { name = short(it) }, Modifier.fillMaxWidth(), label = { Text(said("Name")) }, placeholder = { Text(old.name) }, singleLine = true, shape = RoundedCornerShape(24.dp),
                 keyboardOptions = KeyboardOptions(KeyboardCapitalization.Words, autoCorrectEnabled = false, imeAction = ImeAction.Done), keyboardActions = KeyboardActions(onDone = { save() }),
             )
             if (!Colors.isAlwaysBlack(Settings.color)) {

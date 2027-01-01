@@ -191,6 +191,19 @@ class AppWindow : ComponentActivity() {
         }
     }
 
+    private var wentBack = false
+
+    /** Before Android 12 the back button ends up here, and that isn't closing it. */
+    override fun finish() {
+        wentBack = true
+        super.finish()
+    }
+
+    override fun onDestroy() {
+        if (isFinishing && !wentBack) Profiles.close()
+        super.onDestroy()
+    }
+
     // Full screen
 
     private fun turn(isFull: Boolean) {
