@@ -223,6 +223,9 @@ final class Profiles {
             }
             all.removeAll { $0.id == profile.id }
             write()
+            if UserDefaults.standard.string(forKey: "profileBefore") == profile.id {
+                UserDefaults.standard.removeObject(forKey: "profileBefore")
+            }
             let drawer = Drawer(id: profile.id)
             Account.shared.remove(drawer)
             drawer.empty()

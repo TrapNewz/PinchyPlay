@@ -4210,13 +4210,13 @@
         }
       }
     },
-    "Names, colors, and who is asked at the start": {
+    "Names, colors, and how the app starts": {
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Names, colors, and who is asked at the start"
+            "value": "Names, colors, and how the app starts"
           }
         },
         "fr": {

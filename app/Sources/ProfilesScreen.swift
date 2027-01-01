@@ -190,7 +190,7 @@ struct ProfilesCard: View {
             Button { Router.shared.show(.profiles) } label: {
                 HStack(spacing: 16) {
                     Image(systemName: "person.2.badge.gearshape").font(.system(size: 19)).foregroundStyle(palette[.primary]).frame(width: 28)
-                    Explained(name: "Manage profiles", words: "Names, colors, and who is asked at the start")
+                    Explained(name: "Manage profiles", words: "Names, colors, and how the app starts")
                     Spacer()
                     Image(systemName: "chevron.right").font(.system(size: 13, weight: .bold)).foregroundStyle(palette[.outline])
                 }
@@ -243,14 +243,13 @@ struct AnonymousCard: View {
 /// What the sheet is open for, and what happens once it is closed: a sheet must not be on the
 /// screen while the app is built anew under it.
 struct SheetState {
+    /// A new one has no id yet.
     var edited: Profile?
-    var isNew = false
     var opens: Profile?
     var removes: Profile?
 
     @MainActor
     mutating func addNew() {
-        isNew = true
         edited = Profile(id: "", name: Profiles.shared.freeName, color: Profiles.shared.freeColor)
     }
 }
@@ -260,7 +259,7 @@ private struct ProfileSheets: ViewModifier {
 
     func body(content: Content) -> some View {
         content.sheet(item: $state.edited, onDismiss: closed) { profile in
-            ProfileSheet(profile: profile, isNew: state.isNew) { state.opens = $0 } removes: { state.removes = $0 }
+            ProfileSheet(profile: profile) { state.opens = $0 } removes: { state.removes = $0 }
                 .themed()
                 .presentationDetents([.medium, .large])
                 .presentationDragIndicator(.visible)
@@ -278,13 +277,14 @@ private struct ProfileSheets: ViewModifier {
 
 private struct ProfileSheet: View {
     @State var profile: Profile
-    var isNew: Bool
     var opens: (Profile) -> Void
     var removes: (Profile) -> Void
     @State private var isRemoving = false
     @Environment(\.palette) private var palette
     @Environment(\.isGlass) private var isGlass
     @Environment(\.dismiss) private var dismiss
+
+    private var isNew: Bool { profile.id.isEmpty }
 
     var body: some View {
         ScrollView {
@@ -371,10 +371,7 @@ struct ProfilesPage: View {
         Page(title: "Profiles") {
             Rows(title: "Who uses PinchyPlay") {
                 ForEach(profiles.all) { profile in
-                    Button {
-                        sheet.isNew = false
-                        sheet.edited = profile
-                    } label: {
+                    Button { sheet.edited = profile } label: {
                         HStack(spacing: 16) {
                             Face(profile: profile, size: 44)
                             VStack(alignment: .leading, spacing: 3) {
