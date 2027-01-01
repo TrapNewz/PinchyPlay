@@ -204,23 +204,27 @@ struct ProfilesCard: View {
 
     var body: some View {
         Rows(title: "Profiles") {
-            ScrollView(.horizontal) {
-                HStack(alignment: .top, spacing: 6) {
-                    ForEach(profiles.all + [.anonymous]) { profile in
-                        let isOpen = profile.id == profiles.current.id
-                        Button {
-                            if !isOpen { profiles.open(profile) } else if profile.isAnonymous { Router.shared.show(.profiles) } else { sheet.edited = profile }
-                        } label: {
-                            FaceWithName(profile: profile, size: 54, isOpen: isOpen).frame(width: width)
+            ScrollViewReader { row in
+                ScrollView(.horizontal) {
+                    HStack(alignment: .top, spacing: 6) {
+                        ForEach(profiles.all + [.anonymous]) { profile in
+                            let isOpen = profile.id == profiles.current.id
+                            Button {
+                                if !isOpen { profiles.open(profile) } else if profile.isAnonymous { Router.shared.show(.profiles) } else { sheet.edited = profile }
+                            } label: {
+                                FaceWithName(profile: profile, size: 54, isOpen: isOpen).frame(width: width)
+                            }
+                            .buttonStyle(Soft(scale: 0.92))
+                            .accessibilityHint(isOpen ? "" : said("Opens this profile"))
                         }
-                        .buttonStyle(Soft(scale: 0.92))
-                        .accessibilityHint(isOpen ? "" : said("Opens this profile"))
+                        if profiles.all.count < Profiles.most { new }
                     }
-                    if profiles.all.count < Profiles.most { new }
                 }
+                .scrollIndicators(.hidden)
+                .contentMargins(.horizontal, 10, for: .scrollContent)
+                // With many of them the open one could be outside.
+                .onAppear { row.scrollTo(profiles.current.id, anchor: .center) }
             }
-            .scrollIndicators(.hidden)
-            .contentMargins(.horizontal, 10, for: .scrollContent)
             .padding(.vertical, 14)
             .frame(maxWidth: .infinity)
             .modifier(RowPaper(color: palette[.surfaceContainer]))
