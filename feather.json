@@ -18,12 +18,12 @@
       "screenshotURLs": [],
       "versions": [
         {
-          "version": "0.4.2",
-          "buildVersion": "16",
-          "date": "2026-12-31T23:02:20Z",
-          "localizedDescription": "- Videos start sooner: the one you will most likely tap is prepared before you tap it. On the iPhone its first seconds are loaded on Wi-Fi, and so is the start of the next Short. So that YouTube has less reason to refuse the app, it asks for twenty videos in ten minutes at most this way. A switch is under Watching: Start sooner\n- When YouTube refuses the app, for example with a VPN, you are told at once. Before, the app asked four times first, and again for every swipe in Shorts\n- Another network or another VPN server: the app tries the video again by itself\n- The message on a Short no longer lies over the like button",
+          "version": "0.4.3",
+          "buildVersion": "17",
+          "date": "2027-01-01T03:17:04Z",
+          "localizedDescription": "- Profiles: everyone who uses the app can have their own, at the top of You. Each has its own YouTube sign-in, history, searches, recommendations, folders and hidden words. What you have now stays as it is and becomes the first one\n- Anonymous: a profile for searching and watching without an account. It saves nothing, and it is empty again when you leave it or close the app. YouTube and your network still see your connection\n- When the app starts, it opens the last profile, or asks who is watching. You choose that under Manage profiles\n- Changing the profile closes the video. Its place stays with the profile that watched it\n- Don't need profiles? Turn them off under Manage profiles",
           "downloadURL": "https://github.com/TrapNewz/PinchyPlay/releases/download/feather/PinchyPlay.ipa",
-          "size": 3671802,
+          "size": 3840404,
           "minOSVersion": "18.0"
         }
       ],
@@ -31,11 +31,11 @@
         "entitlements": [],
         "privacy": {}
       },
-      "version": "0.4.2",
-      "versionDate": "2026-12-31T23:02:20Z",
-      "versionDescription": "- Videos start sooner: the one you will most likely tap is prepared before you tap it. On the iPhone its first seconds are loaded on Wi-Fi, and so is the start of the next Short. So that YouTube has less reason to refuse the app, it asks for twenty videos in ten minutes at most this way. A switch is under Watching: Start sooner\n- When YouTube refuses the app, for example with a VPN, you are told at once. Before, the app asked four times first, and again for every swipe in Shorts\n- Another network or another VPN server: the app tries the video again by itself\n- The message on a Short no longer lies over the like button",
+      "version": "0.4.3",
+      "versionDate": "2027-01-01T03:17:04Z",
+      "versionDescription": "- Profiles: everyone who uses the app can have their own, at the top of You. Each has its own YouTube sign-in, history, searches, recommendations, folders and hidden words. What you have now stays as it is and becomes the first one\n- Anonymous: a profile for searching and watching without an account. It saves nothing, and it is empty again when you leave it or close the app. YouTube and your network still see your connection\n- When the app starts, it opens the last profile, or asks who is watching. You choose that under Manage profiles\n- Changing the profile closes the video. Its place stays with the profile that watched it\n- Don't need profiles? Turn them off under Manage profiles",
       "downloadURL": "https://github.com/TrapNewz/PinchyPlay/releases/download/feather/PinchyPlay.ipa",
-      "size": 3671802
+      "size": 3840404
     }
   ],
   "news": []
