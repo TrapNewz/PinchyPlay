@@ -461,7 +461,7 @@ private fun Controls(fills: Boolean) = Box(Modifier.fillMaxSize()) {
         else -> null
     }
     Liked(Modifier.align(Alignment.Center))
-    if (asksAccount) Hint(said("Sign in to like"), Icons.Rounded.ThumbUp, Modifier.align(Alignment.TopCenter).padding(top = 14.dp))
+    if (asksAccount) Hint(said(if (Profiles.current.isAnonymous) "Likes need an account, and you are anonymous" else "Sign in to like"), Icons.Rounded.ThumbUp, Modifier.align(Alignment.TopCenter).padding(top = 14.dp))
     else if (hint != null) Hint(hint, null, Modifier.align(Alignment.TopCenter).padding(top = 14.dp))
     if (Level.isShown) Hint("${(Level.value * 100).toInt()} %", if (Level.isVolume) Icons.AutoMirrored.Rounded.VolumeUp else Icons.Rounded.LightMode, Modifier.align(Alignment.Center))
     Sponsor.offer?.let { offer ->
@@ -842,7 +842,7 @@ private fun Writing(add: (Comment) -> Unit) {
     Column(Modifier.navigationBarsPadding().padding(start = 16.dp, end = 8.dp, top = 8.dp, bottom = 8.dp)) {
         problem?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) }
         if (!Account.isSignedIn) {
-            Text(said("Sign in under You to write a comment."), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
+            Text(said(if (Profiles.current.isAnonymous) "Comments need an account, and you are anonymous." else "Sign in under You to write a comment."), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
             return@Column
         }
         Row(verticalAlignment = Alignment.CenterVertically) {

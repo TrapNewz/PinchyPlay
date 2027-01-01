@@ -98,10 +98,8 @@ class App : Application() {
         super.onCreate()
         readWords(this)
         Settings.open(this)
-        Account.open(this)
-        Places.open(this)
-        HomeStore.open(this)
-        Logos.open(this)
+        Vault.open(this)
+        Profiles.open(this)
         Playing.open(this)
         Ahead.open(this)
         Networks.open(this)
@@ -127,7 +125,10 @@ class AppWindow : ComponentActivity() {
         tilt = Tilt()
         setContent {
             Themed(this) {
-                Main()
+                Entrance { Main() }
+                // What is on the screen must not stay in the list of open apps. Pictures of the screen still work.
+                val isAnonymous = Profiles.current.isAnonymous
+                LaunchedEffect(isAnonymous) { if (Build.VERSION.SDK_INT >= 33) setRecentsScreenshotEnabled(!isAnonymous) }
                 val (isFull, isPlaying, isOpen) = Triple(Playing.isFull, Playing.isPlaying, Playing.isOpen)
                 // The next video can be a tall one, and a phone can be unfolded.
                 LaunchedEffect(isFull, Playing.ratio >= 1, LocalConfiguration.current.smallestScreenWidthDp) { turn(isFull) }
@@ -151,13 +152,25 @@ class AppWindow : ComponentActivity() {
                 }
             }
         }
-        // From the list of open apps it comes with the old link again.
-        if (savedInstanceState == null && intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY == 0) open(intent)
+        // From the list of open apps it comes with the old link again. One that still waited for an answer is new.
+        val isNew = savedInstanceState == null && intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY == 0
+        if (isNew || savedInstanceState?.getBoolean("waits") == true && !Profiles.hasLink) open(intent)
     }
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
+        setIntent(intent)
         open(intent)
+    }
+
+    /**
+     * Android keeps this outside of the app, also after it ended. Scrolled places and half a text could end up in another
+     * profile then, or stay from the anonymous one, so it gets nothing of it.
+     */
+    override fun onSaveInstanceState(outState: Bundle) {
+        super.onSaveInstanceState(outState)
+        outState.clear()
+        outState.putBoolean("waits", Profiles.hasLink)
     }
 
     /** A link to a video, opened or shared from another app. */
@@ -168,10 +181,13 @@ class AppWindow : ComponentActivity() {
             else -> null
         } ?: return
         val video = videoIn(words)
-        if (video != null) {
-            Playing.open(Item(Kind.VIDEO, video, "", "https://i.ytimg.com/vi/$video/hqdefault.jpg"), from = startIn(words))
-        } else {
-            placeIn(words)?.let(Router::show)
+        // Nothing is opened before it is clear for whom.
+        Profiles.whenOpen {
+            if (video != null) {
+                Playing.open(Item(Kind.VIDEO, video, "", "https://i.ytimg.com/vi/$video/hqdefault.jpg"), from = startIn(words))
+            } else {
+                placeIn(words)?.let(Router::show)
+            }
         }
     }
 
@@ -392,18 +408,20 @@ private fun Dock(modifier: Modifier, open: (Router.Tab) -> Unit) = Row(
     val (chosenBack, chosenFront) = if (Colors.isAlwaysBlack(Settings.color)) colors.primary to colors.onPrimary else colors.secondaryContainer to colors.onSecondaryContainer
     for (one in dockTabs.filter { Router.has(it.tab) }) {
         val isOn = Router.tab == one.tab
+        // Nobody should forget that they are anonymous, or that they aren't anymore.
+        val isMasked = one.tab == Router.Tab.YOU && Profiles.current.isAnonymous
         val back by animateColorAsState(if (isOn) chosenBack else Color.Transparent, label = "tab")
         val front = if (isOn) chosenFront else colors.onSurfaceVariant
         Column(
             Modifier.weight(1f).fillMaxHeight().clip(CircleShape).background(back)
                 .semantics {
-                    contentDescription = said(one.name)
+                    contentDescription = if (isMasked) "${said(one.name)}, ${said("Anonymous")}" else said(one.name)
                     selected = isOn
                 }
                 .clickable(remember { MutableInteractionSource() }, indication = null, role = Role.Tab) { open(one.tab) },
             horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center,
         ) {
-            Icon(if (isOn) one.chosen else one.icon, null, tint = front)
+            Icon(if (isMasked) Sunglasses else if (isOn) one.chosen else one.icon, null, tint = front)
             AnimatedVisibility(isOn) { Text(said(one.name), color = front, maxLines = 1, style = MaterialTheme.typography.labelSmall) }
         }
     }

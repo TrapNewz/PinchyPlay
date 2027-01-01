@@ -535,6 +535,14 @@ object Playing {
         }
     }
 
+    /** Another profile is open. The queue and what is loaded ahead were the last one's. */
+    fun leaveProfile() {
+        close()
+        prepared = null
+        early = null
+        Ambient.end()
+    }
+
     fun close() {
         leave(closes = true)
         item = null
@@ -791,7 +799,8 @@ object Playing {
     /** Only with a history: without one YouTube doesn't get to know what is open. */
     private fun askHistory(new: Item) {
         if (!Account.isSignedIn || !Settings.keepsHistory) return
-        val asking = scope.async { keyOrNull()?.let { YouTube.historyAddresses(new.id, it) } }
+        val session = Account.session
+        val asking = scope.async { session.keyOrNull()?.let { YouTube.historyAddresses(new.id, it) } }
         this.asking = asking
         scope.launch {
             // It knows to the second where the account stopped, maybe in another app.
@@ -799,7 +808,7 @@ object Playing {
             val here = maxOf(startAt ?: 0.0, seconds)
             // Later it would only be a surprise.
             val isEarly = System.currentTimeMillis() - opened < 10_000
-            if (item?.id != new.id || hasJumped || !Settings.goesOn || isLive || !isEarly || place <= 15 || abs(place - here) <= 10) return@launch
+            if (session !== Account.session || item?.id != new.id || hasJumped || !Settings.goesOn || isLive || !isEarly || place <= 15 || abs(place - here) <= 10) return@launch
             if (place > here || !Places.isFresh(new.id)) if (length <= 0 || place < length * 0.95) jump(place)
         }
     }
@@ -807,10 +816,11 @@ object Playing {
     /** Not a matter of the page below the video: closed meanwhile, it would look unsent and be sent twice. */
     fun send(words: String, done: (String?) -> Unit) {
         val item = item ?: return
+        val session = Account.session
         scope.launch {
             try {
-                YouTube.comment(item.id, words, Account.key())
-                if (this@Playing.item?.id == item.id && draft.trim() == words) draft = ""
+                YouTube.comment(item.id, words, session.key())
+                if (session === Account.session && this@Playing.item?.id == item.id && draft.trim() == words) draft = ""
                 done(null)
             } catch (failed: Problem) {
                 done(failed.message.orEmpty())
@@ -821,9 +831,9 @@ object Playing {
     private fun askStanding() {
         val asked = item ?: return
         if (!Account.isSignedIn || standing?.subscribed != null) return
-        val round = Account.round
+        val (session, round) = Account.session to Account.round
         scope.launch {
-            val key = keyOrNull() ?: return@launch
+            val key = session.keyOrNull() ?: return@launch
             val found = YouTube.standing(if (Settings.keepsHistory) asked.id else null, asked.channel?.id, key)
             // No answer must not lock the buttons.
             if (item?.id != asked.id || round != Account.round) return@launch
@@ -849,8 +859,8 @@ object Playing {
         if (isPlaying) startHistory()
     }
 
-    private suspend fun keyOrNull(): String? = try {
-        Account.key()
+    private suspend fun Session.keyOrNull(): String? = try {
+        key()
     } catch (_: Problem) {
         null
     }
@@ -866,9 +876,10 @@ object Playing {
     fun subscribe(isOn: Boolean) {
         val channel = item?.channel ?: return
         val id = channel.id ?: return
+        val session = Account.session
         change(Standing(isOn, standing?.opinion)) { _, key ->
             YouTube.subscribe(id, isOn, key)
-            Subscribed.changed(channel, isOn)
+            if (session === Account.session) Subscribed.changed(channel, isOn)
         }
     }
 
@@ -876,13 +887,14 @@ object Playing {
         val item = item ?: return
         val before = standing
         standing = new
+        val session = Account.session
         scope.launch {
             try {
-                changes.withLock { work(item, Account.key()) }
+                changes.withLock { work(item, session.key()) }
             } catch (_: Problem) {
                 // Whoever tapped again meanwhile sees that, and not what was before.
                 val now = standing
-                if (this@Playing.item?.id != item.id || now == null) return@launch
+                if (session !== Account.session || this@Playing.item?.id != item.id || now == null) return@launch
                 standing = Standing(
                     if (new.subscribed != before?.subscribed && now.subscribed == new.subscribed) before?.subscribed else now.subscribed,
                     if (new.opinion != before?.opinion && now.opinion == new.opinion) before?.opinion else now.opinion,
@@ -903,10 +915,11 @@ object Playing {
         if (!Account.isSignedIn) return Watched.add(item.id)
         val asking = asking ?: return
         val play = List(16) { "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-_".random() }.joinToString("")
+        val session = Account.session
         scope.launch {
             val addresses = asking.await() ?: return@launch
-            val key = keyOrNull() ?: return@launch
-            if (this@Playing.item?.id != item.id || history != null || !Settings.keepsHistory) return@launch
+            val key = session.keyOrNull() ?: return@launch
+            if (session !== Account.session || this@Playing.item?.id != item.id || history != null || !Settings.keepsHistory) return@launch
             val new = History(addresses, play, seconds)
             history = new
             YouTube.report(addresses.started, play, new.from, new.from, started = true, key)
@@ -921,7 +934,9 @@ object Playing {
         if (now <= 1 || abs(now - from) <= 1) return
         history.last = System.currentTimeMillis()
         history.from = now
-        scope.launch { keyOrNull()?.let { YouTube.report(history.addresses.progress, history.play, from, now, started = false, it) } }
+        // The last one is on its way when another profile is open already.
+        val session = Account.session
+        scope.launch { session.keyOrNull()?.let { YouTube.report(history.addresses.progress, history.play, from, now, started = false, it) } }
     }
 }
 
