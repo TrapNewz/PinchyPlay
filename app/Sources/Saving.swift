@@ -33,9 +33,10 @@ final class Saving {
         guard let video = item?.id else { return }
         problem = nil
         asking?.cancel()
+        let session = Account.shared.session
         asking = Task {
             do {
-                var all = try await YouTube.shared.saves(of: video, key: Account.shared.key())
+                var all = try await YouTube.shared.saves(of: video, key: session.key())
                 guard !Task.isCancelled, item?.id == video else { return }
                 // Every account has this one, also when YouTube leaves it out.
                 if let place = all.firstIndex(where: { $0.id == Item.watchLater.id }) {
@@ -55,9 +56,10 @@ final class Saving {
         guard let video = item?.id else { return }
         problem = nil
         mark(list.id, on)
+        let session = Account.shared.session
         Task {
             do {
-                try await YouTube.shared.save(video, in: list.id, on, key: Account.shared.key())
+                try await YouTube.shared.save(video, in: list.id, on, key: session.key())
             } catch {
                 // The sheet is closed already, but it must not look as if it had worked.
                 guard item?.id == video else { return tell(error.localizedDescription, "exclamationmark.triangle") }
@@ -73,9 +75,10 @@ final class Saving {
     }
 
     func later(_ item: Item) {
+        let session = Account.shared.session
         Task {
             do {
-                try await YouTube.shared.save(item.id, in: Item.watchLater.id, true, key: Account.shared.key())
+                try await YouTube.shared.save(item.id, in: Item.watchLater.id, true, key: session.key())
                 tell(said("Saved to Watch later"), "checkmark")
             } catch {
                 tell(error.localizedDescription, "exclamationmark.triangle")
@@ -83,7 +86,13 @@ final class Saving {
         }
     }
 
-    private func tell(_ words: String, _ icon: String) {
+    /// Another profile is open, and the sheet was about the old one's playlists.
+    func leaveProfile() {
+        asking?.cancel()
+        (item, lists, problem) = (nil, [], nil)
+    }
+
+    func tell(_ words: String, _ icon: String) {
         let new = Notice(words: words, icon: icon)
         withAnimation(Motion.spatial) { notice = new }
         UIAccessibility.post(notification: .announcement, argument: words)

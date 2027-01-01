@@ -1,9 +1,11 @@
 // The YouTube account. Signing in goes through Google's own page with a code, so the app
-// never sees a password. What it gets is a key, and that stays on this phone.
+// never sees a password. What it gets is a key, and that stays on this phone. Each profile has
+// its own, see Session.kt.
 
 package com.trapnewz.rusttube
 
 import android.content.Context
+import android.content.SharedPreferences
 import android.security.keystore.KeyGenParameterSpec
 import android.security.keystore.KeyProperties
 import android.util.Base64
@@ -23,9 +25,6 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.MainScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.sync.Mutex
-import kotlinx.coroutines.sync.withLock
-import kotlinx.serialization.Serializable
 
 object Account {
     sealed interface State {
@@ -34,11 +33,6 @@ object Account {
         data class Code(val code: SignInCode) : State
         data object SignedIn : State
         data class Failed(val words: String) : State
-    }
-
-    @Serializable
-    private data class Saved(val app: SignInApp, val refresh: String, val access: String, val until: Long) {
-        val isFresh get() = System.currentTimeMillis() < until
     }
 
     var state by mutableStateOf<State>(State.SignedOut)
@@ -50,16 +44,26 @@ object Account {
         private set
 
     private val scope = MainScope()
-    @Volatile private var saved: Saved? = null
     private var signingIn: Job? = null
-    /** Only one new key at a time. */
-    private val renewing = Mutex()
+    private val sessions = Sessions { Session(Vault.of(it), ::renew, ::gone) }
 
-    fun open(context: Context) {
-        Vault.open(context)
-        saved = Vault.read()?.let { runCatching { json.decodeFromString<Saved>(it) }.getOrNull() }
-        if (saved != null) state = State.SignedIn
+    /** The sign-in of the profile that is open. */
+    lateinit var session: Session
+        private set
+
+    /** Another profile with its own sign-in. The old session can still finish what it began. */
+    fun open(drawer: Drawer) {
+        signingIn?.cancel()
+        session = sessions.of(drawer)
+        round++
+        state = if (session.isThere) State.SignedIn else State.SignedOut
     }
+
+    /** Whether a profile has an account, also one that isn't open. */
+    fun isSignedIn(drawer: Drawer): Boolean = sessions.of(drawer).let { if (it === session) isSignedIn else it.isThere }
+
+    /** The profile is gone, and Google throws its key away. */
+    fun remove(drawer: Drawer) = revoke(sessions.remove(drawer).forget())
 
     // Signing in and out
 
@@ -83,6 +87,9 @@ object Account {
     }
 
     private suspend fun askForCode() {
+        val session = session
+        // Nobody signs in there.
+        if (!session.isKept) throw Problem.SignedOut()
         val address = Core.text("script", YouTube.send("television")) ?: throw Problem.Unreadable()
         val app = Core.value<SignInApp>("app", YouTube.send("script", "url" to address)) ?: throw Problem.Unreadable()
         val reply = YouTube.send("code", "app" to app.id, "device" to UUID.randomUUID().toString(), anyStatus = true)
@@ -104,7 +111,9 @@ object Account {
                 "over", "gone" -> throw Problem.FromYouTube("Google did not accept the code. Try again.")
                 "ready" -> {
                     if (key.access == null || key.refresh == null) throw Problem.Unreadable()
-                    keep(Saved(app, key.refresh, key.access, end(key)))
+                    // Another profile was opened just now, and this account isn't its.
+                    if (session !== this.session) throw CancellationException()
+                    session.keep(Pass(app, key.refresh, key.access, Pass.end(key)))
                     round++
                     state = State.SignedIn
                     return
@@ -115,68 +124,49 @@ object Account {
     }
 
     fun signOut() {
-        val refresh = saved?.refresh
+        revoke(session.forget())
         forget()
-        // Google then throws the key away as well.
+    }
+
+    /** Google then throws the key away as well. */
+    private fun revoke(refresh: String?) {
         if (refresh != null) scope.launch { runCatching { YouTube.send("revoke", "refresh" to refresh, anyStatus = true) } }
     }
 
     /** Everything of the account goes, whoever ended it. */
     private fun forget() {
-        saved = null
-        Vault.delete()
         HomeStore.forgetSaved()
         Subscribed.clear()
         round++
         state = State.SignedOut
     }
 
+    /** Google doesn't know it anymore. Somebody can have signed in again or opened another profile meanwhile. */
+    private fun gone(old: Session) {
+        scope.launch { if (old === session && !old.isThere && isSignedIn) forget() }
+    }
+
     // The key
 
-    /** A key that works right now. It only lasts about an hour, so a new one is fetched when needed. */
-    suspend fun key(insteadOf: String? = null): String {
-        val now = saved ?: throw Problem.SignedOut()
-        if (now.isFresh && now.access != insteadOf) return now.access
-        return renewing.withLock {
-            // Somebody else may have got one while this waited.
-            val old = saved ?: throw Problem.SignedOut()
-            if (old.isFresh && old.access != insteadOf) old.access else refresh(old)
-        }
-    }
+    private suspend fun renew(old: Pass): SignInKey? =
+        Core.value("key", YouTube.send("refresh", "app" to old.app.id, "secret" to old.app.secret, "refresh" to old.refresh, anyStatus = true))
 
-    private suspend fun refresh(old: Saved): String {
-        val reply = YouTube.send("refresh", "app" to old.app.id, "secret" to old.app.secret, "refresh" to old.refresh, anyStatus = true)
-        // Signed out meanwhile, or in with another account
-        if (saved?.refresh != old.refresh) throw Problem.SignedOut()
-        val key = Core.value<SignInKey>("key", reply) ?: throw Problem.Unreadable()
-        if (key.`is` != "ready" || key.access == null) {
-            // Google can also be out of order for a moment. That is no reason to sign out.
-            if (key.`is` != "gone") throw Problem.Unreadable()
-            scope.launch { if (saved?.refresh == old.refresh) forget() }
-            throw Problem.SignedOut()
-        }
-        keep(Saved(old.app, key.refresh ?: old.refresh, key.access, end(key)))
-        return key.access
-    }
-
-    private fun end(key: SignInKey) = System.currentTimeMillis() + (((key.seconds ?: 3600.0) - 120) * 1000).toLong()
-
-    private fun keep(new: Saved) {
-        saved = new
-        Vault.write(json.encodeToString(Saved.serializer(), new))
-    }
+    /** See [Sessions.key]. */
+    suspend fun key(insteadOf: String): String = sessions.key(insteadOf)
 }
 
 /** Locked with a key that Android keeps in its own chip and never gives out. Backups don't have it. */
-private object Vault {
+object Vault {
     private const val NAME = "RustTube"
     private const val WAY = "AES/GCM/NoPadding"
-    private lateinit var context: Context
-    private val store get() = context.getSharedPreferences("account", Context.MODE_PRIVATE)
+    private lateinit var store: SharedPreferences
 
     fun open(context: Context) {
-        this.context = context.applicationContext
+        store = context.applicationContext.getSharedPreferences("account", Context.MODE_PRIVATE)
     }
+
+    /** The first profile's is where the only account was before there were profiles. */
+    fun of(drawer: Drawer): Safe? = if (drawer.isKept) Place(if (drawer.id == Profile.FIRST) "account" else "account.${drawer.id}") else null
 
     private fun key(): SecretKey {
         val keys = KeyStore.getInstance("AndroidKeyStore").apply { load(null) }
@@ -193,20 +183,25 @@ private object Vault {
         }
     }
 
-    fun read(): String? = runCatching {
-        val parts = store.getString("account", null)?.split(" ") ?: return null
+    private class Place(private val name: String) : Safe {
+        override fun read() = Vault.read(name)
+        override fun write(words: String) = Vault.write(name, words)
+        // Only this one: the others' are in the same file.
+        override fun delete() = store.edit { remove(name) }
+    }
+
+    private fun read(name: String): String? = runCatching {
+        val parts = store.getString(name, null)?.split(" ") ?: return null
         val (start, locked) = parts.map { Base64.decode(it, Base64.NO_WRAP) }
         val cipher = Cipher.getInstance(WAY).apply { init(Cipher.DECRYPT_MODE, key(), GCMParameterSpec(128, start)) }
         cipher.doFinal(locked).decodeToString()
     }.getOrNull()
 
-    fun write(words: String) {
+    private fun write(name: String, words: String) {
         runCatching {
             val cipher = Cipher.getInstance(WAY).apply { init(Cipher.ENCRYPT_MODE, key()) }
             val locked = cipher.doFinal(words.encodeToByteArray())
-            store.edit { putString("account", listOf(cipher.iv, locked).joinToString(" ") { Base64.encodeToString(it, Base64.NO_WRAP) }) }
+            store.edit { putString(name, listOf(cipher.iv, locked).joinToString(" ") { Base64.encodeToString(it, Base64.NO_WRAP) }) }
         }
     }
-
-    fun delete() = store.edit { clear() }
 }

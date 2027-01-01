@@ -80,9 +80,10 @@ final class CommentsModel {
     func send(_ text: String) async -> Bool {
         isSending = true
         sendingProblem = nil
+        let session = Account.shared.session
         defer { isSending = false }
         do {
-            try await YouTube.shared.comment(on: video, text, key: Account.shared.key())
+            try await YouTube.shared.comment(on: video, text, key: session.key())
             let mine = Comment(id: UUID().uuidString, author: said("You"), channel: nil, avatar: nil, text: text, age: said("Just now"), likes: nil, replies: nil, more: nil, pinned: false, creator: false, verified: false)
             withAnimation(Motion.spatial) { items.insert(mine, at: 0) }
             return true
@@ -273,7 +274,7 @@ private struct CommentsSheet: View {
                     .accessibilityLabel("Send")
                 }
             } else {
-                Text("Sign in under You to write a comment.").font(.small).foregroundStyle(palette[.onSurfaceVariant])
+                Text(said(Profiles.shared.current.isAnonymous ? "Not while you are anonymous" : "Sign in under You to write a comment.")).font(.small).foregroundStyle(palette[.onSurfaceVariant])
             }
         }
         .padding(.horizontal, 16)

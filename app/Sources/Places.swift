@@ -44,13 +44,20 @@ final class Places {
     private var history: [Item] = []
     @ObservationIgnored private var asked = Date.distantPast
 
-    @ObservationIgnored private let file = URL.own.appending(path: "places.json")
+    /// Nothing for the anonymous profile.
+    @ObservationIgnored private var file: URL?
     /// Only the video that plays: quick to write every few seconds, and still there when
     /// the app is ended without a warning.
-    @ObservationIgnored private let current = URL.own.appending(path: "place.json")
+    @ObservationIgnored private var current: URL?
 
-    private init() {
-        try? FileManager.default.createDirectory(at: URL.own, withIntermediateDirectories: true)
+    private init() { open(Profiles.shared.drawer) }
+
+    /// The places of another profile.
+    func open(_ drawer: Drawer) {
+        (file, current) = (drawer.file("places.json"), drawer.file("place.json"))
+        all = [:]
+        forgetAccount()
+        guard let file, let current else { return }
         let reader = JSONDecoder()
         if let data = try? Data(contentsOf: file) { all = (try? reader.decode([String: Place].self, from: data)) ?? [:] }
         if let data = try? Data(contentsOf: current), let place = try? reader.decode(Place.self, from: data) {
@@ -64,18 +71,20 @@ final class Places {
     func askYouTube() {
         guard Account.shared.isSignedIn, Watching.shared.goesOn, -asked.timeIntervalSinceNow > 30 else { return }
         asked = Date()
+        let session = Account.shared.session
         Task {
-            guard let key = try? await Account.shared.key(), let feed = try? await YouTube.shared.mine("history", key: key) else {
-                asked = .distantPast
+            guard let key = try? await session.key(), let feed = try? await YouTube.shared.mine("history", key: key) else {
+                if session === Account.shared.session { asked = .distantPast }
                 return
             }
-            guard Account.shared.isSignedIn else { return }
+            guard Account.shared.isSignedIn, session === Account.shared.session else { return }
             history = feed.blocks.flatMap(\.items).filter { $0.kind == .video && !$0.live }
         }
     }
 
-    func hear(_ feed: Feed) {
-        guard Watching.shared.goesOn, Account.shared.isSignedIn else { return }
+    /// `key` tells whose list it is: it can come when another profile is open already.
+    func hear(_ feed: Feed, with key: String?) {
+        guard Watching.shared.goesOn, Account.shared.isSignedIn, Account.shared.session.gave(key) else { return }
         var new = told
         for item in feed.blocks.flatMap(\.items) {
             if let watched = item.watched { new[item.id] = Told(share: Double(watched) / 100) }
@@ -122,7 +131,7 @@ final class Places {
     /// The first seconds never count. Opening a video for a moment must not throw away
     /// the place it was left at.
     func keep(_ item: Item, at seconds: Double, of length: Double, isLeaving: Bool) {
-        guard Watching.shared.goesOn, length > 60, seconds > 15 else { return }
+        guard let current, Watching.shared.goesOn, length > 60, seconds > 15 else { return }
         let place = Place(item: item, seconds: seconds, length: length)
         guard isLeaving else {
             try? JSONEncoder().encode(place).write(to: current, options: .atomic)
@@ -145,6 +154,7 @@ final class Places {
     }
 
     private func write() {
+        guard let file, let current else { return }
         try? JSONEncoder().encode(all).write(to: file, options: .atomic)
         try? FileManager.default.removeItem(at: current)
     }

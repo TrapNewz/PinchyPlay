@@ -1,5 +1,10 @@
 What is new in each Android version. The Publish button and the popup in the app show it.
 
+## 0.4.3
+- **Profiles!** Each one has its own YouTube sign-in, history, searches and recommendations. They are at the top of the page You: tap one to open it, or make a new one. What you have now is your first profile, and nothing in it changes
+- Anonymous: a profile for searching and watching that saves nothing and where nobody is signed in. YouTube and your network still see your connection
+- When PinchyPlay starts, it opens the profile you used last, or asks who is watching. Choose it under You, Manage profiles
+
 ## 0.4.2
 - Videos start sooner: the one you will most likely tap is prepared before you tap it. A switch is under Watching: Start sooner
 - When YouTube refuses the app, for example with a VPN, you are told at once. Before, the app asked four times first, and again for every video

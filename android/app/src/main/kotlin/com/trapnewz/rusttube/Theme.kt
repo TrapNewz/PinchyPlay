@@ -43,8 +43,16 @@ object Colors {
     @Serializable
     private data class Painted(@SerialName("choices") val choices: List<Choice>)
 
+    private const val NO_VIDEO = "#4285f4"
+
     /** The color of the video someone watches. */
-    var video by mutableStateOf("#4285f4")
+    var video by mutableStateOf(NO_VIDEO)
+        private set
+
+    /** Another profile is open, and its colors tell nothing about what the last one watched. */
+    fun forgetVideo() {
+        video = NO_VIDEO
+    }
 
     /** Takes the color that suits the picture of a video best. */
     fun follow(picture: Bitmap) {

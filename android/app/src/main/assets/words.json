@@ -17,7 +17,12 @@
     "The sound stays whole at every speed. Very fast, a phone may leave out some pictures.": "Le son reste entier à toutes les vitesses. Très vite, un téléphone peut sauter des images.",
     "YouTube didn't save that.": "YouTube ne l'a pas enregistré.",
     "Lists": "Listes",
-    "The new icon comes when you leave the app. Some home screens put it in a new place.": "La nouvelle icône arrive quand tu quittes l'app. Certains écrans d'accueil la mettent ailleurs."
+    "The new icon comes when you leave the app. Some home screens put it in a new place.": "La nouvelle icône arrive quand tu quittes l'app. Certains écrans d'accueil la mettent ailleurs.",
+    "Its sign-in, history, searches and places in videos are deleted from this phone. What is in its YouTube account stays there.": "Sa connexion, son historique, ses recherches et ses positions dans les vidéos sont supprimés de ce téléphone. Ce qui est dans son compte YouTube y reste.",
+    "Turned off, they are out of the way and nobody is asked at the start. Nothing in them is lost.": "Désactivé, ils ne sont plus affichés et rien n'est demandé au démarrage. Rien de ce qu'ils contiennent n'est perdu.",
+    "Its YouTube sign-in, history, searches, recommendations, and where videos were left. The look of the app and the player are the same for all.": "Sa connexion YouTube, son historique, ses recherches, ses recommandations et l'endroit où les vidéos ont été arrêtées. L'apparence de l'app et le lecteur sont les mêmes pour tous.",
+    "Likes need an account, and you are anonymous": "Il faut un compte pour aimer, et tu es anonyme",
+    "Comments need an account, and you are anonymous.": "Il faut un compte pour commenter, et tu es anonyme."
   },
   "zh-Hans": {
     "Back": "返回",
@@ -37,6 +42,11 @@
     "The sound stays whole at every speed. Very fast, a phone may leave out some pictures.": "任何速度下声音都保持完整。速度很快时，手机可能会跳过一些画面。",
     "YouTube didn't save that.": "YouTube 没有保存。",
     "Lists": "列表",
-    "The new icon comes when you leave the app. Some home screens put it in a new place.": "离开应用后会换上新图标。有些主屏幕会把它放到新的位置。"
+    "The new icon comes when you leave the app. Some home screens put it in a new place.": "离开应用后会换上新图标。有些主屏幕会把它放到新的位置。",
+    "Its sign-in, history, searches and places in videos are deleted from this phone. What is in its YouTube account stays there.": "它的登录、历史记录、搜索和视频播放位置会从这部手机上删除。它的 YouTube 账号里的内容会保留。",
+    "Turned off, they are out of the way and nobody is asked at the start. Nothing in them is lost.": "关闭后不再显示，启动时也不询问。其中的内容不会丢失。",
+    "Its YouTube sign-in, history, searches, recommendations, and where videos were left. The look of the app and the player are the same for all.": "它的 YouTube 登录、历史记录、搜索、推荐，以及视频停在哪里。应用外观和播放器对所有人都一样。",
+    "Likes need an account, and you are anonymous": "点赞需要账号，而你处于匿名状态",
+    "Comments need an account, and you are anonymous.": "评论需要账号，而你处于匿名状态。"
   }
 }

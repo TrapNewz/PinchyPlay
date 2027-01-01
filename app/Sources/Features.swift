@@ -133,12 +133,22 @@ final class Features {
 
     private init() { pattern = Self.pattern(for: words) }
 
+    /// The words, channels and folders of another profile. For the anonymous one there are none,
+    /// and what somebody chooses there is gone afterwards.
+    func openProfile() {
+        words = Self.saved("hiddenWords") ?? []
+        secrets = Self.saved("secretChannels") ?? []
+        folders = Self.saved("folders") ?? []
+        habits = Self.saved("habits") ?? []
+        revealed = []
+    }
+
     private static func saved<Value: Decodable>(_ key: String) -> Value? {
-        UserDefaults.standard.data(forKey: key).flatMap { try? JSONDecoder().decode(Value.self, from: $0) }
+        (Profiles.shared.drawer.value(key) as? Data).flatMap { try? JSONDecoder().decode(Value.self, from: $0) }
     }
 
     private static func save(_ value: some Encodable, _ key: String) {
-        UserDefaults.standard.set(try? JSONEncoder().encode(value), forKey: key)
+        Profiles.shared.drawer.set(try? JSONEncoder().encode(value), key)
     }
 }
 
@@ -150,8 +160,7 @@ struct ListsPage: View {
     @State private var word = ""
     @AppStorage("newestFirst") private var newestFirst = true
     @AppStorage("suggests") private var suggests = true
-    @AppStorage("keepsSearches") private var keepsSearches = true
-    @AppStorage("searches") private var searches = ""
+    @State private var searches = Searches.shared
     @Environment(\.palette) private var palette
     @Environment(\.isGlass) private var isGlass
 
@@ -168,8 +177,8 @@ struct ListsPage: View {
             Rows(title: "Search") {
                 Toggle(isOn: $suggests) { Explained(name: "Suggestions while you search", words: "YouTube gets the letters while you type, without your name, and says what fits.") }
                     .toggleStyle(MaterialSwitch()).row(palette)
-                Toggle(isOn: $keepsSearches) { Explained(name: "Remember searches", words: "The last 12, on this iPhone only. Turning it off forgets them.") }
-                    .toggleStyle(MaterialSwitch()).row(palette)
+                Toggle(isOn: $searches.isKept) { Explained(name: "Remember searches", words: "The last 12, on this iPhone only. Turning it off forgets them.") }
+                    .toggleStyle(MaterialSwitch()).disabled(Profiles.shared.current.isAnonymous).row(palette)
             }
             Rows(title: "Hidden words") {
                 toggle("Hide videos by their title", "On Home, under Subscriptions and below videos. Searching still finds them.", features.toggle(.words))
@@ -206,7 +215,6 @@ struct ListsPage: View {
                 }
             }
         }
-        .onChange(of: keepsSearches) { if !keepsSearches { searches = "" } }
         .animation(Motion.spatial, value: features.words)
         .animation(Motion.spatial, value: features.secrets)
     }

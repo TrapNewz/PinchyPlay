@@ -26,6 +26,25 @@ actor Pictures {
         return URLSession(configuration: setup)
     }()
 
+    /// For the anonymous profile. It keeps nothing on the disk.
+    private let secret: URLSession = {
+        let setup = URLSessionConfiguration.ephemeral
+        setup.httpCookieStorage = nil
+        setup.httpShouldSetCookies = false
+        setup.requestCachePolicy = .returnCacheDataElseLoad
+        setup.httpMaximumConnectionsPerHost = 8
+        setup.timeoutIntervalForRequest = 20
+        return URLSession(configuration: setup)
+    }()
+    private var isKept: Bool?
+
+    /// What the anonymous profile saw is gone when it is left.
+    func changeProfile(isKept: Bool) {
+        self.isKept = isKept
+        secret.configuration.urlCache?.removeAllCachedResponses()
+        Self.ready.removeAllObjects()
+    }
+
     private var loading: [String: Task<UIImage?, Never>] = [:]
     /// YouTube has no picture there, so nobody asks a second time.
     private var missing: Set<String> = []
@@ -49,6 +68,9 @@ actor Pictures {
         if let task = loading[name] { return await task.value }
         // Lists name small ones, and there often is a sharp one. The core knows where.
         let all = Self.addresses(address, width).filter { !missing.contains($0) }
+        let isKept: Bool
+        if let known = self.isKept { isKept = known } else { isKept = await Profiles.shared.drawer.isKept }
+        let session = isKept ? session : secret
         let task = Task.detached(priority: .userInitiated) { [session] () -> UIImage? in
             for one in all {
                 guard let url = URL(string: one), let (data, response) = try? await session.data(from: url) else { continue }

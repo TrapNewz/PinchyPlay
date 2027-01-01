@@ -42,6 +42,7 @@ The core never touches the network or the disk. It turns questions into requests
 | `core/src/glow.rs` | Ambient mode: the light around a video on a black page |
 | `core/src/report.rs` | "Report a bug" and "Request a feature": the address of GitHub's page with it filled in. The forms are in `.github/ISSUE_TEMPLATE` |
 | `core/src/lib.rs` | The functions Swift calls. Bytes in, bytes out |
+| `app/Sources/Profiles.swift` | Who is watching. `Drawer` is the only place that knows where a profile keeps its things, and the anonymous one has none. Each profile has a `Session` in `Account.swift`: whoever asks YouTube something takes it before waiting, so that an answer or a report never goes to the wrong account. `app/Tests` checks that nothing gets from one profile into another |
 | `app/Sources/YouTube.swift` | Sends requests, remembers replies, starts loading early |
 | `app/Sources/Refusal.swift` | When YouTube takes the app for a bot: one question, then it rests for ten minutes, until the network changes or someone taps "Try again" |
 | `app/Sources/Ahead.swift` | Prepares the video somebody will most likely tap |
@@ -50,7 +51,7 @@ The core never touches the network or the disk. It turns questions into requests
 | `app/Sources/WatchScreen.swift` | The large player, the small one and everything between |
 | `app/Sources/Ambient.swift` | Takes a tiny picture of the video every two seconds for that light, while someone sees it |
 | `app/Sources/Parts.swift`, `Theme.swift` | Material parts and springs |
-| `Core`, `Account`, `YouTube`, `Refusal`, `Stores`, `Places`, `Opened`, `Pictures`, `Quality`, `Theme` in `app/Sources`, and `app/Resources` | Also used by [PinchyPlay TV](https://github.com/TrapNewz/PinchyPlay-TV), which has this repository as a folder |
+| `Core`, `Profiles`, `Account`, `YouTube`, `Refusal`, `Stores`, `Places`, `Opened`, `Pictures`, `Quality`, `Theme` in `app/Sources`, and `app/Resources` | Also used by [PinchyPlay TV](https://github.com/TrapNewz/PinchyPlay-TV), which has this repository as a folder |
 
 ## Why it is fast
 
@@ -75,14 +76,16 @@ There is no ad blocker, because nothing has to be blocked. The core picks videos
 - Requests about the account carry its key. Searching, video pages and streams never do; a test checks that.
 - Lists of an account have no pictures of channels. Each one is asked for alone, a few hundred bytes and without the account.
 - What was on the home page is remembered on the device only, so that the next list starts with something new.
-- No cookies, and a new visitor code each time the app starts.
+- No cookies, and a new visitor code each time the app starts and for each profile.
+- Each profile has its own sign-in, history, searches, lists and choices for channels. Changing it throws away everything that was loaded. The rest after a refusal goes on, so profiles are no way around YouTube's bot check.
+- The anonymous profile has no sign-in and writes nothing to the disk, not even thumbnails. YouTube and the network still see the internet address.
 - Once a day GitHub is asked for the newest version, without anything about the person. There is a switch.
 - Two reports can be sent per video, "started" and "got this far", so that history and recommendations work. Only with an account, and there is a switch.
 - YouTube still sees the internet address, and what someone does with their account.
 
 ## Signing in
 
-The app shows a code, the person types it in at Google. The password never comes near the app. This is how televisions sign in, and YouTube has no other way for apps like this one, so Google's page speaks of a TV. The key lies in the iPhone's keychain. Signing out also takes it back at Google.
+The app shows a code, the person types it in at Google. The password never comes near the app. This is how televisions sign in, and YouTube has no other way for apps like this one, so Google's page speaks of a TV. The key lies in the iPhone's keychain, one for each profile. Signing out also takes it back at Google.
 
 ## What was learned from others
 

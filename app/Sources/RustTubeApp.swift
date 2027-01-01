@@ -11,9 +11,9 @@ struct RustTubeApp: App {
     var body: some Scene {
         WindowGroup {
             #if DEBUG
-            Main().modifier(Themed(isWindow: true)).modifier(Turned())
+            Entrance { Main() }.modifier(Themed(isWindow: true)).modifier(Turned())
             #else
-            Main().modifier(Themed(isWindow: true))
+            Entrance { Main() }.modifier(Themed(isWindow: true))
             #endif
         }
     }
@@ -22,6 +22,7 @@ struct RustTubeApp: App {
 final class AppDelegate: NSObject, UIApplicationDelegate {
     func application(_ app: UIApplication, didFinishLaunchingWithOptions options: [UIApplication.LaunchOptionsKey: Any]?) -> Bool {
         #if DEBUG
+        Trying.plant()
         // For trying the tweak in a simulator, where nobody can sign it into the app
         if let extra = Bundle.main.path(forResource: "RustTubeExtra", ofType: "dylib") { Trying.load(extra) }
         #endif
@@ -29,7 +30,8 @@ final class AppDelegate: NSObject, UIApplicationDelegate {
         PiP.shared.prepare()
         // Shakes hands with YouTube now, so the first video does not wait for it.
         Task { _ = await YouTube.shared.visitorCode() }
-        Places.shared.askYouTube()
+        // Nobody's history before it is clear who is there.
+        if !Profiles.shared.isAsking { Places.shared.askYouTube() }
         return true
     }
 
@@ -215,6 +217,7 @@ private struct TabPage: View {
         case .habits: HabitsPage()
         case .look: LookPage()
         case .privacy: PrivacyPage()
+        case .profiles: ProfilesPage()
         case .about: AboutPage()
         case .report(let kind): ReportPage(kind: kind)
         case .updates: UpdatesPage()
@@ -229,6 +232,7 @@ private struct TabPage: View {
 /// grow under a finger that moves along them.
 private struct Dock: View {
     @State private var router = Router.shared
+    @State private var profiles = Profiles.shared
     @GestureState private var finger: CGFloat?
     @Environment(\.palette) private var palette
     @Environment(\.isGlass) private var isGlass
@@ -292,8 +296,10 @@ private struct Dock: View {
     }
 
     private func icon(_ tab: Router.Tab, isOn: Bool, lift: CGFloat) -> some View {
-        VStack(spacing: 3) {
-            Image(systemName: isOn ? tab.filled : tab.icon)
+        // Nobody should forget that they are anonymous, or that they aren't anymore.
+        let plain = tab == .you && profiles.current.isAnonymous ? "sunglasses" : tab.icon
+        return VStack(spacing: 3) {
+            Image(systemName: isOn && tab != .search ? plain + ".fill" : plain)
                 .font(.system(size: 20, weight: .medium))
                 .symbolEffect(.bounce, options: .speed(1.6), value: router.tab == tab)
                 .frame(height: 24)

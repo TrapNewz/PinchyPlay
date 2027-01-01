@@ -20,6 +20,7 @@ sealed interface Place {
     data object Shorts : Place
     data object Lists : Place
     data object Privacy : Place
+    data object Profiles : Place
     data object About : Place
     data class Report(val isBug: Boolean) : Place
 }
@@ -114,7 +115,18 @@ object Router {
         if (all.size > 1) all.removeAt(all.lastIndex) else tab = first
     }
 
-    private var round = 0
+    /** Another profile is open, and everything it shows is loaded anew. */
+    fun leaveProfile(lands: Tab?) {
+        for (all in pages.values) {
+            all.clear()
+            all += Page(null)
+        }
+        isDockHidden = false
+        tab = lands ?: first
+        round = Account.round
+    }
+
+    private var round = Account.round
 
     /** What is open can belong to the account that is gone. Without one there is nothing to forget. */
     fun forgetAccount() {

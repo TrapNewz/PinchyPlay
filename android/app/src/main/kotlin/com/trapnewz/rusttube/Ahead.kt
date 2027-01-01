@@ -37,6 +37,17 @@ class Cards {
         asked[video] = now
         return true
     }
+
+    /**
+     * Another profile is open. Nobody should find out here what the last one had on the screen, and its answers are gone.
+     * How many were asked for still counts: changing profiles must not be a way to ask for more.
+     */
+    fun leaveProfile() {
+        seen.clear()
+        val times = asked.values.toList()
+        asked.clear()
+        times.forEachIndexed { place, time -> asked[" $place"] = time }
+    }
 }
 
 object Ahead {
@@ -65,6 +76,11 @@ object Ahead {
                 delay(1000)
             }
         }
+    }
+
+    fun leaveProfile() {
+        waiting?.cancel()
+        cards.leaveProfile()
     }
 
     /** Nobody taps a card behind an open video. */

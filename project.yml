@@ -41,8 +41,8 @@ targets:
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.trapnewz.rusttube
-        MARKETING_VERSION: 0.4.2
-        CURRENT_PROJECT_VERSION: 16
+        MARKETING_VERSION: 0.4.3
+        CURRENT_PROJECT_VERSION: 17
         SWIFT_VERSION: "5.0"
         TARGETED_DEVICE_FAMILY: "1,2"
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
@@ -53,4 +53,22 @@ targets:
         OTHER_LDFLAGS: -lrusttube_core -weak_framework FoundationModels
         "LIBRARY_SEARCH_PATHS[sdk=iphoneos*]": $(SRCROOT)/target/aarch64-apple-ios/release
         "LIBRARY_SEARCH_PATHS[sdk=iphonesimulator*]": $(SRCROOT)/target/aarch64-apple-ios-sim/release
+        "ARCHS[sdk=iphonesimulator*]": arm64
+    scheme:
+      testTargets: [RustTubeTests]
+
+  # Runs inside the app: whether something of one profile gets into another one
+  RustTubeTests:
+    type: bundle.unit-test
+    platform: iOS
+    sources:
+      - path: app/Tests
+    dependencies:
+      - target: RustTube
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.trapnewz.rusttube.tests
+        SWIFT_VERSION: "5.0"
+        GENERATE_INFOPLIST_FILE: YES
+        SWIFT_INCLUDE_PATHS: $(SRCROOT)/core/include
         "ARCHS[sdk=iphonesimulator*]": arm64

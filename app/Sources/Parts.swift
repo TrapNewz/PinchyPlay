@@ -484,7 +484,7 @@ extension View {
     }
 }
 
-private struct RowPaper: ViewModifier {
+struct RowPaper: ViewModifier {
     var color: Color
     @Environment(\.isGlass) private var isGlass
 

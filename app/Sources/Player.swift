@@ -292,6 +292,14 @@ final class PlayerModel: NSObject {
         }
     }
 
+    /// Another profile is open. The queue, the videos before and what is loaded ahead were the old one's.
+    func leaveProfile() {
+        close()
+        drop()
+        (prepared, early) = (nil, nil)
+        (hasPanel, opensChapters, fillsScreen) = (false, false, false)
+    }
+
     /// Finishes with the current video.
     private func leave(for next: String? = nil) {
         report(isLast: true)
@@ -343,14 +351,15 @@ final class PlayerModel: NSObject {
     /// Only with a history: without one YouTube doesn't get to know what is open.
     private func askAccount(_ id: String) {
         guard Account.shared.isSignedIn, Account.shared.keepsHistory else { return }
+        let session = Account.shared.session
         let asking = Task { () -> HistoryAddresses? in
-            guard let key = try? await Account.shared.key() else { return nil }
+            guard let key = try? await session.key() else { return nil }
             return await YouTube.shared.historyAddresses(id, key: key)
         }
         self.asking = asking
         let before = jumps
         Task {
-            guard let place = await asking.value?.start, item?.id == id, before == jumps else { return }
+            guard let place = await asking.value?.start, item?.id == id, before == jumps, session === Account.shared.session else { return }
             follow(to: place)
         }
     }
@@ -427,13 +436,14 @@ final class PlayerModel: NSObject {
     private func learnStanding(_ id: String) {
         guard Account.shared.isSignedIn, standing?.subscribed == nil else { return }
         let channel = item?.channel?.id
+        let session = Account.shared.session
         Task {
             var found: Standing?
-            if let key = try? await Account.shared.key() {
+            if let key = try? await session.key() {
                 // Without a history YouTube doesn't get to know which video is open.
                 found = await YouTube.shared.standing(Account.shared.keepsHistory ? id : nil, channel: channel, key: key)
             }
-            guard item?.id == id, standing?.subscribed == nil else { return }
+            guard item?.id == id, standing?.subscribed == nil, session === Account.shared.session else { return }
             // Someone may have liked it already.
             withAnimation(Motion.effect) { standing = Standing(subscribed: found?.subscribed, opinion: standing?.opinion ?? found?.opinion) }
         }
@@ -444,13 +454,15 @@ final class PlayerModel: NSObject {
         let subscribedTo = item?.channel
         let before = standing
         standing = Standing(subscribed: on, opinion: before?.opinion)
+        let session = Account.shared.session
         Task {
             do {
-                try await YouTube.shared.subscribe(to: channel, on, key: Account.shared.key())
+                try await YouTube.shared.subscribe(to: channel, on, key: session.key())
+                guard session === Account.shared.session else { return }
                 if let subscribedTo { Subscribed.shared.changed(subscribedTo, isSubscribed: on) }
                 ShortsModel.shared.heard(channel, isSubscribed: on)
             } catch {
-                if item?.channel?.id == channel { standing = before }
+                if item?.channel?.id == channel, session === Account.shared.session { standing = before }
             }
         }
     }
@@ -464,11 +476,12 @@ final class PlayerModel: NSObject {
         guard let id = item?.id else { return }
         let before = standing
         standing = Standing(subscribed: before?.subscribed, opinion: opinion)
+        let session = Account.shared.session
         Task {
             do {
-                try await YouTube.shared.like(id, opinion, key: Account.shared.key())
+                try await YouTube.shared.like(id, opinion, key: session.key())
             } catch {
-                if item?.id == id { standing = before }
+                if item?.id == id, session === Account.shared.session { standing = before }
             }
         }
     }
@@ -1330,9 +1343,10 @@ final class PlayerModel: NSObject {
         if !Account.shared.isSignedIn { Watched.add(item.id) }
         guard let asking else { return }
         let play = String((0..<16).map { _ in "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-_".randomElement()! })
+        let session = Account.shared.session
         Task {
-            guard let addresses = await asking.value, let key = try? await Account.shared.key(),
-                  self.item?.id == item.id, history == nil, Account.shared.keepsHistory
+            guard let addresses = await asking.value, let key = try? await session.key(),
+                  self.item?.id == item.id, history == nil, Account.shared.keepsHistory, session === Account.shared.session
             else { return }
             history = History(addresses: addresses, play: play, from: seconds)
             await YouTube.shared.report(addresses.started, play: play, from: seconds, seconds: seconds, started: true, key: key)
@@ -1349,8 +1363,10 @@ final class PlayerModel: NSObject {
         let seconds = seconds
         // iOS freezes an app that was left. This asks for the moment the report needs.
         let time = UIApplication.shared.beginBackgroundTask()
+        // The last report is on its way when another profile is open already.
+        let session = Account.shared.session
         Task {
-            if let key = try? await Account.shared.key() {
+            if let key = try? await session.key() {
                 await YouTube.shared.report(history.addresses.progress, play: history.play, from: history.from, seconds: seconds, started: false, key: key)
             }
             if time != .invalid { UIApplication.shared.endBackgroundTask(time) }

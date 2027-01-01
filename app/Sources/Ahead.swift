@@ -40,6 +40,14 @@ final class Ahead {
         }
     }
 
+    /// Another profile is open. What was asked for still counts, or changing profiles would be a
+    /// way to ask for more; but it is under names nobody has, because the answers are gone.
+    func leaveProfile() {
+        waiting?.cancel()
+        seen = []
+        asked = Dictionary(uniqueKeysWithValues: asked.values.map { (UUID().uuidString, $0) })
+    }
+
     /// Whoever scrolls for a long time would ask YouTube for more videos than anybody watches, and
     /// that is what a bot looks like. So there are twenty in ten minutes at most. A tap always asks.
     func mayAsk(for video: String, at now: Date = Date()) -> Bool {

@@ -47,6 +47,7 @@ final class ListModel {
     /// Asked for without the account first. A private one is only there with it.
     func load(playlist id: String) {
         isMine = false
+        let session = Account.shared.session
         load {
             let isPrivate = Item.isPrivate(id)
             if !isPrivate {
@@ -66,7 +67,7 @@ final class ListModel {
             }
             try Task.checkCancellation()
             self.isMine = true
-            return try await YouTube.shared.ownPlaylist(id, key: Account.shared.key())
+            return try await YouTube.shared.ownPlaylist(id, key: session.key())
         }
     }
 
@@ -82,9 +83,10 @@ final class ListModel {
         guard let token = feed.more, coming != token else { return }
         coming = token
         hasStopped = false
+        let session = Account.shared.session
         Task {
             defer { if coming == token { coming = nil } }
-            let key = account ? try? await Account.shared.key() : nil
+            let key = account ? try? await session.key() : nil
             let next = try? await YouTube.shared.more(token, kind: kind, key: key)
             guard feed.more == token else { return }
             if let next { feed.add(change(next)) } else { hasStopped = true }
@@ -111,20 +113,28 @@ final class HomeStore {
     /// and then the ones that nobody has seen yet come first.
     @ObservationIgnored private var seen: [String] = []
 
-    private nonisolated static let file = URL.cachesDirectory.appending(path: "home.json")
-    private nonisolated static let seenFile = URL.cachesDirectory.appending(path: "seen.json")
+    /// Nothing for the anonymous profile.
+    @ObservationIgnored private var file: URL?
+    @ObservationIgnored private var seenFile: URL?
 
-    private init() {
+    private init() { open(Profiles.shared.drawer) }
+
+    /// The page of another profile.
+    func open(_ drawer: Drawer) {
+        list.clear()
+        (topic, hasBegun, asked, seen) = (nil, false, .distantPast, [])
+        (file, seenFile) = (drawer.cache("home.json"), drawer.cache("seen.json"))
+        guard let file, let seenFile else { return }
         // The last list is there at once, the new one follows.
-        if let data = try? Data(contentsOf: Self.file), let feed = try? JSONDecoder().decode(Feed.self, from: data) {
+        if let data = try? Data(contentsOf: file), let feed = try? JSONDecoder().decode(Feed.self, from: data) {
             list.feed = feed
         }
-        if let data = try? Data(contentsOf: Self.seenFile) { seen = (try? JSONDecoder().decode([String].self, from: data)) ?? [] }
+        if let data = try? Data(contentsOf: seenFile) { seen = (try? JSONDecoder().decode([String].self, from: data)) ?? [] }
     }
 
     static func forgetSaved() {
         shared.seen = []
-        for file in [file, seenFile] { try? FileManager.default.removeItem(at: file) }
+        for file in [shared.file, shared.seenFile].compactMap({ $0 }) { try? FileManager.default.removeItem(at: file) }
         Logos.shared.forget()
     }
 
@@ -160,14 +170,18 @@ final class HomeStore {
         asked = Date()
         if topic == nil, !hasOwn { topic = Self.topics[0] }
         let topic = topic
+        let session = Account.shared.session
+        let (file, seenFile) = (file, seenFile)
         list.load(keeps: keeps) {
             if let topic { return try await YouTube.shared.search(said(topic)) }
-            let key = Account.shared.isSignedIn ? try await Account.shared.key() : nil
+            let key = Account.shared.isSignedIn ? try await session.key() : nil
             let first = if let key { try await YouTube.shared.mine("home", key: key) } else { try await YouTube.shared.basedOn(Watched.all) }
             let feed = try await self.fresh(first, key: key)
-            Task.detached(priority: .utility) { [seen = self.seen] in
-                try? JSONEncoder().encode(feed).write(to: Self.file, options: .completeFileProtection)
-                try? JSONEncoder().encode(seen).write(to: Self.seenFile, options: .completeFileProtection)
+            if let file, let seenFile {
+                Task.detached(priority: .utility) { [seen = self.seen] in
+                    try? JSONEncoder().encode(feed).write(to: file, options: .completeFileProtection)
+                    try? JSONEncoder().encode(seen).write(to: seenFile, options: .completeFileProtection)
+                }
             }
             return feed
         }
@@ -217,18 +231,19 @@ final class Subscribed {
         if round != account.round { channels = [] }
         (round, asked) = (account.round, Date())
         let mine = round
+        let session = account.session
         isLoading = true
         Task {
             defer { if mine == round { isLoading = false } }
             do {
-                var feed = try await YouTube.shared.mine("channels", key: account.key())
+                var feed = try await YouTube.shared.mine("channels", key: session.key())
                 // The first ones can be shown while the others come.
                 if mine == round, channels.isEmpty { take(feed) }
                 // The rest comes in parts. Nobody needs more than a few hundred in a row.
                 var isWhole = true
                 for _ in 0..<6 {
                     guard let more = feed.more else { break }
-                    guard let next = try? await YouTube.shared.more(more, kind: "minemore", key: account.key()) else {
+                    guard let next = try? await YouTube.shared.more(more, kind: "minemore", key: session.key()) else {
                         isWhole = false
                         break
                     }
@@ -305,10 +320,15 @@ final class Logos {
     /// Grows when all of them are forgotten, so that late answers are dropped.
     @ObservationIgnored private var round = 0
 
-    private nonisolated static let file = URL.cachesDirectory.appending(path: "logos.json")
+    /// Which channels are in there tells a lot, so each profile has its own.
+    @ObservationIgnored private var file: URL?
 
-    private init() {
-        guard let data = try? Data(contentsOf: Self.file), let saved = try? JSONDecoder().decode([String: Logo].self, from: data) else { return }
+    private init() { open(Profiles.shared.drawer) }
+
+    func open(_ drawer: Drawer) {
+        round += 1
+        (found, missing, file) = ([:], [], drawer.cache("logos.json"))
+        guard let file, let data = try? Data(contentsOf: file), let saved = try? JSONDecoder().decode([String: Logo].self, from: data) else { return }
         // Now and then a channel gets another one.
         found = saved.filter { -$0.value.since.timeIntervalSinceNow < 30 * 86400 }
     }
@@ -344,14 +364,15 @@ final class Logos {
         }
         if found.count >= 500, let oldest = found.min(by: { $0.value.since < $1.value.since }) { found[oldest.key] = nil }
         withAnimation(Motion.effect) { found[key] = Logo(address: address) }
+        guard let file else { return }
         let all = found
-        Task.detached(priority: .utility) { try? JSONEncoder().encode(all).write(to: Self.file, options: .completeFileProtection) }
+        Task.detached(priority: .utility) { try? JSONEncoder().encode(all).write(to: file, options: .completeFileProtection) }
     }
 
     func forget() {
         round += 1
         (found, missing) = ([:], [])
-        try? FileManager.default.removeItem(at: Self.file)
+        if let file { try? FileManager.default.removeItem(at: file) }
     }
 }
 

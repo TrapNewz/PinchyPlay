@@ -10,8 +10,24 @@ enum Trying {
     }
 
     /// `-tab you -page look -query "rust" -demo YES`
+    @MainActor private static var hasStarted = false
+
+    /// `-family YES`: some more profiles. `-watcher anonymous` opens that one, `-whois YES` asks at the
+    /// start. Before anything else is built, so that it is like a real start.
+    @MainActor
+    static func plant() {
+        let wish = UserDefaults.standard
+        Profiles.shared.pretend(
+            wish.bool(forKey: "family") ? ["Me", "Alex", "Kids", "Music"] : [],
+            isAnonymous: wish.string(forKey: "watcher") == "anonymous", isAsking: wish.bool(forKey: "whois")
+        )
+    }
+
     @MainActor
     static func start() {
+        // The screens are built anew for each profile.
+        guard !hasStarted else { return }
+        hasStarted = true
         let wish = UserDefaults.standard
         if let tab = wish.string(forKey: "tab").flatMap(Router.Tab.init) { Router.shared.tab = tab }
         switch wish.string(forKey: "page") {
@@ -20,6 +36,7 @@ enum Trying {
         case "shorts": Router.shared.show(.shortsRules)
         case "look": Router.shared.show(.look)
         case "privacy": Router.shared.show(.privacy)
+        case "profiles": Router.shared.show(.profiles)
         case "about": Router.shared.show(.about)
         case "updates": Router.shared.show(.updates)
         case "report": Router.shared.show(.report(.bug))

@@ -68,6 +68,15 @@ picture report 4 -mode dark -tab you -page report
 picture lists 4 -mode dark -tab you -page lists
 picture shorts-rules 4 -mode dark -tab you -page shorts -breakAfter 20
 picture break-asks 7 -mode dark -breakAfter 20 -asks YES
+picture you-profiles 5 -mode dark -tab you -family YES -account YES
+picture you-profiles-light 5 -mode light -color green -tab you -family YES
+picture profiles 5 -mode dark -tab you -page profiles -family YES
+picture profiles-glass 5 -mode dark -style glass -tab you -family YES
+picture profiles-mono 5 -mode dark -color mono -tab you -family YES
+picture profiles-asks 5 -mode dark -family YES -whois YES
+picture profiles-asks-light 5 -mode light -family YES -whois YES
+picture anonymous-home 8 -mode dark -watcher anonymous
+picture anonymous-you 5 -mode dark -tab you -family YES -watcher anonymous
 picture updates 4 -mode dark -tab you -page updates
 picture privacy 4 -mode light -tab you -page privacy
 picture glass-home 6 -mode dark -style glass
@@ -106,6 +115,7 @@ picture duo-player-full 10 -mode dark -demo YES -full YES
 picture duo-ambient 14 -mode dark -black YES -ambient YES -demo YES
 picture duo-small 10 -mode light -demo YES -small YES
 picture duo-shorts 12 -mode dark -shortsTab YES -tab shorts
+picture duo-asks 5 -mode dark -family YES -whois YES
 picture duo-you 5 -mode light -tab you
 picture duo-look 5 -mode dark -tab you -page look
 picture duo-break 7 -mode dark -rest YES

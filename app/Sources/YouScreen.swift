@@ -5,6 +5,7 @@ import SwiftUI
 
 struct YouScreen: View {
     @State private var account = Account.shared
+    @State private var profiles = Profiles.shared
     @Environment(\.palette) private var palette
     @Environment(\.bottomRoom) private var bottomRoom
 
@@ -12,6 +13,8 @@ struct YouScreen: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 24) {
                 Text("You").font(.headline1).foregroundStyle(palette[.onSurface]).accessibilityAddTraits(.isHeader)
+                // Never without them while anonymous: the way back is in there.
+                if profiles.isShown || profiles.current.isAnonymous { ProfilesCard() }
                 if account.isSignedIn {
                     Rows(title: "YouTube account") {
                         row("History", "clock.arrow.circlepath", .history)
@@ -30,6 +33,8 @@ struct YouScreen: View {
                     }
                 }
                 Rows(title: "App") {
+                    // The way back to them when they are not on top of this page.
+                    if !profiles.isShown, !profiles.current.isAnonymous { row("Profiles", "person.2", .profiles, "Names, colors, and how the app starts") }
                     row("Updates", "arrow.down.circle", .updates, String(localized: "Version \(Updates.mine)"))
                     row("Report a bug", "ladybug", .report(.bug), "Something doesn't work")
                     row("Request a feature", "lightbulb", .report(.idea), "Something you wish for")
@@ -130,9 +135,12 @@ private struct FolderTile: View {
 struct SignInCard: View {
     @State private var isOpen = false
     @State private var account = Account.shared
+    @State private var profiles = Profiles.shared
     @Environment(\.palette) private var palette
 
-    var body: some View {
+    var body: some View { if profiles.current.isAnonymous { AnonymousCard() } else { card } }
+
+    private var card: some View {
         VStack(alignment: .leading, spacing: 14) {
             Text("Your own YouTube").font(.title1)
             Text("Sign in for your recommendations, subscriptions, likes and history.").font(.words)
@@ -504,30 +512,17 @@ struct PrivacyPage: View {
 
     var body: some View {
         Page(title: "Privacy") {
-            Rows(title: "Your choice") {
-                Toggle(isOn: $account.keepsHistory) {
-                    Explained(name: "Watch history", words: "Videos you watch go into your YouTube history and shape your recommendations, as usual. Only with an account.")
+            if Profiles.shared.current.isAnonymous {
+                Rows(title: "Your choice") {
+                    fact("Nothing to choose while anonymous", "Nobody is signed in, and no video, search or place in a video is saved. All of it is gone when you leave or close the app.")
                 }
-                .toggleStyle(MaterialSwitch())
-                .row(palette)
-                Toggle(isOn: $keepsWatched) {
-                    Explained(name: "Remember on this iPhone", words: "The last 30 videos, for recommendations without an account. They never leave the phone as a list.")
-                }
-                .toggleStyle(MaterialSwitch())
-                .row(palette)
-            }
-            .onChange(of: keepsWatched) { _, keeps in
-                Watched.isKept = keeps
-                guard !keeps, !account.isSignedIn else { return }
-                // What was recommended because of them goes, too.
-                HomeStore.forgetSaved()
-                HomeStore.shared.load()
-                Task { await Pictures.shared.forget() }
+            } else {
+                choices
             }
             Rows(title: "Never sent") {
                 fact("Reports about how you use the app", "YouTube's own app reports what you tap, scroll past and look at. PinchyPlay has no such reports.")
                 fact("Ads and ad tracking", "Ads are never asked for, so nobody measures whether you saw one.")
-                fact("Cookies", "None are kept. YouTube gets a new visitor code each time PinchyPlay starts.")
+                fact("Cookies", "None are kept. YouTube gets a new visitor code each time PinchyPlay starts, and another one for each profile.")
                 fact("Your account, where it isn't needed", "Searching and loading videos happen without your name. Only whether you like a video and are subscribed is asked with it, and without a history only for the channel.")
             }
             Rows(title: "Someone else who is asked") {
@@ -537,10 +532,34 @@ struct PrivacyPage: View {
             }
             Rows(title: "Good to know") {
                 fact("Where you stopped", "Kept on this iPhone for up to 100 videos. With an account and a watch history YouTube knows it, too, so that you can go on in either app. You can turn it off under Watching.")
+                fact("Profiles", "Each one has its own sign-in, history and searches, and none sees those of another. YouTube can still tell that they come from the same internet address.")
                 fact("What stays on this iPhone", "Folders, hidden words, channels without spoilers and what is remembered for a channel. Second captions are translated by iOS, and the recap is written on the iPhone itself.")
-                fact("Pictures", "Thumbnails are kept for a while so that lists load quickly. Signing out empties them.")
+                fact("Pictures", "Thumbnails are kept for a while so that lists load quickly. Signing out empties them, and the anonymous profile keeps none.")
                 fact("What YouTube still sees", "Your internet address, as every website does, and with an account what you like, subscribe to and watch. Return YouTube Dislike sees your internet address, too.")
             }
+        }
+    }
+
+    private var choices: some View {
+        Rows(title: "Your choice") {
+            Toggle(isOn: $account.keepsHistory) {
+                Explained(name: "Watch history", words: "Videos you watch go into your YouTube history and shape your recommendations, as usual. Only with an account.")
+            }
+            .toggleStyle(MaterialSwitch())
+            .row(palette)
+            Toggle(isOn: $keepsWatched) {
+                Explained(name: "Remember on this iPhone", words: "The last 30 videos, for recommendations without an account. They never leave the phone as a list.")
+            }
+            .toggleStyle(MaterialSwitch())
+            .row(palette)
+        }
+        .onChange(of: keepsWatched) { _, keeps in
+            Watched.isKept = keeps
+            guard !keeps, !account.isSignedIn else { return }
+            // What was recommended because of them goes, too.
+            HomeStore.forgetSaved()
+            HomeStore.shared.load()
+            Task { await Pictures.shared.forget() }
         }
     }
 
